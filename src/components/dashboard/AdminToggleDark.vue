@@ -128,26 +128,29 @@ export default {
   transition: opacity 0.5s ease-in-out;
 }
 
-/* 图标切换过渡效果 */
+/* 切换使用独立旋转和缩放，避免深色图标的 transform 覆盖进出场。 */
 .icon-fade-enter-active,
 .icon-fade-leave-active {
-  transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+  transition: opacity 0.3s ease-in-out, rotate 0.3s ease-in-out, scale 0.3s ease-in-out;
 }
 
 .icon-fade-enter-from {
   opacity: 0;
-  transform: scale(0.8) rotate(-90deg);
+  scale: 0.8;
+  rotate: -90deg;
 }
 
 .icon-fade-leave-to {
   opacity: 0;
-  transform: scale(0.8) rotate(90deg);
+  scale: 0.8;
+  rotate: 90deg;
 }
 
 .icon-fade-enter-to,
 .icon-fade-leave-from {
   opacity: 1;
-  transform: scale(1) rotate(0deg);
+  scale: 1;
+  rotate: 0deg;
 }
 
 .auto-icon {

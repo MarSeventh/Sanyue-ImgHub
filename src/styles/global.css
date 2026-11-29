@@ -709,6 +709,7 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
 /* 遮罩单独渐显，避免逐帧重绘整屏背景；容器保持不透明以保留玻璃采样。 */
 .el-overlay.el-modal-dialog,
 .el-overlay.is-message-box {
+    --popup-leave-duration: 180ms;
     background-color: transparent;
 }
 
@@ -736,6 +737,14 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
 .is-message-box.fade-in-linear-enter-active::before,
 .is-message-box.fade-in-linear-leave-active::before {
     transition: opacity var(--el-transition-duration, 0.3s) ease;
+}
+
+/* 退出独立于入场，让遮罩、内容和 Vue 的隐藏时机保持一致。 */
+.el-modal-dialog.dialog-fade-leave-active,
+.is-message-box.fade-in-linear-leave-active,
+.el-modal-dialog.dialog-fade-leave-active::before,
+.is-message-box.fade-in-linear-leave-active::before {
+    transition: opacity var(--popup-leave-duration) ease-out;
 }
 
 .el-modal-dialog.dialog-fade-enter-from,
@@ -767,12 +776,17 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
 
 .el-modal-dialog.dialog-fade-leave-active > .el-overlay-dialog > .el-dialog,
 .is-message-box.fade-in-linear-leave-active > .el-overlay-message-box > .el-message-box {
-    animation: glass-popup-enter var(--el-transition-duration, 0.3s) ease reverse both;
+    animation: glass-popup-leave var(--popup-leave-duration) ease-out both;
 }
 
 @keyframes glass-popup-enter {
     from { opacity: 0; translate: 0 -20px; }
     to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes glass-popup-leave {
+    from { opacity: 1; translate: 0 0; }
+    to { opacity: 0; translate: 0 -8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -793,6 +807,11 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
     .is-message-box.fade-in-linear-leave-active > .el-overlay-message-box > .el-message-box {
         animation-name: glass-popup-fade;
         animation-duration: 0.12s;
+    }
+
+    .el-modal-dialog.dialog-fade-leave-active > .el-overlay-dialog > .el-dialog,
+    .is-message-box.fade-in-linear-leave-active > .el-overlay-message-box > .el-message-box {
+        animation-direction: reverse;
     }
 }
 
