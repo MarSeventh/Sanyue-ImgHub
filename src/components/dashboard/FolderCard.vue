@@ -82,30 +82,11 @@ export default {
     box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
-    transition: transform 0.3s ease;
 }
 .img-card :deep(.el-card__body) {
     padding: 0;
     height: 100%;
     overflow: hidden;
-}
-.img-card :deep(.el-checkbox) {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    transform: scale(1.5);
-    z-index: 10;
-}
-
-.img-card :deep(.el-checkbox__inner) {
-    width: 14px !important;
-    min-width: 14px;
-    height: 14px !important;
-    min-height: 14px;
-    border-radius: 50% !important;
-}
-.img-card:hover {
-    transform: scale(1.05);
 }
 .folder-card {
     cursor: pointer;
@@ -120,10 +101,6 @@ export default {
 }
 .folder-icon-svg {
     font-size: clamp(40px, 4vw, 64px);
-    transition: transform 0.4s ease;
-}
-.img-card:hover .folder-icon-svg {
-    transform: scale(1.03);
 }
 .card-bottom-overlay {
     position: absolute;
@@ -158,7 +135,7 @@ export default {
     align-items: center;
     opacity: 0;
     transform: translateY(4px);
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity var(--highlight-transition), transform 160ms ease-out;
     pointer-events: none;
 }
 .el-card:hover .action-bar {
@@ -202,16 +179,6 @@ export default {
         contain-intrinsic-size: 148px;
     }
 
-    .img-card :deep(.el-checkbox) {
-        top: 6px;
-        right: 6px;
-        transform: scale(1.1);
-    }
-
-    .img-card:hover {
-        transform: none;
-    }
-
     .folder-icon-svg {
         font-size: 36px;
     }
@@ -226,6 +193,11 @@ export default {
 
     .action-bar {
         display: none !important;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .action-bar {
+        transition: none;
     }
 }
 </style>

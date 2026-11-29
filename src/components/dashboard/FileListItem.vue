@@ -265,10 +265,6 @@ export default {
     min-width: 40px;
 }
 
-.list-col-checkbox :deep(.el-checkbox) {
-    --el-checkbox-input-width: 16px;
-    --el-checkbox-input-height: 16px;
-}
 .list-col-preview {
     justify-content: center;
     cursor: pointer;
@@ -431,9 +427,5 @@ export default {
         font-size: 12px;
     }
     .list-col-checkbox { width: 18px; min-width: 18px; }
-    .list-col-checkbox :deep(.el-checkbox) {
-        --el-checkbox-input-width: 14px;
-        --el-checkbox-input-height: 14px;
-    }
 }
 </style>

@@ -306,18 +306,7 @@
                 </template>
             </div>
             
-            <!-- 选区矩形覆盖层 -->
-            <div
-              v-if="isDragging"
-              class="drag-select-overlay"
-              :style="{
-                position: 'fixed',
-                left: selectionRect.left + 'px',
-                top: selectionRect.top + 'px',
-                width: selectionRect.width + 'px',
-                height: selectionRect.height + 'px'
-              }"
-            ></div>
+            <DragSelectionOverlay v-if="isDragging" :rect="selectionRect" />
 
             <div class="pagination-container">
                 <div class="pagination-center">
@@ -522,6 +511,7 @@ import FolderCard from '@/components/dashboard/FolderCard.vue';
 import MoveFileDialog from '@/components/dashboard/MoveFileDialog.vue';
 import FileListItem from '@/components/dashboard/FileListItem.vue';
 import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
+import DragSelectionOverlay from '@/components/dashboard/DragSelectionOverlay.vue';
 import BatchActionBar from '@/components/dashboard/BatchActionBar.vue';
 import MobileActionSheet from '@/components/dashboard/MobileActionSheet.vue';
 import MobileDirectoryDrawer from '@/components/dashboard/MobileDirectoryDrawer.vue';
@@ -633,6 +623,7 @@ components: {
     FileListItem,
     FileDetailDialog,
     BatchActionBar,
+    DragSelectionOverlay,
     MobileActionSheet,
     MobileDirectoryDrawer,
     DashboardCheckbox,
@@ -2703,7 +2694,6 @@ beforeUnmount() {
     flex-direction: column;
     padding: 20px 60px;
     min-height: calc(100vh - 80px);
-    transition: padding-bottom 0.24s ease;
 }
 
 .main-container.has-batch-toolbar {
@@ -2736,37 +2726,60 @@ beforeUnmount() {
     cursor: crosshair;
 }
 
-.content.is-drag-selecting :deep(.img-card:hover) {
-    transform: none;
+/* 框选期间由容器接收指针，经过文件时不会触发悬停按钮或视频预览。 */
+.content.is-drag-selecting :deep(.img-card),
+.list-view.is-drag-selecting :deep(.list-item) {
+    pointer-events: none;
 }
 
-.content.is-drag-selecting :deep(.img-card:hover .image-preview),
-.content.is-drag-selecting :deep(.img-card:hover .video-preview),
-.content.is-drag-selecting :deep(.img-card:hover .file-icon),
-.content.is-drag-selecting :deep(.img-card:hover .folder-icon-svg) {
-    transform: none;
+.content :deep(.img-card) {
+    transition: border-color var(--highlight-transition);
 }
 
-.content.is-drag-selecting :deep(.image-preview:hover) {
-    opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+    .content :deep(.img-card:hover) {
+        border-color: var(--admin-dashboard-imgcard-hover-border);
+    }
 }
 
-.content.is-drag-selecting :deep(.action-btn:hover) {
-    transform: none;
-    background: rgba(255, 255, 255, 0.15);
+.content :deep(.img-card .el-checkbox),
+.list-view :deep(.list-col-checkbox .el-checkbox) {
+    --el-checkbox-input-width: 16px;
+    --el-checkbox-input-height: 16px;
 }
 
-.list-view.is-drag-selecting :deep(.list-item:hover::before) {
-    opacity: 0;
+.content :deep(.img-card .el-checkbox) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 10;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    justify-content: center;
 }
 
-.list-view.is-drag-selecting :deep(.list-action-btn:hover) {
-    color: var(--el-text-color-regular);
-    background: var(--el-fill-color);
+@media (max-width: 768px) {
+    .content :deep(.img-card .el-checkbox),
+    .list-view :deep(.list-col-checkbox .el-checkbox) {
+        --el-checkbox-input-width: 14px;
+        --el-checkbox-input-height: 14px;
+    }
+
+    .content :deep(.img-card .el-checkbox) {
+        width: 32px;
+        height: 32px;
+    }
 }
 
-.list-view.is-drag-selecting :deep(.list-action-danger:hover) {
-    background: var(--el-fill-color);
+.content :deep(.el-checkbox__inner),
+.list-view :deep(.el-checkbox__inner) {
+    transition: background-color var(--highlight-transition), border-color var(--highlight-transition);
+}
+
+.content :deep(.el-checkbox__inner::after),
+.list-view :deep(.el-checkbox__inner::after) {
+    transition: transform var(--highlight-transition);
 }
 
 /* 空状态样式 */
@@ -2854,11 +2867,6 @@ beforeUnmount() {
 .list-col-checkbox {
     justify-content: center;
     min-width: 40px;
-}
-
-.list-col-checkbox :deep(.el-checkbox) {
-    --el-checkbox-input-width: 16px;
-    --el-checkbox-input-height: 16px;
 }
 
 /* 移动端列表视图 */
@@ -2999,17 +3007,6 @@ beforeUnmount() {
         box-sizing: border-box;
     }
 }
-
-/* 框选选区矩形覆盖层 */
-.drag-select-overlay {
-    position: fixed;
-    background: rgba(24, 144, 255, 0.1);
-    border: 1px solid rgba(24, 144, 255, 0.6);
-    pointer-events: none;
-    z-index: 9999;
-    border-radius: 2px;
-}
-
 
 .sort-dropdown-menu {
     min-width: 205px;

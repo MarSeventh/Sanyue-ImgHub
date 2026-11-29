@@ -185,9 +185,12 @@ export default {
   margin-right: 0;
 }
 
-.batch-toolbar-enter-active,
+.batch-toolbar-enter-active {
+  transition: opacity 140ms ease-out, transform 180ms ease-out;
+}
+
 .batch-toolbar-leave-active {
-  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
 }
 
 .batch-toolbar-enter-from,
@@ -266,6 +269,12 @@ export default {
   .batch-toolbar-enter-to,
   .batch-toolbar-leave-from {
     transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .batch-toolbar-enter-active,
+  .batch-toolbar-leave-active {
+    transition: none;
   }
 }
 </style>

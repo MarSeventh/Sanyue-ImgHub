@@ -228,6 +228,7 @@ body {
     --admin-dashboard-btn-hover-shadow: none;
     /* 文件管理分页按钮 hover 阴影 */
     --admin-dashboard-imgcard-bg-color: #FFFFFF;
+    --admin-dashboard-imgcard-hover-border: rgba(40, 40, 40, 0.58);
     /* 文件管理文件卡片背景 */
     --admin-dashboard-imgcard-shadow: none;
     /* 文件管理文件卡片阴影 */
@@ -526,6 +527,7 @@ body {
     --admin-dashboard-btn-hover-shadow: none;
     /* 文件管理分页按钮 hover 阴影 */
     --admin-dashboard-imgcard-bg-color: #161618;
+    --admin-dashboard-imgcard-hover-border: rgba(224, 224, 224, 0.42);
     /* 文件管理文件卡片背景 */
     --admin-dashboard-imgcard-shadow: none;
     /* 文件管理文件卡片阴影 */

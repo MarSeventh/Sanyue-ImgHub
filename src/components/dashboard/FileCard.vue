@@ -249,7 +249,6 @@ export default {
     box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
-    transition: transform 0.3s ease;
 }
 /* 顶部标签区柔和遮罩(从顶部往下淡出) */
 .img-card::before {
@@ -268,41 +267,14 @@ export default {
     height: 100%;
     overflow: hidden;
 }
-.img-card :deep(.el-checkbox) {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    transform: scale(1.5);
-    z-index: 10;
-}
-
-.img-card :deep(.el-checkbox__inner) {
-    width: 14px !important;
-    min-width: 14px;
-    height: 14px !important;
-    min-height: 14px;
-    border-radius: 50% !important;
-}
-.img-card:hover {
-    transform: scale(1.05);
-}
 .image-preview, .video-preview {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.4s ease, opacity 0.3s ease;
     filter: var(--image-preview-filter);
 }
 .video-preview {
     cursor: pointer;
-}
-.img-card:hover .image-preview,
-.img-card:hover .video-preview,
-.img-card:hover .file-icon {
-    transform: scale(1.03);
-}
-.image-preview:hover {
-    opacity: 0.8;
 }
 .file-short-info {
     position: absolute;
@@ -378,7 +350,6 @@ export default {
 .file-icon {
     opacity: 0.6;
     font-size: clamp(40px, 4vw, 64px);
-    transition: transform 0.4s ease;
 }
 .audio-icon {
     color: var(--el-color-primary);
@@ -420,7 +391,7 @@ export default {
     align-items: center;
     opacity: 0;
     transform: translateY(4px);
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity var(--highlight-transition), transform 160ms ease-out;
     pointer-events: none;
 }
 .el-card:hover .action-bar {
@@ -462,16 +433,6 @@ export default {
         height: 148px;
         border-radius: 7px;
         contain-intrinsic-size: 148px;
-    }
-
-    .img-card :deep(.el-checkbox) {
-        top: 6px;
-        right: 6px;
-        transform: scale(1.1);
-    }
-
-    .img-card:hover {
-        transform: none;
     }
 
     .file-short-info {
@@ -551,5 +512,10 @@ export default {
 .error-text {
     font-size: 12px;
     color: var(--el-text-color-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+    .action-bar {
+        transition: none;
+    }
 }
 </style>

@@ -13,6 +13,18 @@ afterEach(() => {
 
 function mountSelection(width = 1200) {
     vi.stubGlobal('innerWidth', width);
+    const frames = new Map();
+    let frameId = 0;
+    vi.stubGlobal('requestAnimationFrame', callback => {
+        frames.set(++frameId, callback);
+        return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id));
+    function advanceFrame() {
+        const callbacks = [...frames.values()];
+        frames.clear();
+        callbacks.forEach(callback => callback());
+    }
     const host = document.createElement('div');
     document.body.append(host);
     const items = ref([{ selected: false }, { selected: true }]);
@@ -28,7 +40,7 @@ function mountSelection(width = 1200) {
     container.querySelectorAll('.file-card').forEach((element, index) => {
         vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left: 100 + index * 200, top: 100, right: 200 + index * 200, bottom: 200 });
     });
-    return { container, items, viewMode, state };
+    return { container, items, viewMode, state, advanceFrame };
 }
 
 function mouse(target, type, options = {}) {
@@ -44,14 +56,15 @@ describe('dashboard selection', () => {
     });
 
     it('selects intersecting cards and restores text selection after mouseup', () => {
-        const { container, items, state } = mountSelection();
+        const { container, items, state, advanceFrame } = mountSelection();
         document.body.style.userSelect = 'text';
         mouse(container, 'mousedown');
         mouse(document, 'mousemove', { clientX: 220, clientY: 220 });
+        advanceFrame();
         expect(items.value.map(item => item.selected)).toEqual([true, false]);
         expect(state.isDragging.value).toBe(true);
         expect(document.body.style.userSelect).toBe('none');
-        mouse(document, 'mouseup');
+        mouse(document, 'mouseup', { clientX: 220, clientY: 220 });
         expect(state.isDragging.value).toBe(false);
         expect(document.body.style.userSelect).toBe('text');
     });
@@ -60,8 +73,42 @@ describe('dashboard selection', () => {
         const { container, items } = mountSelection();
         mouse(container, 'mousedown', { shiftKey: true });
         mouse(document, 'mousemove', { clientX: 220, clientY: 220 });
+        mouse(document, 'mouseup', { clientX: 220, clientY: 220 });
         expect(items.value.map(item => item.selected)).toEqual([true, true]);
-        mouse(document, 'mouseup');
+    });
+
+    it('coalesces moves and commits the release position before the pending frame', () => {
+        const { container, items, advanceFrame } = mountSelection();
+        const measure = container.querySelector('.file-card').getBoundingClientRect;
+        mouse(container, 'mousedown');
+        for (const x of [150, 220, 450]) mouse(document, 'mousemove', { clientX: x, clientY: 220 });
+        expect(measure).not.toHaveBeenCalled();
+        advanceFrame();
+        expect(measure).toHaveBeenCalledTimes(1);
+        expect(items.value.map(item => item.selected)).toEqual([true, true]);
+        mouse(document, 'mousemove', { clientX: 320, clientY: 220 });
+        mouse(document, 'mouseup', { clientX: 220, clientY: 220 });
+        advanceFrame();
+        expect(measure).toHaveBeenCalledTimes(2);
+        expect(items.value.map(item => item.selected)).toEqual([true, false]);
+    });
+
+    it('keeps the leftward selection anchored at a clamped scroll boundary', () => {
+        const { container, state, advanceFrame } = mountSelection();
+        const scroller = document.scrollingElement || document.documentElement;
+        let scroll = 0;
+        const descriptor = Object.getOwnPropertyDescriptor(scroller, 'scrollTop');
+        Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => scroll, set: y => { scroll = Math.min(3, Math.max(0, y)); } });
+        try {
+            mouse(container, 'mousedown', { clientX: 450, clientY: 180 });
+            mouse(document, 'mousemove', { clientX: 120, clientY: window.innerHeight - 1 });
+            advanceFrame();
+            advanceFrame();
+            expect(state.selectionRect).toMatchObject({ left: 120, right: 450, top: 177 });
+        } finally {
+            if (descriptor) Object.defineProperty(scroller, 'scrollTop', descriptor);
+            else delete scroller.scrollTop;
+        }
     });
 
     it('does not start a drag from a file, a button or the right mouse button', () => {
