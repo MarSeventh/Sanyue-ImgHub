@@ -2732,13 +2732,15 @@ beforeUnmount() {
     pointer-events: none;
 }
 
-.content :deep(.img-card) {
-    transition: border-color var(--highlight-transition);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .content :deep(.img-card) {
+        transition: border-color 0.2s ease;
+    }
 }
 
 @media (hover: hover) and (pointer: fine) {
     .content :deep(.img-card:hover) {
-        border-color: var(--admin-dashboard-imgcard-hover-border);
+        border-color: var(--glass-border-hover);
     }
 }
 
