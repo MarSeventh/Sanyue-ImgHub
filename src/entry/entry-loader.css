@@ -53,7 +53,6 @@ html.entry-loading #app {
   gap: 36px;
   width: 100%;
   transform: translateY(-12px);
-  animation: entry-content-reveal 420ms ease-out both;
   transition: transform 380ms ease;
 }
 
@@ -65,20 +64,17 @@ html.entry-loading #app {
   line-height: 1.6;
   letter-spacing: 0.035em;
   text-align: center;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
 
-.entry-loader-letter {
-  display: inline-block;
-  white-space: pre;
-  backface-visibility: hidden;
-  will-change: transform;
-  animation: entry-letter-wave var(--entry-wave-duration, 1800ms) ease-in-out infinite;
-  animation-delay: var(--letter-delay, 0ms);
+.entry-loader-name:not(:empty) {
+  animation: entry-name-reveal 420ms ease-out both;
 }
 
 .entry-loader-progress {
+  animation: entry-content-reveal 420ms ease-out both;
   --entry-segment-width: min(64px, 20vw);
   position: relative;
   width: min(220px, 65vw);
@@ -161,10 +157,9 @@ html.entry-loading #app {
   to { opacity: 1; }
 }
 
-@keyframes entry-letter-wave {
-  /* 上浮与回落各占半个周期，首尾速度连续，不在基线长时间停顿。 */
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -5px, 0); }
+@keyframes entry-name-reveal {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes entry-progress-travel {

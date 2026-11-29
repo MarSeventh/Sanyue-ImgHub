@@ -8,8 +8,6 @@
   const startedAt = performance.now();
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let title = '';
-  let titleRevealed = false;
-  let waveStartedAt;
   let titleUpdatedAt = startedAt;
   let completion;
   const animations = new Set();
@@ -28,38 +26,7 @@
 
     title = nextTitle;
     titleUpdatedAt = performance.now();
-    // 按字素分割，避免把 emoji 或组合字符拆开；配置内容始终作为文本写入。
-    const letters = typeof Intl.Segmenter === 'function'
-      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(title), item => item.segment)
-      : Array.from(title);
-    const name = loader.querySelector('.entry-loader-name');
-    const waveDuration = 1800;
-    name.style.setProperty('--entry-wave-duration', `${waveDuration}ms`);
-    name.replaceChildren(...letters.map((letter, index) => {
-      const span = document.createElement('span');
-      span.className = 'entry-loader-letter';
-      span.textContent = letter;
-      // 每个字占一份完整周期，相邻字与首尾之间的相位差相同。
-      span.style.setProperty('--letter-delay', `${(index / letters.length - 1) * waveDuration}ms`);
-      return span;
-    }));
-    // 字符共用波浪时间轴，名称更新时保持各字符的动画相位。
-    waveStartedAt ??= document.timeline.currentTime ?? performance.now();
-    name.getAnimations({ subtree: true }).forEach(animation => {
-      if (animation.animationName === 'entry-letter-wave') animation.startTime = waveStartedAt;
-    });
-    // 名称仅在首次就绪时渐显；配置更新保持当前亮度与渐显时间轴。
-    const revealTitle = !titleRevealed && Boolean(nextTitle);
-    if (nextTitle) titleRevealed = true;
-    if (revealTitle && performance.now() - startedAt >= 420 && !motionPreference.matches && typeof name.animate === 'function') {
-      const reveal = name.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out', fill: 'backwards' });
-      reveal.startTime = document.timeline.currentTime;
-      animations.add(reveal);
-      reveal.finished.catch(() => {}).finally(() => {
-        reveal.cancel();
-        animations.delete(reveal);
-      });
-    }
+    loader.querySelector('.entry-loader-name').textContent = title;
   };
 
   // 主题已在 head 中初始化；缓存与最新配置都独立于背景图和应用脚本。
