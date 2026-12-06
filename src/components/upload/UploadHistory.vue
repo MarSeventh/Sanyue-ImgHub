@@ -111,6 +111,7 @@
 
 <script>
 import { isImageFile, isVideoFile } from '@/utils/mimeTypes'
+import { resolveAssetUrl } from '@/utils/assetCdn'
 
 export default {
     name: 'UploadHistory',
@@ -274,7 +275,7 @@ export default {
             window.open(url, '_blank')
         },
         handleImageError(e) {
-            e.target.src = require('@/assets/404.png')
+            e.target.src = resolveAssetUrl(require('@/assets/404.png'))
         }
     }
 }

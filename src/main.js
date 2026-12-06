@@ -1,8 +1,10 @@
+import './public-path'
 import { createApp, nextTick } from 'vue'
 import { createHead } from '@vueuse/head'; // 导入 createHead
 import ElementPlus, { messageConfig } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
+import { resolveAssetUrl } from './utils/assetCdn'
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -89,15 +91,10 @@ const presetSiteIcon = (isDarkMode, userConfig) => {
     appleIconLink.rel = 'apple-touch-icon';
     maskIconLink.rel = 'mask-icon';
 
-    if (isDarkMode) {
-        iconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-        appleIconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-        maskIconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-    } else {
-        iconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
-        appleIconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
-        maskIconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
-    }
+    const fallbackIcon = resolveAssetUrl(isDarkMode ? '/static/media/logo-dark.png' : '/static/media/logo.png');
+    iconLink.href = userConfig?.siteIcon || fallbackIcon;
+    appleIconLink.href = userConfig?.siteIcon || fallbackIcon;
+    maskIconLink.href = userConfig?.siteIcon || fallbackIcon;
 
     document.head.appendChild(iconLink);
     document.head.appendChild(appleIconLink);

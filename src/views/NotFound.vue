@@ -92,6 +92,7 @@
 <script>
 import { mapGetters } from 'vuex'
 import backgroundManager from '@/mixins/backgroundManager'
+import { resolveAssetUrl } from '@/utils/assetCdn'
 
 export default {
   name: 'NotFound',
@@ -100,7 +101,7 @@ export default {
     ...mapGetters(['useDarkMode', 'userConfig']),
     errorImage() {
       // 使用项目中已有的404图片
-      return require('@/assets/404.png')
+      return resolveAssetUrl(require('@/assets/404.png'))
     }
   },
   mounted() {
