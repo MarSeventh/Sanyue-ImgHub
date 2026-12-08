@@ -122,6 +122,8 @@
                     </el-table-column>
                 </el-table>
             </div>
+
+            <McpConfigGuide :recent-token="createdToken" />
         </div>
 
         <!-- 一级设置：上传管理 -->
@@ -453,13 +455,15 @@
 <script>
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
+import McpConfigGuide from '@/components/config/McpConfigGuide.vue';
 import { computeExpiresAt, getTokenStatus } from '@/utils/tokenExpiration';
 import unsavedSettings from '@/mixins/unsavedSettings';
 
 export default {
 mixins: [unsavedSettings],
 components: {
-    FloatingSaveButton
+    FloatingSaveButton,
+    McpConfigGuide
 },
 data() {
     return {
@@ -528,6 +532,7 @@ data() {
             autoDelete: false
         },
         createdToken: {
+            id: '',
             name: '',
             token: ''
         }
@@ -805,6 +810,7 @@ methods: {
                 
                 if (response.ok) {
                     this.createdToken = {
+                        id: data.id || '',
                         name: data.name,
                         token: data.token
                     };
@@ -892,6 +898,9 @@ methods: {
             const data = await response.json();
             
             if (response.ok) {
+                if (this.createdToken.id && this.createdToken.id === tokenId) {
+                    this.createdToken = { id: '', name: '', token: '' };
+                }
                 await this.loadApiTokens();
                 this.$message.success(this.$t('sysSecurity.tokenDeleteSuccess'));
             } else {
