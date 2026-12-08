@@ -796,7 +796,27 @@
     "userSessionMaxAge": "用户端会话有效期",
     "adminSessionMaxAge": "管理端会话有效期",
     "sessionMaxAgeUnit": "天",
-    "sessionMaxAgeInvalid": "会话有效期必须为 1-3650 的正整数"
+    "sessionMaxAgeInvalid": "会话有效期必须为 1-3650 的正整数",
+    "mcpTitle": "MCP 接入",
+    "mcpTooltip": "后端默认提供无状态 Streamable HTTP MCP 接口（POST /api/mcp），无需额外配置，直接复用上方 API Token 鉴权",
+    "mcpEndpointLabel": "MCP 端点地址",
+    "mcpTestBtn": "连通性检测",
+    "mcpProbeSuccess": "已连通 · 协议版本 {protocolVersion} · 可用工具 {count} 个",
+    "mcpProbeUnsupported": "当前后端暂不支持 MCP",
+    "mcpProbeFailed": "连通性检测失败，请检查后端服务状态",
+    "mcpProbeFailedDetail": "连通性检测失败：{message}",
+    "mcpClientAgent": "AI Agent 自动配置",
+    "mcpAgentIntro": "你可以直接将以下指令发送给你的 AI 编程助手（如 Cursor、Claude Code、Codex、Muse 等），让它自动为你完成配置：",
+    "mcpAgentPromptTitle": "AI Agent 自动配置指令（Prompt）",
+    "mcpClientGeneric": "通用客户端（Muse / Cursor 等）",
+    "mcpUseRecentToken": "填入刚创建的 Token（{name}）",
+    "mcpCodexCliTitle": "CLI 命令（先导出环境变量）",
+    "mcpClaudeCliTitle": "Claude Code CLI 命令",
+    "mcpGenericJsonTitle": "mcpServers JSON 配置",
+    "mcpAuthHint": "推荐使用上方的 API Token 通过 Authorization: Bearer 请求头认证；Codex 通过环境变量读取 Token，不会将明文写入 config.toml",
+    "mcpPermissionTitle": "API Token 权限与 MCP 工具对照（共 15 个工具）",
+    "mcpPermPublic": "公共/双重鉴权",
+    "mcpCopied": "已复制到剪贴板"
   }
 ,
   "sysPage": {

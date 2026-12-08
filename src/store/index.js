@@ -35,6 +35,7 @@ export default createStore({
       customUrlPrefix: '',
     },
     autoReUpload: true,
+    mcpClient: 'agent',
     // 深色模式
     useDarkMode: null,
     cusDarkMode: false,
@@ -60,6 +61,7 @@ export default createStore({
     useDarkMode: state => state.useDarkMode,
     cusDarkMode: state => state.cusDarkMode,
     storeAutoReUpload: state => state.autoReUpload,
+    mcpClient: state => state.mcpClient,
   },
   mutations: {
     setUserConfig(state, userConfig) {
@@ -127,6 +129,9 @@ export default createStore({
     },
     setStoreAutoReUpload(state, autoReUpload) {
       state.autoReUpload = autoReUpload;
+    },
+    setMcpClient(state, mcpClient) {
+      state.mcpClient = mcpClient;
     }
   },
   actions: {
@@ -187,6 +192,7 @@ export default createStore({
       'customUrlSettings',
       'adminUrlSettings',
       'autoReUpload',
+      'mcpClient',
       'useDarkMode',
       'cusDarkMode',
     ]
