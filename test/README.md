@@ -41,7 +41,7 @@ Production paths below are relative to `src/`; test helper links are relative to
 | Authentication | [auth.test.js](auth.test.js) | `utils/fetchWithAuth.js`, `utils/tokenExpiration.js` | Session cookies, preserved request options, development proxy paths, deduplicated 401 navigation, 403 handling and network errors; UTC expiry calculation, invalid durations, exact expiry boundaries and legacy token defaults |
 | Batch retrieval | [batch.test.js](batch.test.js) | `utils/batchProcessor.js` | Encoded cursors, record values, cumulative progress, request signals, HTTP/API errors, cancellation and state reset |
 | Settings | [settings.test.js](settings.test.js) | `mixins/unsavedSettings.js`, `components/config/SysCogPage.vue` | Stable snapshots, edits, save and revert; the CDN provider selector follows the live switch without saving and retains the selection while hidden |
-| Frontend asset CDN | [assetCdn.test.js](assetCdn.test.js) | `utils/assetCdn.js`, `public-path.js`, `public/index.html`, `vue.config.js` | Reading server-injected `window.__SANYUE_ASSET_CDN__`, invalid/missing config fallback to same-origin `/`, Webpack runtime `__webpack_public_path__`, site-root asset URL resolution respecting provider `images: false` (e.g. ZStatic), and local fallback path derivation |
+| Frontend asset CDN | [assetCdn.test.js](assetCdn.test.js) | `utils/assetCdn.js`, `public-path.js`, `public/index.html`, `vue.config.js` | Injected config, same-origin defaults, provider image restrictions, bounded JS/CSS chunk retries (including staggered failures), and local image and preview fallback without loops. Browser checks below cover the generated runtime. |
 | File management links | [fileLinks.test.js](fileLinks.test.js), [fileLinkActions.test.js](fileLinkActions.test.js) | `utils/dashboard/fileLinks.js`, `components/dashboard/FileDetailDialog.vue`, `views/AdminDashBoard.vue` | Independent format and channel preferences, persistence, available sources and missing-source fallback, S3/CDN/WebDAV/external/custom URLs, raw Telegram IDs, tab/content changes and reset on reopen, temporary versus pinned toolbar expansion, responsive dialog/table columns, and real single/batch/recursive-folder copy methods including the clipboard fallback |
 | Dashboard selection | [selection.test.js](selection.test.js), [dashboardSelection.test.js](dashboardSelection.test.js) | `utils/dashboard/useDragSelect.js`, `utils/dashboard/rectIntersects.js`, `views/AdminDashBoard.vue` | Reverse drags, intersection boundaries, replacing/appending selections, interactive targets, right clicks, mobile widths, view changes and listener cleanup on unmount; selected-record order, deselection/re-selection, removed and replaced records, file/folder identity, and selection updates that avoid metadata traversal or unrelated preview changes |
 | AI tags | [ai.test.js](ai.test.js) | `utils/aiTags.js` | Authentication and structured errors, malformed responses, preview input guards with shared MIME inference and AI-specific format restrictions, automatic-upload setting serialization and historical defaults, fetching extensionless historical records, failed-preview isolation, multipart requests, response/file matching, apply batches and per-file save results |
@@ -80,6 +80,15 @@ Extend the existing suite for a related behavior. Add a separate file for a subs
 - These checks are utility/composable regressions and a production build, not a complete browser end-to-end suite. There are no live cloud requests or deployment checks.
 
 Keep these limits explicit until corresponding tests exist. A passing CI run does not establish coverage of every UI operation or deployment environment.
+
+### Browser checks for CDN fallback
+
+Serve the same production build at the origin and a second origin under a nested CDN path. Use the backend's local `ASSET_CDN_DEV_BASE`, enable the CDN in page settings, and disable the browser cache. Block only the CDN URLs, not their same-origin counterparts.
+
+1. Confirm the upload page and system settings render with the CDN healthy, disabled and completely unreachable.
+2. Leave the entry files available but return 404 for the upload route JS or settings route CSS. Return 503 for both settings JS and CSS with a delay on one. Confirm each failing file is retried at the site root, the route renders without reloading, and unrelated chunks still use the CDN.
+3. Block fonts and bundled images. Check the title, status clock, logo, background, favicon and not-found illustration. If the local placeholder also fails, requests must stop.
+4. Fail the same lazy file on both origins. Verify that the navigation error is surfaced without a reload or repeated local retries.
 
 ## Extending the suite
 
