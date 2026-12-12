@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   getAssetCdnConfig,
   getLocalAssetFallback,
   getWebpackPublicPath,
+  loadChunkWithFallback,
   resolveAssetUrl,
 } from '@/utils/assetCdn';
 
@@ -45,5 +46,40 @@ describe('frontend asset CDN helpers', () => {
     expect(getLocalAssetFallback(`${CDN_BASE}/img/background.jpg`, globalObj)).toBe('/img/background.jpg');
     expect(getLocalAssetFallback('https://other.example/img/background.jpg', globalObj)).toBeNull();
     expect(getLocalAssetFallback('/img/background.jpg', globalObj)).toBeNull();
+  });
+});
+
+describe('Webpack CDN chunk fallback', () => {
+  const path = `${CDN_BASE}/`;
+  const failure = request => Object.assign(new Error('chunk failed'), { name: 'ChunkLoadError', request });
+  const js = failure(`${path}js/123.hash.js`);
+  const css = failure(`${path}css/123.hash.css`);
+
+  it.each([[js, css], [css, js]])('recovers when both parallel requests fail in either order', async (first, second) => {
+    const load = vi.fn().mockRejectedValueOnce(first).mockRejectedValueOnce(second).mockResolvedValue('ready');
+    await expect(loadChunkWithFallback(path, load)).resolves.toBe('ready');
+    expect(load.mock.calls).toEqual([[path], ['/'], ['/']]);
+  });
+
+  it('does not disable healthy chunks when a sibling fails', async () => {
+    const broken = vi.fn().mockRejectedValueOnce(js).mockResolvedValue('local');
+    const healthy = vi.fn().mockResolvedValue('cdn');
+    await expect(Promise.all([
+      loadChunkWithFallback(path, broken), loadChunkWithFallback(path, healthy),
+    ])).resolves.toEqual(['local', 'cdn']);
+    expect(broken.mock.calls).toEqual([[path], ['/']]);
+    expect(healthy.mock.calls).toEqual([[path]]);
+  });
+
+  it.each([failure('https://site.example/js/123.hash.js'), js])('does not loop on failed retries', async (error) => {
+    const load = vi.fn().mockRejectedValueOnce(js).mockRejectedValue(error);
+    await expect(loadChunkWithFallback(path, load)).rejects.toBe(error);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([failure(`${CDN_BASE}-other/js/123.js`), new TypeError('module failure')])('preserves unrelated errors', async (error) => {
+    const load = vi.fn().mockRejectedValue(error);
+    await expect(loadChunkWithFallback(path, load)).rejects.toBe(error);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

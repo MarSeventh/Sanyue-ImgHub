@@ -28,6 +28,28 @@ export function getWebpackPublicPath(globalObj = globalThis) {
 }
 
 /**
+ * Webpack 并行加载同一分包的 JS 和 CSS。某一项先失败后，重试仍可能复用另一项
+ * 尚未结束的 CDN 请求。因此按失败 URL 去重，允许两项分别回退一次。
+ * 本站失败、其他地址或模块执行错误均原样抛出，不刷新页面。
+ */
+export async function loadChunkWithFallback(cdnPath, load) {
+  const failed = new Set();
+  for (;;) {
+    try {
+      return await load(failed.size ? '/' : cdnPath);
+    } catch (error) {
+      const url = error?.request;
+      if (cdnPath === '/' || error?.name !== 'ChunkLoadError'
+          || typeof url !== 'string' || !url.startsWith(cdnPath)
+          || failed.has(url) || failed.size >= 2) {
+        throw error;
+      }
+      failed.add(url);
+    }
+  }
+}
+
+/**
  * 将站内静态资源根路径解析为 CDN URL 或保持同源路径。
  * 外部 URL、data URI 或不支持图片类型的 CDN 会自动保持原路径。
  */

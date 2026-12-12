@@ -75,7 +75,6 @@
         link.href = url;
         if (url !== path) {
           link.onerror = () => {
-            disableCdn();
             const fallback = document.createElement('link');
             fallback.rel = 'stylesheet';
             fallback.href = path;
