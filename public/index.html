@@ -52,8 +52,20 @@
         }
       };
 
-      // 预加载标题字体，与 CSS 相对路径保持同源或同 CDN，避免重复下载。
+      // 字体声明必须属于本站文档：外链 CSS 中的 /fonts/ 仍会指向 CDN 域名。
+      // 浏览器会按 src 顺序在 404、跨域或解码失败后尝试本站，时钟字体仍按需加载。
       const fontPath = <%= JSON.stringify(require('../src/assets/fonts/Pacifico-Regular.woff2')) %>;
+      const clockFontPath = <%= JSON.stringify(require('../src/assets/fonts/UnidreamLED.ttf')) %>;
+      const fontFace = (family, path, format) => {
+        const urls = cdnBase ? [resolve(path), path] : [path];
+        const sources = urls.map(url => `url(${JSON.stringify(url)}) format('${format}')`);
+        return `@font-face{font-family:'${family}';src:${sources.join(',')};font-display:swap}`;
+      };
+      const fonts = document.createElement('style');
+      fonts.textContent = fontFace('Pacifico', fontPath, 'woff2')
+        + fontFace('UnidreamLED', clockFontPath, 'truetype');
+      head.appendChild(fonts);
+
       const fontPreload = document.createElement('link');
       fontPreload.rel = 'preload';
       fontPreload.as = 'font';
