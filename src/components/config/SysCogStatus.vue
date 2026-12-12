@@ -1539,15 +1539,6 @@ export default {
 </script>
 
 <style scoped>
-/* 时钟字体仅在系统状态页按需加载。 */
-@font-face {
-  font-family: 'UnidreamLED';
-  src: url('@/assets/fonts/UnidreamLED.ttf') format('truetype');
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 .status-panel {
   --status-section-gap: 30px;
   background: transparent;

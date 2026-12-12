@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+  <!--__SANYUE_ASSET_CDN__-->
   <script data-cfasync="false">
     (() => {
       const root = document.documentElement;
@@ -31,18 +32,113 @@
   <link rel="icon" href="<%= BASE_URL %>static/media/logo.png">
   <link rel="apple-touch-icon" href="<%= BASE_URL %>static/media/logo.png">
   <link rel="mask-icon" href="<%= BASE_URL %>static/media/logo.png" color="#f4b400">
-  <link rel="preload" href="<%= require('../src/assets/fonts/Pacifico-Regular.woff2') %>" as="font" type="font/woff2" crossorigin>
   <meta name="description" content="Sanyue ImgHub - A modern file hosting platform">
   <meta name="keywords" content="Sanyue, ImgHub, file hosting, image hosting, cloud storage">
   <meta name="author" content="SanyueQi">
   <title>Sanyue ImgHub</title>
   <link rel="stylesheet" href="<%= require('../src/entry/entry-loader.css') %>">
-  <% for (const css of htmlWebpackPlugin.files.css) { %>
-    <link rel="stylesheet" href="<%= css %>">
-  <% } %>
-  <% for (const js of htmlWebpackPlugin.files.js) { %>
-    <script data-cfasync="false" defer src="<%= js %>"></script>
-  <% } %>
+  <script data-cfasync="false">
+    (() => {
+      const head = document.head;
+      const rawCdn = window.__SANYUE_ASSET_CDN__;
+      let cdnBase = rawCdn && typeof rawCdn.base === 'string' && /^https?:\/\//i.test(rawCdn.base.trim())
+        ? rawCdn.base.trim().replace(/\/+$/, '')
+        : '';
+      const resolve = path => (cdnBase && path.startsWith('/') && !path.startsWith('//') ? `${cdnBase}${path}` : path);
+      const disableCdn = () => {
+        cdnBase = '';
+        if (rawCdn && typeof rawCdn === 'object') {
+          rawCdn.base = '';
+        }
+      };
+
+      // 字体声明必须属于本站文档：外链 CSS 中的 /fonts/ 仍会指向 CDN 域名。
+      // 浏览器会按 src 顺序在 404、跨域或解码失败后尝试本站，时钟字体仍按需加载。
+      const fontPath = <%= JSON.stringify(require('../src/assets/fonts/Pacifico-Regular.woff2')) %>;
+      const clockFontPath = <%= JSON.stringify(require('../src/assets/fonts/UnidreamLED.ttf')) %>;
+      const fontFace = (family, path, format) => {
+        const urls = cdnBase ? [resolve(path), path] : [path];
+        const sources = urls.map(url => `url(${JSON.stringify(url)}) format('${format}')`);
+        return `@font-face{font-family:'${family}';src:${sources.join(',')};font-display:swap}`;
+      };
+      const fonts = document.createElement('style');
+      fonts.textContent = fontFace('Pacifico', fontPath, 'woff2')
+        + fontFace('UnidreamLED', clockFontPath, 'truetype');
+      head.appendChild(fonts);
+
+      const fontPreload = document.createElement('link');
+      fontPreload.rel = 'preload';
+      fontPreload.as = 'font';
+      fontPreload.type = 'font/woff2';
+      fontPreload.crossOrigin = 'anonymous';
+      fontPreload.referrerPolicy = 'no-referrer';
+      fontPreload.href = resolve(fontPath);
+      head.appendChild(fontPreload);
+
+      const cssFiles = <%= JSON.stringify(htmlWebpackPlugin.files.css) %>;
+      const jsFiles = <%= JSON.stringify(htmlWebpackPlugin.files.js) %>;
+
+      // 并行加载样式并保持层叠顺序；CDN 失败时在原位回退同源资源。
+      cssFiles.forEach(path => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.referrerPolicy = 'no-referrer';
+        const url = resolve(path);
+        link.href = url;
+        if (url !== path) {
+          link.onerror = () => {
+            const fallback = document.createElement('link');
+            fallback.rel = 'stylesheet';
+            fallback.href = path;
+            link.replaceWith(fallback);
+          };
+        }
+        head.appendChild(link);
+      });
+
+      // 并行预加载入口脚本，再按顺序执行（chunk-vendors -> app），失败时自动回退本站。
+      jsFiles.forEach(path => {
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'script';
+        preload.referrerPolicy = 'no-referrer';
+        preload.href = resolve(path);
+        head.appendChild(preload);
+      });
+
+      const loadScript = (path, allowCdn) => new Promise(resolveLoad => {
+        const script = document.createElement('script');
+        script.setAttribute('data-cfasync', 'false');
+        script.async = false;
+        script.referrerPolicy = 'no-referrer';
+        const url = allowCdn ? resolve(path) : path;
+        script.src = url;
+        script.onload = resolveLoad;
+        script.onerror = () => {
+          if (allowCdn && url !== path) {
+            disableCdn();
+            loadScript(path, false).then(resolveLoad);
+          } else {
+            resolveLoad();
+          }
+        };
+        head.appendChild(script);
+      });
+
+      const startScripts = () => {
+        let chain = Promise.resolve();
+        jsFiles.forEach(path => {
+          chain = chain.then(() => loadScript(path, true));
+        });
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startScripts, { once: true });
+      } else {
+        startScripts();
+      }
+    })();
+  </script>
 </head>
 
 <body>

@@ -1,8 +1,10 @@
+import './public-path'
 import { createApp, nextTick } from 'vue'
 import { createHead } from '@vueuse/head'; // 导入 createHead
 import ElementPlus, { messageConfig } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
+import { resolveAssetUrl } from './utils/assetCdn'
 
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
@@ -89,19 +91,21 @@ const presetSiteIcon = (isDarkMode, userConfig) => {
     appleIconLink.rel = 'apple-touch-icon';
     maskIconLink.rel = 'mask-icon';
 
-    if (isDarkMode) {
-        iconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-        appleIconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-        maskIconLink.href = userConfig?.siteIcon || '/static/media/logo-dark.png';
-    } else {
-        iconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
-        appleIconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
-        maskIconLink.href = userConfig?.siteIcon || '/static/media/logo.png';
+    const localIcon = isDarkMode ? '/static/media/logo-dark.png' : '/static/media/logo.png';
+    const url = userConfig?.siteIcon || resolveAssetUrl(localIcon);
+    const icons = [iconLink, appleIconLink, maskIconLink];
+    const setIcon = src => icons.forEach(link => { link.href = src; });
+    document.head.append(...icons);
+    if (userConfig?.siteIcon || url === localIcon) {
+        setIcon(url);
+        return;
     }
 
-    document.head.appendChild(iconLink);
-    document.head.appendChild(appleIconLink);
-    document.head.appendChild(maskIconLink);
+    // 部分浏览器不会给 favicon 的 link 派发 error，先用 Image 验证内置 CDN 图标。
+    const probe = new Image();
+    probe.onload = () => setIcon(url);
+    probe.onerror = () => setIcon(localIcon);
+    probe.src = url;
 };
 
 store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady).then(() => {

@@ -110,7 +110,9 @@ computed: {
     groupedSettings() {
         const grouped = {};
         if (this.settings.config) {
+            const cdnEnabled = this.settings.config.some(setting => setting.id === 'assetCdn' && setting.value === true);
             this.settings.config.forEach(setting => {
+                if (setting.id === 'assetCdnProvider' && !cdnEnabled) return;
                 const category = this.isEn
                     ? (setting.category_en || setting.category || this.$t('sysPage.otherSettings'))
                     : (setting.category || this.$t('sysPage.otherSettings'));
