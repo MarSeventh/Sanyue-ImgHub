@@ -224,7 +224,7 @@ import {
     joinUploadFolder
 } from '@/utils/upload/directoryTraversal'
 import UploadFileItem from '@/components/upload/UploadFileItem.vue'
-import { resolveAssetUrl } from '@/utils/assetCdn'
+import { getPreviewFallback } from '@/utils/assetCdn'
 
 const COPY_FORMATS = [
     { value: 'url', label: 'URL', initial: 'U', icon: 'link' },
@@ -941,7 +941,8 @@ methods: {
         }
     },
     handlePreviewError(file) {
-        file.url = resolveAssetUrl(require('@/assets/404.png'))
+        const fallback = getPreviewFallback(file.url, require('@/assets/404.png'))
+        if (fallback) file.url = fallback
     },
     handleRemove(file) {
         // 如果文件正在上传，取消上传

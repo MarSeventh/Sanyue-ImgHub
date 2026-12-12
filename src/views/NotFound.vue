@@ -24,7 +24,7 @@
           <span class="four">4</span>
         </div>
         <div class="error-image">
-          <img :src="errorImage" alt="404" class="floating-image" />
+          <img :src="errorImage" alt="404" class="floating-image" @error="retryAssetImage" />
         </div>
       </div>
       
@@ -92,7 +92,7 @@
 <script>
 import { mapGetters } from 'vuex'
 import backgroundManager from '@/mixins/backgroundManager'
-import { resolveAssetUrl } from '@/utils/assetCdn'
+import { resolveAssetUrl, retryAssetImage } from '@/utils/assetCdn'
 
 export default {
   name: 'NotFound',
@@ -113,6 +113,7 @@ export default {
     this.clearBackgroundInterval()
   },
   methods: {
+    retryAssetImage,
     goHome() {
       this.$router.push('/')
     },

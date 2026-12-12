@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   getAssetCdnConfig,
   getLocalAssetFallback,
+  getPreviewFallback,
   getWebpackPublicPath,
   loadChunkWithFallback,
   resolveAssetUrl,
+  retryAssetImage,
 } from '@/utils/assetCdn';
 
 const CDN_BASE = 'https://cdn.jsdelivr.net/npm/cloudflare-imgbed@2.7.9-commit.g1234/frontend-dist';
@@ -46,6 +48,32 @@ describe('frontend asset CDN helpers', () => {
     expect(getLocalAssetFallback(`${CDN_BASE}/img/background.jpg`, globalObj)).toBe('/img/background.jpg');
     expect(getLocalAssetFallback('https://other.example/img/background.jpg', globalObj)).toBeNull();
     expect(getLocalAssetFallback('/img/background.jpg', globalObj)).toBeNull();
+    expect(getLocalAssetFallback(`${CDN_BASE}//other.example/image.png`, globalObj)).toBeNull();
+    expect(getLocalAssetFallback(`${CDN_BASE}/\\other.example/image.png`, globalObj)).toBeNull();
+  });
+
+  it('retries a failed CDN image once and ignores same-origin and unrelated URLs', () => {
+    vi.stubGlobal('__SANYUE_ASSET_CDN__', { base: CDN_BASE });
+    const target = document.createElement('img');
+    target.src = `${CDN_BASE}/img/404.png`;
+    retryAssetImage({ target });
+    expect(target.getAttribute('src')).toBe('/img/404.png');
+    const setter = vi.spyOn(target, 'src', 'set');
+    retryAssetImage({ target });
+    target.setAttribute('src', 'https://custom.example/logo.png');
+    retryAssetImage({ target });
+    expect(setter).not.toHaveBeenCalled();
+  });
+
+  it('stops when the local preview placeholder also fails', () => {
+    const local = '/img/404.png';
+    const config = { __SANYUE_ASSET_CDN__: { base: CDN_BASE } };
+    const cdn = getPreviewFallback('blob:broken', local, config);
+    expect(cdn).toBe(`${CDN_BASE}${local}`);
+    expect(getPreviewFallback(cdn, local, config)).toBe(local);
+    expect(getPreviewFallback(local, local, config)).toBeNull();
+    expect(getPreviewFallback('blob:broken', local, {})).toBe(local);
+    expect(getPreviewFallback(local, local, {})).toBeNull();
   });
 });
 

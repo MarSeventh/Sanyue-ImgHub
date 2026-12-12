@@ -111,7 +111,7 @@
 
 <script>
 import { isImageFile, isVideoFile } from '@/utils/mimeTypes'
-import { resolveAssetUrl } from '@/utils/assetCdn'
+import { getPreviewFallback } from '@/utils/assetCdn'
 
 export default {
     name: 'UploadHistory',
@@ -275,7 +275,8 @@ export default {
             window.open(url, '_blank')
         },
         handleImageError(e) {
-            e.target.src = resolveAssetUrl(require('@/assets/404.png'))
+            const fallback = getPreviewFallback(e.target.getAttribute('src'), require('@/assets/404.png'))
+            if (fallback) e.target.src = fallback
         }
     }
 }

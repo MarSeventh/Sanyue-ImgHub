@@ -78,5 +78,20 @@ export function getLocalAssetFallback(url, globalObj = globalThis) {
   if (!base || !url.startsWith(`${base}/`)) {
     return null;
   }
-  return url.slice(base.length);
+  const path = url.slice(base.length);
+  return /^\/[\/\\]/.test(path) ? null : path;
+}
+
+/** 仅重试来自本站资源 CDN 的图片；同源地址再次失败时停止。 */
+export function retryAssetImage(event) {
+  const image = event.target;
+  const fallback = getLocalAssetFallback(image.getAttribute('src'));
+  if (fallback) image.src = fallback;
+}
+
+/** 上传预览失败：原图 → 内置占位图（可走 CDN）→ 本站占位图 → 停止。 */
+export function getPreviewFallback(current, placeholder, globalObj = globalThis) {
+  if (current === placeholder) return null;
+  const url = resolveAssetUrl(placeholder, globalObj);
+  return current === url ? placeholder : url;
 }

@@ -5,7 +5,7 @@
 
 import { mapGetters } from 'vuex'
 import '@/styles/background.css'
-import { getLocalAssetFallback, resolveAssetUrl } from '@/utils/assetCdn'
+import { getLocalAssetFallback, resolveAssetUrl, retryAssetImage } from '@/utils/assetCdn'
 
 const WALLPAPER_ACTIVE_CLASS = 'wallpaper-active'
 const WALLPAPER_CONTAINER_ACTIVE_CLASS = 'wallpaper-background-active'
@@ -329,6 +329,7 @@ export default {
       preload.onload = () => {
         if (!this.isBackgroundLoadCurrent(loadGeneration)) return
 
+        imgElement.onerror = retryAssetImage
         imgElement.src = imageSrc
         showImage()
       }
@@ -590,6 +591,7 @@ export default {
               nextBg.style.opacity = this.bkOpacity
             }, 50) // 50ms 延迟，让淡出效果先开始
           }
+          nextBg.onerror = retryAssetImage
           nextBg.src = src
         }
         

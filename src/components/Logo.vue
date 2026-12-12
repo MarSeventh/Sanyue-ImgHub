@@ -10,14 +10,14 @@
         :class="logoClasses"
         :alt="alt" 
         :src="logoUrl"
-        @error="handleLogoError"
+        @error="retryAssetImage"
     />
   </a>
 </template>
 
 <script>
 import { mapGetters } from 'vuex'
-import { getLocalAssetFallback, resolveAssetUrl } from '@/utils/assetCdn'
+import { resolveAssetUrl, retryAssetImage } from '@/utils/assetCdn'
 
 export default {
   name: 'Logo',
@@ -91,12 +91,7 @@ export default {
     }
   },
   methods: {
-    handleLogoError(event) {
-      const fallback = getLocalAssetFallback(event?.target?.src)
-      if (fallback) {
-        event.target.src = fallback
-      }
-    }
+    retryAssetImage
   }
 }
 </script>
