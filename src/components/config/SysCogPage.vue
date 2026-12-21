@@ -226,6 +226,21 @@ methods: {
         } catch (error) {
             console.error('Failed to fetch available channels:', error);
         }
+    },
+    // 后台异步校验前端资源 CDN 可用性，不阻塞页面设置渲染
+    async checkAssetCdnStatus() {
+        const cdnSetting = this.settings.config?.find(setting => setting.id === 'assetCdn');
+        if (!cdnSetting) return;
+        try {
+            const response = await fetchWithAuth('/api/manage/sysConfig/page?assetCdnStatus=1');
+            if (!response.ok) return;
+            const status = await response.json();
+            if (typeof status?.available === 'boolean') {
+                cdnSetting.fixed = !status.available && !cdnSetting.value;
+            }
+        } catch {
+            // 校验失败或旧版后端不支持该参数时忽略，不影响其它页面设置
+        }
     }
 },
 beforeUnmount() {
@@ -259,6 +274,7 @@ mounted() {
         }
         await this.$nextTick();
         this.markSettingsSaved();
+        this.checkAssetCdnStatus();
     })
     .finally(() => {
         this.loading = false;

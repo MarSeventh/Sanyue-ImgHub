@@ -108,6 +108,12 @@ const presetSiteIcon = (isDarkMode, userConfig) => {
     probe.src = url;
 };
 
+const shouldBootApp = !window.__SANYUE_APP_BOOTED__;
+if (shouldBootApp) {
+    window.__SANYUE_APP_BOOTED__ = true;
+}
+
+if (shouldBootApp) {
 store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady).then(() => {
     // 优先恢复用户选择；没有持久化选择时使用网页默认语言
     initializeLocale(store.getters.userConfig?.defaultLanguage);
@@ -157,4 +163,5 @@ store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady).then
         document.getElementById('app').removeAttribute('inert');
         document.getElementById('entry-loader')?.remove();
     }
-})
+});
+}

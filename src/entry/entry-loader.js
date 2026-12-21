@@ -202,11 +202,39 @@
     return completion;
   };
 
+  let failed = false;
+  const fail = () => {
+    if (completion || failed) return;
+    failed = true;
+    animations.forEach(animation => animation.cancel());
+    animations.clear();
+    loader.classList.add('is-error');
+    loader.setAttribute('role', 'alert');
+    loader.setAttribute('aria-live', 'assertive');
+    const content = loader.querySelector('.entry-loader-content') || loader;
+    if (content.querySelector('.entry-loader-error')) return;
+    const isZh = (navigator.language || '').toLowerCase().startsWith('zh');
+    const box = document.createElement('div');
+    box.className = 'entry-loader-error';
+    const text = document.createElement('p');
+    text.className = 'entry-loader-error-text';
+    text.textContent = isZh
+      ? '页面资源加载失败，请检查网络后重试。'
+      : 'Failed to load page assets. Please check your network and retry.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'entry-loader-retry';
+    button.textContent = isZh ? '重试' : 'Retry';
+    button.addEventListener('click', () => window.location.reload());
+    box.append(text, button);
+    content.appendChild(box);
+  };
+
   // 页面被放入往返缓存时取消尚未结束的动画，返回网站不会重播。
   window.addEventListener('pagehide', () => {
     animations.forEach(animation => animation.cancel());
     animations.clear();
   });
 
-  window.__siteEntry = { updateConfig, finish, preserveAnimations };
+  window.__siteEntry = { updateConfig, finish, fail, preserveAnimations };
 })();

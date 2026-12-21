@@ -31,17 +31,30 @@ describe('unsaved settings', () => {
 });
 
 describe('page settings', () => {
-    it('shows the CDN provider only while the switch is on and keeps its value when hidden', async () => {
-        fetchWithAuth.mockResolvedValueOnce({ json: async () => ({ config: [
-            { id: 'assetCdn', type: 'boolean', label: 'Frontend asset CDN', value: false },
-            { id: 'assetCdnProvider', type: 'select', label: 'CDN provider', value: 'jsdelivr' },
-        ] }) });
+    it('shows the CDN provider only while the switch is on, checks availability asynchronously and keeps its value when hidden', async () => {
+        fetchWithAuth.mockReset();
+        let resolveStatus;
+        const statusPromise = new Promise(resolve => { resolveStatus = resolve; });
+        fetchWithAuth.mockImplementation((url) => {
+            if (url === '/api/manage/sysConfig/page?assetCdnStatus=1') return statusPromise;
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({ config: [
+                    { id: 'assetCdn', type: 'boolean', label: 'Frontend asset CDN', value: false, fixed: false },
+                    { id: 'assetCdnProvider', type: 'select', label: 'CDN provider', value: 'jsdelivr' },
+                ] }),
+            });
+        });
         const page = mountTemplate(SysCogPage, 'src/components/config/SysCogPage.vue');
         try {
+            // Page settings must render immediately without waiting for the async CDN status check.
             await vi.waitFor(() => expect(page.vm.loading).toBe(false));
             expect(page.text()).toContain('Frontend asset CDN');
             expect(page.text()).not.toContain('CDN provider');
+            resolveStatus({ ok: true, json: async () => ({ available: true, active: false }) });
+            await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/manage/sysConfig/page?assetCdnStatus=1'));
             const [toggle, provider] = page.vm.settings.config;
+            expect(toggle.fixed).toBe(false);
             toggle.value = true;
             await nextTick();
             expect(page.text()).toContain('CDN provider');
@@ -54,7 +67,8 @@ describe('page settings', () => {
             toggle.value = true;
             await nextTick();
             expect(page.find('[data-stub="el-select"]').getAttribute('modelvalue')).toBe('zstatic');
-            expect(fetchWithAuth).toHaveBeenCalledTimes(1); // Only the initial GET, no save on toggle.
+            // Only the initial GET and async CDN status check, no POST save on toggle.
+            expect(fetchWithAuth).toHaveBeenCalledTimes(2);
         } finally {
             page.unmount();
         }

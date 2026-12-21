@@ -50,7 +50,7 @@ module.exports = defineConfig({
           removeStyleLinkTypeAttributes: true,
           useShortDoctype: true,
           ...(typeof options[0].minify === 'object' ? options[0].minify : {}),
-          ignoreCustomComments: [/^__SANYUE_ASSET_CDN__$/],
+          ignoreCustomComments: [/^__SANYUE_ASSET_CDN_(?:START|END)__$/],
         };
       }
       return options;
