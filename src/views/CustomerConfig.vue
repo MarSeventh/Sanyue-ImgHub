@@ -39,10 +39,11 @@
                     <template v-slot="{ row }">
                         <el-switch
                             class="allow-upload-switch"
-                            v-model="row.enable"
+                            :model-value="row.enable"
+                            :loading="row.saving"
                             :active-text="$t('customerConfig.allow')"
                             :inactive-text="$t('customerConfig.deny')"
-                            @change="handleSwitchEnable(row)"
+                            @change="handleSwitchEnable(row, $event)"
                         >
                         </el-switch>
                     </template>
@@ -69,6 +70,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import AdminHeader from '@/components/dashboard/AdminHeader.vue';
 import backgroundManager from '@/mixins/backgroundManager';
@@ -123,25 +125,22 @@ export default {
         sortByTimestamp(a, b) {
             return new Date(a.metadata.TimeStamp) - new Date(b.metadata.TimeStamp);
         },
-        async handleSwitchEnable(row) {
-            const ip = row.ip;
-            const enable = row.enable;
-            if (enable) {
-                // 从 blockipList 中移除
-                this.blockipList = this.blockipList.filter(item => item !== ip);
-                // 更新 blockipList
-                await fetchWithAuth("/api/manage/cusConfig/whiteip", {
+        async handleSwitchEnable(row, enabled) {
+            row.saving = true;
+            try {
+                const action = enabled ? 'whiteip' : 'blockip';
+                const response = await fetchWithAuth('/api/manage/cusConfig/' + action, {
                     method: 'POST',
-                    body: ip
+                    body: row.ip
                 });
-            } else {
-                // 添加到 blockipList 中
-                this.blockipList.push(ip);
-                // 更新 blockipList
-                await fetchWithAuth("/api/manage/cusConfig/blockip", {
-                    method: 'POST',
-                    body: ip
-                });
+                requireOk(response);
+                row.enable = enabled;
+                if (enabled) this.blockipList = this.blockipList.filter(ip => ip !== row.ip);
+                else this.blockipList.push(row.ip);
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('customerConfig.updateFailed'));
+            } finally {
+                row.saving = false;
             }
         },
         handlePageChange(page) {
@@ -157,41 +156,39 @@ export default {
             row.filesLoading = true;
             try {
                 const response = await fetchWithAuth(`/api/manage/cusConfig/files?ip=${encodeURIComponent(row.ip)}&count=${row.count}`, { method: 'GET' });
-                const result = await response.json();
+                const result = await requireOk(response).json();
                 row.data = (result.data || []).sort(this.sortByTimestamp).reverse();
                 row.filesLoaded = true;
             } catch (err) {
-                this.$message.error(this.$t('customerConfig.loadError'));
+                showRequestError(this.$message, err, this.$t('customerConfig.loadError'));
             } finally {
                 row.filesLoading = false;
             }
         },
-        loadMoreData() {
+        async loadMoreData() {
+            if (this.loading) return;
             this.loading = true;
             const start = this.dealedData.length;
-            const count = 20; // 每次加载20条数据
-            fetchWithAuth(`/api/manage/cusConfig/list?start=${start}&count=${count}`, { method: 'GET' })
-            .then(response => response.json())
-            .then(result => {
-                this.dealedData = this.dealedData.concat(result.map(item => {
-                    const enable = !this.blockipList.includes(item.ip);
-                    return {
-                        ip: item.ip,
-                        address: item.address,
-                        count: item.count,
-                        data: [],
-                        filesLoaded: false,
-                        filesLoading: false,
-                        enable: enable
-                    };
-                }));
-            })
-            .catch(() => {
-                this.$message.error(this.$t('customerConfig.loadError'));
-            })
-            .finally(() => {
+            try {
+                const response = await fetchWithAuth('/api/manage/cusConfig/list?start=' + start + '&count=20');
+                const result = await requireOk(response).json();
+                if (start === 0) {
+                    const blocked = await fetchWithAuth('/api/manage/cusConfig/blockipList');
+                    this.blockipList = (await requireOk(blocked).text()).split(',');
+                }
+                this.dealedData.push(...result.map(item => ({
+                    ...item,
+                    data: [],
+                    filesLoaded: false,
+                    filesLoading: false,
+                    saving: false,
+                    enable: !this.blockipList.includes(item.ip)
+                })));
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('customerConfig.loadError'));
+            } finally {
                 this.loading = false;
-            });
+            }
         },
         handleSizeChange(size) {
             this.pageSize = size;
@@ -207,37 +204,7 @@ export default {
         // 初始化背景图
         this.initializeBackground('adminBkImg', '.container', false, true);
 
-        this.loading = true;
-
-        // 路由守卫已通过 /api/auth/sessionCheck 验证认证状态
-        this.showLogoutButton = this.$store.state.adminLoggedIn;
-        fetchWithAuth("/api/manage/cusConfig/list?count=20", { method: 'GET' })
-        .then(response => response.json())
-        .then(async result => {
-            // 读取blockipList, 接口返回格式为 'ip1,ip2,ip3'，需要转换为数组
-            const blockipList = await fetchWithAuth("/api/manage/cusConfig/blockipList", { method: 'GET' });
-            this.blockipList = (await blockipList.text()).split(',');
-            this.dealedData = result.map(item => {
-                const enable = !this.blockipList.includes(item.ip);
-                return {
-                    ip: item.ip,
-                    address: item.address,
-                    count: item.count,
-                    data: [],
-                    filesLoaded: false,
-                    filesLoading: false,
-                    enable: enable
-                };
-            });
-        })
-        .catch((err) => {
-            if (err.message !== 'Unauthorized') {
-                this.$message.error(this.$t('customerConfig.syncError'));
-            }
-        })
-        .finally(() => {
-            this.loading = false;
-        });
+        this.loadMoreData();
     },
     beforeUnmount() {
         window.removeEventListener('resize', this.handleResize);

@@ -100,6 +100,7 @@
 
 <script>
 import axios from '@/utils/axios';
+import { requireOk, requestErrorMessage } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 
 export default {
@@ -201,15 +202,7 @@ export default {
                         method: 'GET'
                     });
                     
-                    if (!response.ok) {
-                        if (response.status === 401) {
-                            this.error = this.$t('directoryTree.authFailed');
-                        } else {
-                            this.error = this.$t('directoryTree.serverError');
-                        }
-                        return;
-                    }
-                    data = await response.json();
+                    data = await requireOk(response).json();
                 } else {
                     const response = await axios.get('/api/directoryTree', {
                         withAuthCode: true
@@ -224,11 +217,7 @@ export default {
                 }
             } catch (err) {
                 console.error('Failed to fetch directory tree:', err);
-                if (err.response?.status === 401) {
-                    this.error = this.$t('directoryTree.authFailed');
-                } else {
-                    this.error = this.$t('directoryTree.loadFailed');
-                }
+                this.error = requestErrorMessage(err, this.$t('directoryTree.loadFailed'));
             } finally {
                 this.loading = false;
             }

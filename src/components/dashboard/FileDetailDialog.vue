@@ -196,6 +196,7 @@ import { useExpiryClock } from '@/utils/dashboard/useExpiryClock';
 import { ElMessage } from 'element-plus';
 import { ref } from 'vue';
 import { useElementSize, useWindowSize } from '@vueuse/core';
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFileId } from '@/utils/fileIdValidator';
 import { isImageFile, isVideoFile, isAudioFile } from '@/utils/mimeTypes';
@@ -539,6 +540,7 @@ export default {
                     body: JSON.stringify({ FileName: this.editForm.FileName, FileType: this.editForm.FileType })
                 });
 
+                requireOk(response, { allowBusinessErrors: true });
                 if (response.ok) {
                     const data = await response.json();
                     // 返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前文件的编辑状态
@@ -552,7 +554,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error saving metadata:', error);
-                ElMessage.error(error.message || this.$t('fileDetail.metadataSaveFailed'));
+                showRequestError(ElMessage, error, error.message || this.$t('fileDetail.metadataSaveFailed'));
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -591,6 +593,7 @@ export default {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ExpiresAt: expiresAt })
                 });
+                requireOk(response, { allowBusinessErrors: true });
                 if (!response.ok) {
                     const error = await response.json().catch(() => ({}));
                     throw new Error(response.status === 409
@@ -605,7 +608,7 @@ export default {
                 }
             } catch (error) {
                 const message = error.message || this.$t('fileExpiry.updateFailed');
-                ElMessage.error(isCurrent() ? message : `${fileId}: ${message}`);
+                showRequestError(ElMessage, error, isCurrent() ? message : `${fileId}: ${message}`);
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -647,6 +650,7 @@ export default {
                     body: JSON.stringify({ newFileId: this.renameForm.newFileId })
                 });
 
+                requireOk(response, { allowBusinessErrors: true });
                 if (response.ok) {
                     const data = await response.json();
                     ElMessage.success(this.$t('fileDetail.renameSuccess'));
@@ -664,7 +668,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error renaming file:', error);
-                ElMessage.error(error.message || this.$t('fileDetail.renameFailed'));
+                showRequestError(ElMessage, error, error.message || this.$t('fileDetail.renameFailed'));
             } finally {
                 this.renameSaving = false;
             }

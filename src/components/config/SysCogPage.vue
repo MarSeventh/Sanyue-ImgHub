@@ -64,11 +64,12 @@
 
     
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
     </div>
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import axios from '@/utils/axios';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
@@ -213,7 +214,7 @@ methods: {
                 },
                 body: JSON.stringify(submitted)
             });
-            if (!response.ok) throw new Error(this.$t('floatingSave.failed'));
+            requireOk(response);
             if (this.refreshAnnouncement === submitted.refreshAnnouncement) this.refreshAnnouncement = false;
             this.markSettingsSaved({
                 config: submitted.config.map(({ id, value }) => ({ id, value })),
@@ -225,8 +226,8 @@ methods: {
                 cdnSetting.fixed = true;
             }
             this.$message.success(this.$t('sysPage.settingsSaved'));
-        } catch {
-            this.$message.error(this.$t('floatingSave.failed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         } finally {
             this.saving = false;
         }
@@ -270,7 +271,7 @@ mounted() {
     this.fetchAvailableChannels();
     // 获取上传设置
     fetchWithAuth('/api/manage/sysConfig/page')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.settings = data;
         // 初始化配置项默认值，并规范化布尔类型
@@ -292,6 +293,7 @@ mounted() {
         this.markSettingsSaved();
         this.checkAssetCdnStatus();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });

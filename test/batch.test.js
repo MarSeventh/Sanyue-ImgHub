@@ -25,7 +25,7 @@ describe('batch record retrieval', () => {
         expect(fetchWithAuth.mock.calls[0][1].signal).toBe(processor.abortController.signal);
     });
 
-    it.each([[401, 'AUTH_FAILED'], [403, 'FORBIDDEN'], [500, 'SERVER_ERROR']])('reports HTTP %i as %s', async (status, code) => {
+    it.each([[401, 'AUTH_FAILED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [500, 'SERVER_ERROR']])('reports HTTP %i as %s', async (status, code) => {
         fetchWithAuth.mockResolvedValue(new Response('{}', { status }));
         const onError = vi.fn();
         const processor = new BatchProcessor({ onError });

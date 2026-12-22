@@ -24,6 +24,17 @@
     "required": "Select at least one allowed format",
     "loadFailed": "Failed to load upload format restrictions"
   },
+  "request": {
+    "AUTH_FAILED": "Your session has expired. Please sign in again.",
+    "RATE_LIMITED": "Too many requests. Please try again later.",
+    "CHALLENGE": "A security check is required. Refresh the page to continue.",
+    "FORBIDDEN": "Access denied. Check your permissions or the site’s security rules.",
+    "SERVER_ERROR": "Service unavailable (HTTP {status}). Please try again later.",
+    "INVALID_RESPONSE": "Unexpected server response. Refresh the page and try again.",
+    "network": "Cannot reach the server. Check your connection and try again.",
+    "checkFailed": "Unable to verify your session",
+    "loadFailed": "Could not load settings. Refresh the page and try again."
+  },
   "login": {
     "title": "Login to {owner} ImgHub",
     "customTitle": "Login to {owner}",
@@ -36,10 +47,10 @@
     "submit": "Login",
     "success": "Login successful",
     "failed": "Login failed, please check your password",
+    "logoutFailed": "Could not sign out. Please try again.",
     "adminFailed": "Invalid username or password",
     "serverError": "Server error",
     "systemError": "System error",
-    "authRequired": "Please authenticate first!",
     "authFailed": "Authentication failed!"
   },
   "upload": {
@@ -836,6 +847,7 @@
     "ipAddress": "IP Address",
     "address": "Address",
     "uploadCount": "Upload Count",
+    "updateFailed": "Could not update upload permissions. Please try again.",
     "allowUpload": "Allow Upload",
     "allow": "Allow",
     "deny": "Deny",

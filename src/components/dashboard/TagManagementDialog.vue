@@ -69,6 +69,7 @@
 <script>
 import { ElMessage } from 'element-plus';
 import { Loading } from '@element-plus/icons-vue';
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import AITagPanel from './AITagPanel.vue';
 import { apiJSON, aiErrorText } from '@/utils/aiTags';
@@ -158,15 +159,12 @@ export default {
                     method: 'GET'
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    this.currentTags = data.tags || [];
-                } else {
-                    throw new Error('Failed to load tags');
-                }
+                requireOk(response);
+                const data = await response.json();
+                this.currentTags = data.tags || [];
             } catch (error) {
                 console.error('Error loading file tags:', error);
-                ElMessage.error(this.$t('tagManagement.loadFailed'));
+                showRequestError(ElMessage, error, this.$t('tagManagement.loadFailed'));
             } finally { this.loading = false; }
         },
 
@@ -266,12 +264,13 @@ export default {
                     // 重新加载常用标签
                     this.loadPopularTags();
                 } else {
+                    requireOk(response, { allowBusinessErrors: true });
                     const error = await response.json();
                     ElMessage.error(aiErrorText(error.error || { code: 'INTERNAL_ERROR' }, this.$t, this.$te));
                 }
             } catch (error) {
                 console.error('Error adding tag:', error);
-                ElMessage.error(this.$t('tagManagement.addFailed'));
+                showRequestError(ElMessage, error, this.$t('tagManagement.addFailed'));
             } finally { this.loading = false; }
         },
 
@@ -291,21 +290,17 @@ export default {
                     })
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    this.currentTags = data.tags || [];
-                    this.indexPending = !!data.indexPending;
-                    if (!data.indexPending) ElMessage.success(this.$t('tagManagement.removeSuccess'));
-                    this.$emit('tagsUpdated', this.currentTags);
-
-                    // 重新加载常用标签
-                    this.loadPopularTags();
-                } else {
-                    throw new Error(this.$t('tagManagement.removeFailed'));
-                }
+                requireOk(response);
+                const data = await response.json();
+                this.currentTags = data.tags || [];
+                this.indexPending = !!data.indexPending;
+                if (!data.indexPending) ElMessage.success(this.$t('tagManagement.removeSuccess'));
+                this.$emit('tagsUpdated', this.currentTags);
+                // 重新加载常用标签
+                this.loadPopularTags();
             } catch (error) {
                 console.error('Error removing tag:', error);
-                ElMessage.error(this.$t('tagManagement.removeFailed'));
+                showRequestError(ElMessage, error, this.$t('tagManagement.removeFailed'));
             } finally { this.loading = false; }
         },
 

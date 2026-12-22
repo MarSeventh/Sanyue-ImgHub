@@ -348,7 +348,7 @@
         </div>
 
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
 
         <!-- 创建Token对话框 -->
         <el-dialog v-model="showCreateTokenDialog" :title="$t('sysSecurity.createTokenTitle')" :width="dialogWidth">
@@ -454,6 +454,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import { computeExpiresAt, getTokenStatus } from '@/utils/tokenExpiration';
@@ -772,10 +773,10 @@ methods: {
         this.tokenLoading = true;
         try {
             const response = await fetchWithAuth('/api/manage/apiTokens');
-            const data = await response.json();
+            const data = await requireOk(response).json();
             this.apiTokens = data.tokens || [];
         } catch (error) {
-            this.$message.error(this.$t('sysSecurity.tokenListFailed'));
+            showRequestError(this.$message, error, this.$t('sysSecurity.tokenListFailed'));
         } finally {
             this.tokenLoading = false;
         }
@@ -809,6 +810,7 @@ methods: {
                     })
                 });
                 
+                requireOk(response, { allowBusinessErrors: true });
                 const data = await response.json();
                 
                 if (response.ok) {
@@ -825,7 +827,7 @@ methods: {
                     this.$message.error(data.error || this.$t('sysSecurity.tokenCreateFailed'));
                 }
             } catch (error) {
-                this.$message.error(this.$t('sysSecurity.tokenCreateFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenCreateFailed'));
             }
         });
     },
@@ -870,6 +872,7 @@ methods: {
                     })
                 });
                 
+                requireOk(response, { allowBusinessErrors: true });
                 const data = await response.json();
                 
                 if (response.ok) {
@@ -880,7 +883,7 @@ methods: {
                     this.$message.error(data.error || this.$t('sysSecurity.tokenUpdateFailed'));
                 }
             } catch (error) {
-                this.$message.error(this.$t('sysSecurity.tokenUpdateFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenUpdateFailed'));
             }
         });
     },
@@ -897,6 +900,7 @@ methods: {
                 method: 'DELETE'
             });
             
+            requireOk(response, { allowBusinessErrors: true });
             const data = await response.json();
             
             if (response.ok) {
@@ -907,7 +911,7 @@ methods: {
             }
         } catch (error) {
             if (error !== 'cancel') {
-                this.$message.error(this.$t('sysSecurity.tokenDeleteFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenDeleteFailed'));
             }
         }
     },
@@ -1015,7 +1019,7 @@ methods: {
                 },
                 body: JSON.stringify(settings)
             }).then(res => {
-                if (!res.ok) throw new Error(this.$t('floatingSave.failed'));
+                requireOk(res);
                 return res.json();
             }).then((data) => {
                 // 管理端密码变更后，当前会话已被清除，需要重新登录
@@ -1055,8 +1059,8 @@ methods: {
                 this.clearAdminPassword = false;
                 this.markSettingsSaved();
             });
-        }).catch(() => {
-            this.$message.error(this.$t('floatingSave.failed'));
+        }).catch(error => {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         }).finally(() => {
             this.saving = false;
         });
@@ -1066,7 +1070,7 @@ mounted() {
     this.loading = true;
     // 获取安全设置
     fetchWithAuth('/api/manage/sysConfig/security')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.authSettings = data.auth;
         this.uploadSettings = this.normalizeUploadSettings(data.upload);
@@ -1087,6 +1091,7 @@ mounted() {
         // 加载API Token列表
         this.loadApiTokens();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });

@@ -67,6 +67,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import unsavedSettings from '@/mixins/unsavedSettings';
 import { FORMAT_GROUPS, MAX_UPLOAD_EXTENSIONS, normalizeExtensions, isValidExtension } from '@/utils/upload/fileFormat';
@@ -114,18 +115,18 @@ export default {
             this.saving = true;
             try {
                 const current = await fetchWithAuth('/api/manage/sysConfig/upload');
-                if (!current.ok) throw new Error(`HTTP ${current.status}`);
+                requireOk(current);
                 const settings = await current.json();
                 const response = await fetchWithAuth('/api/manage/sysConfig/upload', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ...settings, fileFormat: submitted }),
                 });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                requireOk(response);
                 this.markSettingsSaved(submitted);
                 if (notify) this.$message.success(this.$t('sysOthers.settingsSaved'));
                 return true;
-            } catch {
-                this.$message.error(this.$t('floatingSave.failed'));
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('floatingSave.failed'));
                 return false;
             } finally {
                 this.saving = false;
@@ -135,11 +136,11 @@ export default {
     async mounted() {
         try {
             const response = await fetchWithAuth('/api/manage/sysConfig/upload');
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            requireOk(response);
             this.settings = (await response.json()).fileFormat || null;
             this.markSettingsSaved();
-        } catch {
-            this.$message.error(this.$t('fileFormat.loadFailed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('fileFormat.loadFailed'));
         } finally {
             this.loading = false;
         }

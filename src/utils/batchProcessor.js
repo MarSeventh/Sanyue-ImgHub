@@ -5,6 +5,7 @@
  * 支持进度回调和取消功能。
  */
 
+import { requestErrorCode, requestErrorMessage } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 
 /**
@@ -26,29 +27,11 @@ export class BatchOperationError extends Error {
  * 根据 HTTP 状态码返回对应的错误对象
  */
 const ERROR_HANDLERS = {
-  401: () => new BatchOperationError(
-    '认证失败，请重新登录',
-    'AUTH_FAILED',
-    false,
-    '请刷新页面并重新登录'
-  ),
-  403: () => new BatchOperationError(
-    '权限不足或请求被拒绝',
-    'FORBIDDEN',
-    false,
-    '请确认您有管理员权限'
-  ),
   400: (details) => new BatchOperationError(
     `请求数据无效: ${details}`,
     'INVALID_DATA',
     true,
     '请检查数据格式后重试'
-  ),
-  500: () => new BatchOperationError(
-    '服务器内部错误',
-    'SERVER_ERROR',
-    true,
-    '请稍后重试，如果问题持续请联系管理员'
   ),
   NETWORK: () => new BatchOperationError(
     '网络连接失败',
@@ -64,6 +47,11 @@ const ERROR_HANDLERS = {
   )
 };
 
+export function batchAccessError(response) {
+  const code = requestErrorCode(response);
+  if (code) return new BatchOperationError(requestErrorMessage({ response }), code, code === 'SERVER_ERROR');
+}
+
 /**
  * 根据错误创建 BatchOperationError
  * @param {Error|Response} error - 原始错误或响应对象
@@ -78,6 +66,8 @@ function createError(error, details = '') {
   
   // 处理 HTTP 响应错误
   if (error instanceof Response || (error && typeof error.status === 'number')) {
+    const accessError = batchAccessError(error);
+    if (accessError) return accessError;
     const handler = ERROR_HANDLERS[error.status];
     if (handler) {
       return handler(details);

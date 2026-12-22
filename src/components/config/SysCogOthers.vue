@@ -110,11 +110,12 @@
 
     
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
     </div>
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import unsavedSettings from '@/mixins/unsavedSettings';
@@ -167,11 +168,11 @@ methods: {
                 },
                 body: JSON.stringify(submitted)
             });
-            if (!response.ok) throw new Error(this.$t('floatingSave.failed'));
+            requireOk(response);
             this.markSettingsSaved(submitted);
             this.$message.success(this.$t('sysOthers.settingsSaved'));
-        } catch {
-            this.$message.error(this.$t('floatingSave.failed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         } finally {
             this.saving = false;
         }
@@ -191,12 +192,13 @@ mounted() {
     this.loading = true;
     // 获取其他设置
     fetchWithAuth('/api/manage/sysConfig/others')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.settings = data;
         await this.$nextTick();
         this.markSettingsSaved();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });

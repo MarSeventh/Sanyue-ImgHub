@@ -119,6 +119,7 @@
 
 <script>
 import DirectoryTreePicker from '@/components/DirectoryTreePicker.vue';
+import { requireOk, requestErrorMessage } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 
 export default {
@@ -217,15 +218,7 @@ export default {
                     method: 'GET'
                 });
                 
-                if (!response.ok) {
-                    if (response.status === 401) {
-                        this.treeError = this.$t('moveFile.authFailed');
-                    } else {
-                        this.treeError = this.$t('moveFile.serverError');
-                    }
-                    return;
-                }
-                const data = await response.json();
+                const data = await requireOk(response).json();
 
                 if (data.tree) {
                     this.treeData = [data.tree];
@@ -234,7 +227,7 @@ export default {
                 }
             } catch (err) {
                 console.error('Failed to fetch directory tree:', err);
-                this.treeError = this.$t('moveFile.loadTreeFailed');
+                this.treeError = requestErrorMessage(err, this.$t('moveFile.loadTreeFailed'));
             } finally {
                 this.treeLoading = false;
             }

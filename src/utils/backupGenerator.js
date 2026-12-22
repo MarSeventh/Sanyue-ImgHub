@@ -5,7 +5,7 @@
  * 构建完整的备份 JSON 文件，并触发浏览器下载。
  */
 
-import BatchProcessor from '@/utils/batchProcessor';
+import BatchProcessor, { batchAccessError, BatchOperationError } from '@/utils/batchProcessor';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import packageInfo from '../../package.json'
 
@@ -81,11 +81,13 @@ class BackupGenerator {
   /**
    * 获取系统设置
    * 
-   * @returns {Promise<Object>} 系统设置对象，失败时返回空对象
+   * @returns {Promise<Object>} 系统设置对象，旧版服务未提供设置接口时返回空对象
    */
   async fetchSettings() {
     try {
       const response = await fetchWithAuth('/api/manage/batch/settings');
+      const accessError = batchAccessError(response);
+      if (accessError) throw accessError;
       if (!response.ok) {
         console.warn('Failed to fetch settings:', response.status);
         return {};
@@ -94,6 +96,7 @@ class BackupGenerator {
       // 返回 settings 字段，而不是整个响应
       return data.settings || {};
     } catch (error) {
+      if (error instanceof BatchOperationError) throw error;
       console.warn('Failed to fetch settings:', error);
       return {};
     }

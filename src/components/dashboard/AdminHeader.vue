@@ -18,6 +18,8 @@
 </template>
 
 <script>
+import fetchWithAuth from '@/utils/fetchWithAuth';
+import { requireOk, showRequestError } from '@/utils/requestError';
 import DashboardTabs from '@/components/DashboardTabs.vue';
 import AdminHeaderActions from './AdminHeaderActions.vue';
 import { OverlayScrollbars } from 'overlayscrollbars';
@@ -63,17 +65,19 @@ export default {
             const header = this.$refs.headerContent;
             this.reservedSpace = `${header.offsetTop + header.offsetHeight + 12}px`;
         },
-        handleLogout() {
-            const url = process.env.NODE_ENV === 'production' ? '/api/auth/logout' : '/api/api/auth/logout';
-            fetch(url, {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ authType: 'admin' })
-            }).finally(() => {
+        async handleLogout() {
+            try {
+                const response = await fetchWithAuth('/api/auth/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ authType: 'admin' })
+                });
+                requireOk(response);
                 this.$store.commit('setAdminLoggedIn', false);
                 this.$router.push('/adminLogin');
-            });
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('login.logoutFailed'));
+            }
         }
     },
     mounted() {

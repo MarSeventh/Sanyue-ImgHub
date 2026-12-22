@@ -1,6 +1,11 @@
 <template>
   <el-config-provider :locale="elementLocale">
-    <router-view/>
+    <el-result v-if="initialSessionError" icon="warning" :title="$t('request.checkFailed')" :sub-title="initialSessionError">
+      <template #extra>
+        <el-button type="primary" @click="retrySessionCheck">{{ $t('common.retry') }}</el-button>
+      </template>
+    </el-result>
+    <router-view v-else/>
     <el-dialog
       v-model="adminAuthWarningVisible"
       :title="$t('adminAuthWarning.title')"
@@ -24,6 +29,7 @@
 </template>
 
 <script>
+import { initialSessionError } from '@/router'
 import { mapGetters } from 'vuex'
 import { OverlayScrollbars } from 'overlayscrollbars'
 import zhCnLocale from 'element-plus/es/locale/lang/zh-cn'
@@ -32,6 +38,7 @@ import enLocale from 'element-plus/es/locale/lang/en'
 export default {
   data() {
     return {
+      initialSessionError,
       osInstance: null,
       imageViewerObserver: null
     }
@@ -67,6 +74,9 @@ export default {
   watch: {
   },
   methods: {
+    retrySessionCheck() {
+      window.location.reload()
+    },
     openSecuritySettings() {
       this.$store.commit('dismissAdminAuthWarning')
       this.$router.push('/systemConfig#security')
