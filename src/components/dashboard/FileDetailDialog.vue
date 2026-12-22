@@ -152,8 +152,12 @@
                     <el-tag disable-transitions size="small" :type="accessTagType" style="margin-right: 6px;">{{ accessType }}</el-tag>
                     <span>{{ file?.metadata?.Label || $t('fileDetail.noTags') }}</span>
                 </el-descriptions-item>
-                <el-descriptions-item :label="$t('fileDetail.uploadIP')">{{ file?.metadata?.UploadIP || $t('fileDetail.unknown') }}</el-descriptions-item>
-                <el-descriptions-item :label="$t('fileDetail.uploadAddressLabel')">{{ file?.metadata?.UploadAddress || $t('fileDetail.unknown') }}</el-descriptions-item>
+                <el-descriptions-item v-if="file?.metadata?.UploadIP" :label="$t('fileDetail.uploadIP')">
+                    {{ file.metadata.UploadIP }}
+                </el-descriptions-item>
+                <el-descriptions-item v-if="file?.metadata?.UploadAddress && file.metadata.UploadAddress !== '未知'" :label="$t('fileDetail.uploadAddressLabel')">
+                    {{ file.metadata.UploadAddress }}
+                </el-descriptions-item>
                 <el-descriptions-item :label="$t('fileDetail.fileTags')">
                     <div v-if="file?.metadata?.Tags && file?.metadata?.Tags.length > 0" style="display: flex; flex-wrap: wrap; gap: 5px;">
                         <el-tag v-for="tag in file?.metadata?.Tags" :key="tag" disable-transitions size="small">{{ tag }}</el-tag>

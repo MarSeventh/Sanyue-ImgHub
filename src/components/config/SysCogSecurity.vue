@@ -150,21 +150,24 @@
                 </el-form-item>
             </el-form>
 
-            <h4 class="second-title">{{ $t('sysSecurity.ipQuery') }}
-                <el-tooltip :content="$t('sysSecurity.ipQueryTooltip')" placement="top">
+            <h4 class="second-title">{{ $t('sysSecurity.uploadIpManagement') }}
+                <el-tooltip :content="$t('sysSecurity.uploadIpTooltip')" placement="top" raw-content>
                     <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                 </el-tooltip>
             </h4>
-            <el-form :model="uploadSettings.ipQuery" label-width="120px" :disabled="saving">
-                <el-form-item :label="$t('sysSecurity.enableIpQuery')">
+            <el-form :model="uploadSettings" label-width="120px" :disabled="saving">
+                <el-form-item :label="$t('sysSecurity.recordUploadIp')">
+                    <el-switch v-model="uploadSettings.recordUploadIp"/>
+                </el-form-item>
+                <el-form-item v-if="uploadSettings.recordUploadIp" :label="$t('sysSecurity.ipQuery')">
                     <el-switch v-model="uploadSettings.ipQuery.enabled"/>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.ipQueryChannel')">
+                <el-form-item v-if="ipQueryEnabled" :label="$t('sysSecurity.ipQueryChannel')">
                     <el-select v-model="uploadSettings.ipQuery.channel" :placeholder="$t('sysSecurity.ipQueryChannelPlaceholder')">
                         <el-option :label="$t('sysSecurity.customApi')" value="customApi"></el-option>
                     </el-select>
                 </el-form-item>
-                <template v-if="uploadSettings.ipQuery.channel === 'customApi'">
+                <template v-if="ipQueryEnabled && uploadSettings.ipQuery.channel === 'customApi'">
                     <el-form-item :label="$t('sysSecurity.apiPath')">
                         <el-input
                             v-model="uploadSettings.ipQuery.customApi.url"
@@ -469,6 +472,7 @@ data() {
         },
         uploadSettings: {
             moderate: {},
+            recordUploadIp: true,
             ipQuery: {
                 enabled: false,
                 channel: 'customApi',
@@ -534,6 +538,9 @@ data() {
     };
 },
 computed: {
+    ipQueryEnabled() {
+        return this.uploadSettings.recordUploadIp && this.uploadSettings.ipQuery.enabled;
+    },
     editableSettings() {
         return {
             auth: {
@@ -667,7 +674,7 @@ computed: {
     },
 },
 methods: {
-    normalizeIpQuerySettings(settings = {}) {
+    normalizeUploadSettings(settings = {}) {
         const ipQuery = settings.ipQuery || {};
         const customApi = ipQuery.customApi || {};
         const params = Array.isArray(customApi.params) && customApi.params.length > 0
@@ -686,6 +693,7 @@ methods: {
         return {
             ...settings,
             moderate: settings.moderate || {},
+            recordUploadIp: settings.recordUploadIp ?? true,
             ipQuery: {
                 enabled: ipQuery.enabled ?? false,
                 channel: ipQuery.channel || 'customApi',
@@ -1056,12 +1064,12 @@ methods: {
 },
 mounted() {
     this.loading = true;
-    // 获取上传设置
+    // 获取安全设置
     fetchWithAuth('/api/manage/sysConfig/security')
     .then((response) => response.json())
     .then(async (data) => {
         this.authSettings = data.auth;
-        this.uploadSettings = this.normalizeIpQuerySettings(data.upload);
+        this.uploadSettings = this.normalizeUploadSettings(data.upload);
         this.accessSettings = {
             imageTransformEnabled: false,
             imageTransformAllowedSizes: '',
