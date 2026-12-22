@@ -7,6 +7,7 @@ import Dashboard from '@/views/AdminDashBoard.vue';
 
 let app;
 afterEach(() => {
+    vi.useRealTimers();
     fetchWithAuth.mockReset();
     app?.unmount();
     app = null;
@@ -15,11 +16,11 @@ afterEach(() => {
 
 describe('dashboard folder and batch operations', () => {
     it('continues a nested move and retries only failed files in their intended destination', async () => {
-        const loading = { setText: vi.fn(), close: vi.fn() };
+        const toast = { close: vi.fn() };
         const vm = {
             ...Dashboard.methods,
-            $loading: () => loading, $t: key => key, $message: { success: vi.fn() },
-            refreshFileList: vi.fn(async () => true), clearSelection: vi.fn(),
+            $t: key => key, $message: Object.assign(vi.fn(() => toast), { success: vi.fn() }),
+            refreshFileList: vi.fn(async () => true),
             filteredTableData: [], currentPage: 1, pageSize: 20,
         };
         const failed = { fileId: 'a/sub/2.png', newFileId: 'to/a/sub/2.png', success: false, retryable: true };
@@ -32,6 +33,7 @@ describe('dashboard folder and batch operations', () => {
         expect(fetchWithAuth).toHaveBeenCalledTimes(2);
         expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toMatchObject({ folder: 'a', cursor: 'next' });
         expect(vm.$message.success).not.toHaveBeenCalled();
+        expect(toast.close).toHaveBeenCalledOnce();
         expect(vm.operationReport.completed).toBe(1);
         expect(vm.refreshFileList).toHaveBeenCalledTimes(1);
         fetchWithAuth.mockResolvedValueOnce(Response.json({
@@ -40,6 +42,21 @@ describe('dashboard folder and batch operations', () => {
         await vm.retryFileOperation();
         expect(JSON.parse(fetchWithAuth.mock.calls[2][1].body)).toMatchObject({ fileIds: [failed.fileId], dist: 'to/a/sub/' });
         expect(vm.$message.success).toHaveBeenCalledOnce();
+    });
+
+    it('times out a stalled folder page without replaying it or losing confirmed progress', async () => {
+        vi.useFakeTimers();
+        const progress = vi.fn();
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: false, hasMore: true, nextCursor: 'next', failed: [], details: [{ fileId: 'a/1', success: true }],
+        })).mockImplementationOnce((url, { signal }) => new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason));
+        }));
+        const pending = runFileOperation('delete', [{ name: 'a', isFolder: true }], undefined, progress);
+        await vi.advanceTimersByTimeAsync(90_000);
+        expect(await pending).toMatchObject({ completed: 1, interrupted: { name: 'TimeoutError' } });
+        expect(progress.mock.calls).toEqual([[0, null], [1, null]]);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
     });
 
     it('stops on rate limiting without repeating completed deletions or counting missing files', async () => {

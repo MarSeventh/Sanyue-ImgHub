@@ -488,15 +488,18 @@
             @navigate="navigateToFolder"
             @goBack="handleGoBack"
         />
-        <el-dialog v-model="showOperationReport" :title="operationReport?.summary" width="min(480px, 92vw)"
+        <el-dialog v-model="showOperationReport" :title="operationReport?.title" width="min(480px, 92vw)"
             class="settings-dialog settings-dialog-scope" destroy-on-close>
             <div class="operation-report" v-if="operationReport">
+                <div v-if="operationReport.completed || operationReport.failed.length" class="operation-counts">
+                    <span v-if="operationReport.completed">{{ operationReport.summary }}</span>
+                    <span v-if="operationReport.failed.length">{{ $t('dashboard.failedFiles', { count: operationReport.failed.length }) }}</span>
+                </div>
                 <span v-if="operationReport.interrupted">{{ operationReport.interrupted }}</span>
                 <span v-if="operationReport.indexPending">{{ $t('dashboard.indexWriteFailed') }}</span>
                 <span v-if="operationReport.cleanupPending">{{ $t('dashboard.sourceCleanupFailed') }}</span>
                 <span v-if="operationReport.missing">{{ $t('dashboard.alreadyMissing', { count: operationReport.missing }) }}</span>
                 <template v-if="operationReport.failed.length">
-                    <strong>{{ $t('dashboard.failedFiles', { count: operationReport.failed.length }) }}</strong>
                     <el-scrollbar max-height="36vh">
                         <div v-for="item in operationReport.failed" :key="item.fileId" class="operation-failure">
                             <span>{{ item.fileId }}</span>
@@ -505,7 +508,7 @@
                     </el-scrollbar>
                 </template>
                 <div class="dialog-action">
-                    <el-button @click="showOperationReport = false">{{ $t('dashboard.deleteConfirmOk') }}</el-button>
+                    <el-button @click="showOperationReport = false">{{ $t('common.close') }}</el-button>
                     <el-button v-if="operationReport.retry.length" type="primary" @click="retryFileOperation">
                         {{ $t('dashboard.retryFiles', { count: operationReport.retry.length }) }}
                     </el-button>
@@ -533,6 +536,7 @@ import SkeletonLoader from '@/components/dashboard/SkeletonLoader.vue';
 import FileCard from '@/components/dashboard/FileCard.vue';
 import FolderCard from '@/components/dashboard/FolderCard.vue';
 import MoveFileDialog from '@/components/dashboard/MoveFileDialog.vue';
+import FileOperationProgress from '@/components/dashboard/FileOperationProgress.vue';
 import FileListItem from '@/components/dashboard/FileListItem.vue';
 import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
 import DragSelectionOverlay from '@/components/dashboard/DragSelectionOverlay.vue';
@@ -548,7 +552,8 @@ import { requireOk, requestErrorMessage, showRequestError } from '@/utils/reques
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFolderPath } from '@/utils/pathValidator';
 import backgroundManager from '@/mixins/backgroundManager';
-import { ref } from 'vue';
+import { h, reactive, ref } from 'vue';
+import { Delete, FolderOpened } from '@element-plus/icons-vue';
 import { useWindowSize } from '@vueuse/core';
 import { useDragSelect } from '@/utils/dashboard/useDragSelect.js';
 import { isImageFile, isVideoFile, isAudioFile } from '@/utils/mimeTypes';
@@ -632,7 +637,8 @@ data() {
         showMoveDialog: false, // 移动文件对话框
         moveTargetPath: '/', // 移动目标路径
         moveItems: [],
-        operating: false,
+        operationController: null,
+        refreshController: null,
         operationReport: null,
         showOperationReport: false,
         isBatchMove: false, // 是否为批量移动
@@ -1161,7 +1167,7 @@ methods: {
             });
     },
     handleDetailDelete(key) {
-        return this.confirmDelete([{ name: key, isFolder: false }], 'dashboard.deleteConfirm');
+        return this.confirmDelete([{ name: key, isFolder: false }]);
     },
     handleBlock(key) {
         this.$confirm(this.$t('dashboard.blockConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
@@ -1204,15 +1210,25 @@ methods: {
         );
     },
     handleDelete(item) {
-        return this.confirmDelete([item], item.isFolder ? 'dashboard.deleteFolderConfirm' : 'dashboard.deleteFileConfirm');
+        return this.confirmDelete([item]);
     },
     handleBatchDelete() {
-        return this.confirmDelete([...this.selectedFiles], 'dashboard.batchDeleteConfirm');
+        return this.confirmDelete([...this.selectedFiles]);
     },
-    async confirmDelete(items, messageKey) {
+    operationInProgress() {
+        if (!this.operationController) return false;
+        this.$message.warning(this.$t('dashboard.operationInProgress'));
+        return true;
+    },
+    async confirmDelete(items) {
+        if (!items.length || this.operationInProgress()) return;
+        const [first] = items;
+        const message = items.length === 1
+            ? this.$t(first.isFolder ? 'dashboard.deleteFolderConfirm' : 'dashboard.deleteFileConfirm', { name: first.name })
+            : this.$t(items.some(item => item.isFolder) ? 'dashboard.batchDeleteConfirm' : 'dashboard.deleteFilesConfirm', { count: items.length });
         try {
-            await this.$confirm(this.$t(messageKey), this.$t('dashboard.deleteConfirmTitle'), {
-                confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
+            await this.$confirm(message, this.$t('dashboard.deleteConfirm'), {
+                confirmButtonText: this.$t('common.delete'),
                 cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
                 type: 'warning'
             });
@@ -1222,43 +1238,61 @@ methods: {
         return this.performFileOperation('delete', items);
     },
     async performFileOperation(action, items, dist) {
-        if (this.operating || !items.length) return;
-        this.operating = true;
+        if (!items.length || this.operationInProgress()) return;
+        const controller = new AbortController();
+        this.operationController = controller;
         const moving = action === 'move';
         const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
-        const progressKey = moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles';
-        const loading = this.$loading({ lock: true, text: this.$t(progressKey, { count: 0 }) });
+        const label = this.$t(moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles');
+        const progress = reactive({ count: 0, total: null });
+        const toast = this.$message({
+            duration: 0,
+            icon: moving ? FolderOpened : Delete,
+            message: () => h(FileOperationProgress, { label, ...progress }),
+        });
+        let result;
         try {
-            const result = await runFileOperation(action, items, dist, progress => {
-                const count = progress.completed + progress.failed.length + progress.missing;
-                loading.setText(this.$t(progressKey, { count }));
-            });
-            if (result.interrupted?.code === 'AUTH_FAILED') return;
-            if (!moving && result.completed + result.missing) this.showdetailDialog = false;
-            // 单次刷新同时更新文件、目录、分页和统计，不根据选中行数推算变更数。
-            this.clearSelection();
-            if (await this.refreshFileList()) {
-                this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
-            }
-            const summary = this.$t(summaryKey, { count: result.completed });
-            if (!result.failed.length && !result.interrupted && !result.indexPending && !result.cleanupPending && !result.missing) {
-                this.$message.success(summary);
-                return;
-            }
+            result = await runFileOperation(action, items, dist, (count, total) => {
+                progress.count = count;
+                progress.total = total;
+            }, controller);
+        } finally {
+            toast.close();
+            this.operationController = null;
+        }
+        if (result.interrupted?.code === 'AUTH_FAILED' || controller.signal.reason?.name === 'AbortError') return;
+        if (!moving && result.completed + result.missing && items.some(item => item.name === this.detailFile?.name)) {
+            this.showdetailDialog = false;
+        }
+        const summary = this.$t(summaryKey, { count: result.completed });
+        if (!result.failed.length && !result.interrupted && !result.indexPending && !result.cleanupPending && !result.missing) {
+            this.$message.success(summary);
+        } else {
             const retry = result.failed.filter(item => item.retryable).map(item => ({
                 name: item.fileId,
                 dist: item.newFileId?.slice(0, item.newFileId.lastIndexOf('/') + 1),
                 separate: item.code === 'BATCH_LIMIT',
             }));
             this.operationReport = {
-                ...result, action, summary, retry,
-                interrupted: result.interrupted && requestErrorMessage(result.interrupted, this.$t('dashboard.operationInterrupted')),
+                ...result, action, summary, retry, title: this.operationReportTitle(action, result),
+                interrupted: result.interrupted?.name === 'TimeoutError'
+                    ? this.$t('dashboard.operationTimeout')
+                    : result.interrupted && requestErrorMessage(result.interrupted, this.$t('dashboard.operationInterrupted')),
             };
             this.showOperationReport = true;
-        } finally {
-            loading.close();
-            this.operating = false;
         }
+        // 操作期间用户可能已选中其他文件。
+        items.forEach(item => { item.selected = false; });
+        if (await this.refreshFileList({ preserveSelection: true })) {
+            this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
+        }
+    },
+    operationReportTitle(action, result) {
+        if (result.interrupted) return this.$t(`dashboard.${action}Interrupted`);
+        if (result.failed.length) {
+            return this.$t(result.completed ? `dashboard.${action}Partial` : `dashboard.${action}Failed`);
+        }
+        return this.$t(`dashboard.${action}Result`);
     },
     retryFileOperation() {
         this.showOperationReport = false;
@@ -1490,12 +1524,14 @@ methods: {
         }
     },
     handleMove(item) {
+        if (this.operationInProgress()) return;
         this.moveItems = [item];
         this.isBatchMove = false;
         this.moveTargetPath = '/';
         this.showMoveDialog = true;
     },
     handleBatchMove() {
+        if (this.operationInProgress()) return;
         this.moveItems = [...this.selectedFiles];
         this.isBatchMove = true;
         this.moveTargetPath = '/';
@@ -1921,7 +1957,11 @@ methods: {
         }
     },
     // 刷新文件列表
-    async refreshFileList() {
+    async refreshFileList({ preserveSelection = false } = {}) {
+        this.refreshController?.abort();
+        const controller = new AbortController();
+        this.refreshController = controller;
+        const timer = setTimeout(() => controller.abort(), 60_000);
         this.refreshLoading = true;
         this.loading = true;
         try {
@@ -1932,20 +1972,26 @@ methods: {
                 this.searchIncludeTags,
                 this.searchExcludeTags,
                 this.filters,
-                this.recursiveSearchResults
+                this.recursiveSearchResults,
+                controller.signal
             );
+            if (this.refreshController !== controller) return false;
             if (!success) {
                 this.$message.error(this.$t('dashboard.refreshFailed'));
                 return false;
             }
-            await this.fetchFileList();
+            await this.fetchFileList({ preserveSelection });
             return true;
         } catch (error) {
             showRequestError(this.$message, error, this.$t('dashboard.refreshFailed'));
             return false;
         } finally {
-            this.refreshLoading = false;
-            this.loading = false;
+            clearTimeout(timer);
+            if (this.refreshController === controller) {
+                this.refreshController = null;
+                this.refreshLoading = false;
+                this.loading = false;
+            }
         }
     },
     // 刷新本地文件列表
@@ -2104,6 +2150,12 @@ mounted() {
     }
 },
 beforeUnmount() {
+    this.refreshController?.abort();
+    this.refreshController = null;
+    if (this.operationController) {
+        this.operationController.abort();
+        this.$message.warning(this.$t('dashboard.operationInterrupted'));
+    }
     this.cancelSearchIconPress();
     window.removeEventListener('resize', this.updateResponsivePageSize);
 }
@@ -2117,6 +2169,13 @@ beforeUnmount() {
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+.operation-counts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 20px;
+    font-weight: 500;
 }
 .operation-failure {
     display: flex;

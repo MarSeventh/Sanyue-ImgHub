@@ -34,23 +34,42 @@ function planRequests(items, dist) {
     return requests;
 }
 
-export async function runFileOperation(action, items, dist, progress) {
+async function submitPage(url, payload, controller) {
+    // 超时只停止等待当前批次，服务端可能已经处理了部分文件。
+    const timer = setTimeout(() => controller.abort(new DOMException('Batch timed out', 'TimeoutError')), 90_000);
+    try {
+        const response = await fetchWithAuth(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+        });
+        return await requireOk(response).json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+export async function runFileOperation(action, items, dist, progress, controller = new AbortController()) {
     const moving = action === 'move';
     const url = moving ? '/api/manage/batch/move' : '/api/manage/delete/batch';
     const result = { completed: 0, missing: 0, failed: [], indexPending: false, cleanupPending: false };
     try {
-        for (const request of planRequests(items, dist)) {
+        const requests = planRequests(items, dist);
+        const total = requests.some(request => request.folder)
+            ? null
+            : requests.reduce((count, request) => count + request.fileIds.length, 0);
+        let processed = 0;
+        progress(processed, total);
+        for (const request of requests) {
             let offset = 0;
             let cursor = null;
             do {
                 // 服务端根据部署平台决定每次处理量，收到结果后再提交下一批。
                 const fileIds = request.fileIds?.slice(offset, offset + 100);
-                const response = await fetchWithAuth(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ fileIds, folder: request.folder, cursor, dist: request.dist, paged: true }),
-                });
-                const body = await requireOk(response).json();
+                const body = await submitPage(url, {
+                    fileIds, folder: request.folder, cursor, dist: request.dist, paged: true,
+                }, controller);
                 if (!Array.isArray(body.details) || !Array.isArray(body.failed)
                     || body.failed.length !== body.details.filter(item => item.success !== true).length
                     || (body.success !== true && !body.failed.length && !body.hasMore && !body.indexPending && !body.cleanupPending)) {
@@ -74,7 +93,8 @@ export async function runFileOperation(action, items, dist, progress) {
                 }
                 result.indexPending ||= !!body.indexPending;
                 result.cleanupPending ||= !!body.cleanupPending;
-                progress(result);
+                processed += body.details.length;
+                progress(processed, total);
                 if (body.indexPending) return result;
                 if (body.nextCursor && body.nextCursor === cursor) throw new Error('Folder listing did not advance');
                 cursor = body.nextCursor;
@@ -83,7 +103,7 @@ export async function runFileOperation(action, items, dist, progress) {
         }
     } catch (error) {
         // 请求中断时无法确认当前批次的结果，刷新后由用户决定是否重新操作。
-        result.interrupted = error;
+        result.interrupted = controller.signal.reason || error;
     }
     return result;
 }

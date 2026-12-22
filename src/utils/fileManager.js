@@ -209,7 +209,7 @@ class FileManager {
     }
 
     // 更新文件列表
-    async refreshFileList(dir, search = '', includeTags = '', excludeTags = '', filters = {}, recursive = false) {
+    async refreshFileList(dir, search = '', includeTags = '', excludeTags = '', filters = {}, recursive = false, signal) {
         search = search.trim();
         try {
             let url = `/api/manage/list?count=60&dir=${dir}&search=${encodeURIComponent(search)}`;
@@ -225,6 +225,7 @@ class FileManager {
             
             const response = await fetchWithAuth(url, {
                 method: 'GET',
+                signal,
             });
             const newFileList = await requireOk(response).json();
             if (!Array.isArray(newFileList.files)) throw new Error('Invalid file list');
@@ -234,6 +235,7 @@ class FileManager {
             // 保存包含新字段的完整数据
             return this.updateFileListCache(newFileList).cacheUpdated;
         } catch (error) {
+            if (signal?.aborted) return false;
             if (error.response) throw error;
             console.error('Error refreshing file list:', error);
             return false;

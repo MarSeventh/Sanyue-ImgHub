@@ -15,6 +15,10 @@ body {
     background-color: var(--bg-color);
 }
 
+.el-form-item__error {
+    text-align: left;
+}
+
 :focus-visible {
     outline: none;
 }
