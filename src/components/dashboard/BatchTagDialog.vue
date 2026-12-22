@@ -83,7 +83,8 @@
 </template>
 
 <script>
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { toast } from '@/utils/toast';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import AITagPanel from './AITagPanel.vue';
@@ -173,8 +174,8 @@ export default {
         },
         finishTagOperation(data, successKey) {
             this.updateSavedTags(data.results);
-            if (data.success) ElMessage.success(this.$t(successKey, { count: data.updated }));
-            else ElMessage.warning(this.$t('batchTag.partialSave', {
+            if (data.success) toast.success(this.$t(successKey, { count: data.updated }));
+            else toast.warning(this.$t('batchTag.partialSave', {
                 saved: data.results.filter(result => result.saved && !result.indexPending).length,
                 total: data.results.length
             }));
@@ -190,7 +191,7 @@ export default {
                 });
                 requireOk(response);
                 this.finishTagOperation(await response.json(), 'batchTag.addSuccess');
-            } catch (error) { showRequestError(ElMessage, error, this.$t('batchTag.addFailed')); }
+            } catch (error) { showRequestError(toast, error, this.$t('batchTag.addFailed')); }
             finally { this.loading = false; }
         },
         resetData() {
@@ -253,7 +254,7 @@ export default {
             }
 
             if (this.tagsToAdd.includes(tag)) {
-                ElMessage.warning(this.$t('batchTag.tagAlreadyInList'));
+                toast.warning(this.$t('batchTag.tagAlreadyInList'));
                 this.inputTag = '';
                 this.showSuggestions = false;
                 return;
@@ -275,7 +276,7 @@ export default {
         async executeAddTags() {
             if (this.loading || this.aiBusy) return;
             if (this.tagsToAdd.length === 0) {
-                ElMessage.warning(this.$t('batchTag.pleaseAddTags'));
+                toast.warning(this.$t('batchTag.pleaseAddTags'));
                 return;
             }
 
@@ -300,7 +301,7 @@ export default {
                 if (this.finishTagOperation(data, 'batchTag.addSuccess')) this.tagsToAdd = [];
             } catch (error) {
                 console.error('Error adding tags:', error);
-                showRequestError(ElMessage, error, this.$t('batchTag.addFailed'));
+                showRequestError(toast, error, this.$t('batchTag.addFailed'));
             } finally {
                 this.loading = false;
             }
@@ -329,7 +330,7 @@ export default {
                 this.finishTagOperation(data, 'batchTag.removeSuccess');
             } catch (error) {
                 console.error('Error removing tag:', error);
-                showRequestError(ElMessage, error, this.$t('batchTag.removeFailed'));
+                showRequestError(toast, error, this.$t('batchTag.removeFailed'));
             } finally {
                 this.loading = false;
             }
@@ -348,7 +349,7 @@ export default {
             ).then(() => {
                 this.executeClearTags();
             }).catch(() => {
-                ElMessage.info(this.$t('batchTag.clearCancelled'));
+                toast.info(this.$t('batchTag.clearCancelled'));
             });
         },
 
@@ -375,7 +376,7 @@ export default {
                 this.finishTagOperation(data, 'batchTag.clearSuccess');
             } catch (error) {
                 console.error('Error clearing tags:', error);
-                showRequestError(ElMessage, error, this.$t('batchTag.clearFailed'));
+                showRequestError(toast, error, this.$t('batchTag.clearFailed'));
             } finally {
                 this.loading = false;
             }

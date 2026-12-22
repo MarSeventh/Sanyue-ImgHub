@@ -7,7 +7,7 @@ import { applyTokenDefaults, computeExpiresAt, getTokenStatus } from '@/utils/to
 const { commit, push } = vi.hoisted(() => ({ commit: vi.fn(), push: vi.fn() }));
 vi.mock('@/store', () => ({ default: { commit, state: { adminLoggedIn: true } } }));
 vi.mock('@/utils/axios', () => ({ default: { get: vi.fn() } }));
-vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn() } }));
+vi.mock('@/utils/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/router', () => ({ default: { push } }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
 

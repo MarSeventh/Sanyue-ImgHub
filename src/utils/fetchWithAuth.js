@@ -1,4 +1,4 @@
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import i18n from '@/locales'
 import { requestErrorCode, requireOk } from '@/utils/requestError'
 import store from '@/store'
@@ -27,7 +27,7 @@ export default async function fetchWithAuth(url, options = {}) {
     if (errorCode === 'AUTH_FAILED' && !isRedirecting && router.currentRoute?.value.name !== 'adminLogin') {
         isRedirecting = true;
         store.commit('setAdminLoggedIn', false);
-        ElMessage.error({ message: i18n.global.t('request.AUTH_FAILED'), grouping: true });
+        toast.error({ message: i18n.global.t('request.AUTH_FAILED'), grouping: true });
         router.push('/adminLogin').finally(() => {
             isRedirecting = false;
         });

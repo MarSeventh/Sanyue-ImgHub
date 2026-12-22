@@ -488,33 +488,6 @@
             @navigate="navigateToFolder"
             @goBack="handleGoBack"
         />
-        <el-dialog v-model="showOperationReport" :title="operationReport?.title" width="min(480px, 92vw)"
-            class="settings-dialog settings-dialog-scope" destroy-on-close>
-            <div class="operation-report" v-if="operationReport">
-                <div v-if="operationReport.completed || operationReport.failed.length" class="operation-counts">
-                    <span v-if="operationReport.completed">{{ operationReport.summary }}</span>
-                    <span v-if="operationReport.failed.length">{{ $t('dashboard.failedFiles', { count: operationReport.failed.length }) }}</span>
-                </div>
-                <span v-if="operationReport.interrupted">{{ operationReport.interrupted }}</span>
-                <span v-if="operationReport.indexPending">{{ $t('dashboard.indexWriteFailed') }}</span>
-                <span v-if="operationReport.cleanupPending">{{ $t('dashboard.sourceCleanupFailed') }}</span>
-                <span v-if="operationReport.missing">{{ $t('dashboard.alreadyMissing', { count: operationReport.missing }) }}</span>
-                <template v-if="operationReport.failed.length">
-                    <el-scrollbar max-height="36vh">
-                        <div v-for="item in operationReport.failed" :key="item.fileId" class="operation-failure">
-                            <span>{{ item.fileId }}</span>
-                            <small>{{ fileOperationError(item.code || item.error) }}</small>
-                        </div>
-                    </el-scrollbar>
-                </template>
-                <div class="dialog-action">
-                    <el-button @click="showOperationReport = false">{{ $t('common.close') }}</el-button>
-                    <el-button v-if="operationReport.retry.length" type="primary" @click="retryFileOperation">
-                        {{ $t('dashboard.retryFiles', { count: operationReport.retry.length }) }}
-                    </el-button>
-                </div>
-            </div>
-        </el-dialog>
         <!-- 移动文件对话框 -->
         <MoveFileDialog
             v-model="showMoveDialog"
@@ -536,7 +509,7 @@ import SkeletonLoader from '@/components/dashboard/SkeletonLoader.vue';
 import FileCard from '@/components/dashboard/FileCard.vue';
 import FolderCard from '@/components/dashboard/FolderCard.vue';
 import MoveFileDialog from '@/components/dashboard/MoveFileDialog.vue';
-import FileOperationProgress from '@/components/dashboard/FileOperationProgress.vue';
+import { startTask } from '@/utils/toast';
 import FileListItem from '@/components/dashboard/FileListItem.vue';
 import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
 import DragSelectionOverlay from '@/components/dashboard/DragSelectionOverlay.vue';
@@ -552,8 +525,7 @@ import { requireOk, requestErrorMessage, showRequestError } from '@/utils/reques
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFolderPath } from '@/utils/pathValidator';
 import backgroundManager from '@/mixins/backgroundManager';
-import { h, reactive, ref } from 'vue';
-import { Delete, FolderOpened } from '@element-plus/icons-vue';
+import { ref } from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import { useDragSelect } from '@/utils/dashboard/useDragSelect.js';
 import { isImageFile, isVideoFile, isAudioFile } from '@/utils/mimeTypes';
@@ -639,8 +611,7 @@ data() {
         moveItems: [],
         operationController: null,
         refreshController: null,
-        operationReport: null,
-        showOperationReport: false,
+        pageController: new AbortController(),
         isBatchMove: false, // 是否为批量移动
         pageSwipeStartX: null,
         pageSwipeStartY: null,
@@ -1238,48 +1209,34 @@ methods: {
         return this.performFileOperation('delete', items);
     },
     async performFileOperation(action, items, dist) {
-        if (!items.length || this.operationInProgress()) return;
+        if (!items.length || this.pageController.signal.aborted || this.operationInProgress()) return;
         const controller = new AbortController();
         this.operationController = controller;
         const moving = action === 'move';
         const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
         const label = this.$t(moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles');
-        const progress = reactive({ count: 0, total: null });
-        const toast = this.$message({
-            duration: 0,
-            icon: moving ? FolderOpened : Delete,
-            message: () => h(FileOperationProgress, { label, ...progress }),
-        });
-        let result;
-        try {
-            result = await runFileOperation(action, items, dist, (count, total) => {
-                progress.count = count;
-                progress.total = total;
-            }, controller);
-        } finally {
-            toast.close();
-            this.operationController = null;
+        const task = startTask(this.$message, label, this.pageController.signal);
+        const result = await runFileOperation(action, items, dist, task.progress, controller);
+        this.operationController = null;
+        if (result.interrupted?.code === 'AUTH_FAILED' || this.pageController.signal.aborted) {
+            task.close();
+            return;
         }
-        if (result.interrupted?.code === 'AUTH_FAILED' || controller.signal.reason?.name === 'AbortError') return;
         if (!moving && result.completed + result.missing && items.some(item => item.name === this.detailFile?.name)) {
             this.showdetailDialog = false;
         }
-        const summary = this.$t(summaryKey, { count: result.completed });
-        if (!result.failed.length && !result.interrupted && !result.indexPending && !result.cleanupPending && !result.missing) {
-            this.$message.success(summary);
+        const summary = result.completed ? this.$t(summaryKey, { count: result.completed }) : '';
+        if (result.failed.length || result.interrupted || result.indexPending || result.cleanupPending) {
+            const report = this.fileOperationReport(action, result, summary);
+            const type = result.completed || result.cleanupPending ? 'warning' : 'error';
+            task.finish(type, report.title, report);
+        } else if (result.missing) {
+            const missing = this.$t('dashboard.alreadyMissing', { count: result.missing });
+            task.finish('info', [summary, missing].filter(Boolean).join(' · '));
+        } else if (summary) {
+            task.finish('success', summary);
         } else {
-            const retry = result.failed.filter(item => item.retryable).map(item => ({
-                name: item.fileId,
-                dist: item.newFileId?.slice(0, item.newFileId.lastIndexOf('/') + 1),
-                separate: item.code === 'BATCH_LIMIT',
-            }));
-            this.operationReport = {
-                ...result, action, summary, retry, title: this.operationReportTitle(action, result),
-                interrupted: result.interrupted?.name === 'TimeoutError'
-                    ? this.$t('dashboard.operationTimeout')
-                    : result.interrupted && requestErrorMessage(result.interrupted, this.$t('dashboard.operationInterrupted')),
-            };
-            this.showOperationReport = true;
+            task.finish('warning', this.$t('dashboard.fileError.EMPTY'));
         }
         // 操作期间用户可能已选中其他文件。
         items.forEach(item => { item.selected = false; });
@@ -1287,102 +1244,113 @@ methods: {
             this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
         }
     },
-    operationReportTitle(action, result) {
-        if (result.interrupted) return this.$t(`dashboard.${action}Interrupted`);
-        if (result.failed.length) {
-            return this.$t(result.completed ? `dashboard.${action}Partial` : `dashboard.${action}Failed`);
+    fileOperationReport(action, result, summary) {
+        const { failed, interrupted, missing, indexPending, cleanupPending } = result;
+        const notes = [];
+        if (summary) notes.push(summary);
+        if (interrupted) {
+            notes.push(interrupted.name === 'TimeoutError'
+                ? this.$t('dashboard.operationTimeout')
+                : requestErrorMessage(interrupted, this.$t('dashboard.operationInterrupted')));
         }
-        return this.$t(`dashboard.${action}Result`);
-    },
-    retryFileOperation() {
-        this.showOperationReport = false;
-        const { action, retry } = this.operationReport;
-        return this.performFileOperation(action, retry);
+        if (indexPending) notes.push(this.$t('dashboard.indexWriteFailed'));
+        if (cleanupPending) notes.push(this.$t('dashboard.sourceCleanupFailed'));
+        if (missing) notes.push(this.$t('dashboard.alreadyMissing', { count: missing }));
+
+        let title = this.$t(`dashboard.${action}Result`);
+        if (interrupted || indexPending) {
+            title = this.$t(`dashboard.${action}Interrupted`);
+        } else if (failed.length) {
+            title = this.$t(`dashboard.${action}Partial`, { count: failed.length });
+        }
+        const retry = failed.filter(item => item.retryable).map(item => ({
+            name: item.fileId,
+            dist: item.newFileId?.slice(0, item.newFileId.lastIndexOf('/') + 1),
+            separate: item.code === 'BATCH_LIMIT',
+        }));
+        return {
+            title,
+            notes,
+            items: failed.map(item => ({ name: item.fileId, reason: this.fileOperationError(item.code || item.error) })),
+            viewLabel: this.$t('dashboard.viewReport'),
+            closeLabel: this.$t('common.close'),
+            retryLabel: retry.length ? this.$t('dashboard.retryFiles', { count: retry.length }) : '',
+            retry: () => {
+                if (this.pageController.signal.aborted || this.operationInProgress()) return false;
+                return this.performFileOperation(action, retry);
+            },
+        };
     },
     fileOperationError(code) {
         const reasons = ['CONFLICT', 'SAME_PATH', 'MISSING', 'UNSUPPORTED', 'INVALID_FILE', 'EMPTY',
             'STORAGE', 'FILE_CHANGED', 'VERIFY_MOVE', 'BATCH_LIMIT', 'TOO_MANY_PARTS'];
         return this.$t('dashboard.fileError.' + (reasons.includes(code) ? code : 'FAILED'));
     },
-    async handleBatchCopy() {
-        // 分离文件和文件夹
-        const files = this.selectedFiles.filter(item => !item.isFolder);
-        const folders = this.selectedFiles.filter(item => item.isFolder);
-        
-        // 如果有文件夹，显示加载状态
-        let loading = null;
-        if (folders.length > 0) {
-            loading = this.$loading({
-                lock: true,
-                text: this.$t('dashboard.fetchingFileList')
-            });
-        }
-        
+    handleFolderCopy(folderName) {
+        return this.handleBatchCopy([{ name: folderName, isFolder: true }]);
+    },
+    async handleBatchCopy(items = this.selectedFiles) {
+        const { signal } = this.pageController;
+        const task = startTask(this.$message, this.$t('dashboard.preparingLinks'), signal);
+        const files = items.filter(item => !item.isFolder);
+        const folders = items.filter(item => item.isFolder);
         try {
-            // 收集所有文件（包括文件夹内的文件）
-            let allFiles = [...files];
-            
-            // 递归获取所有文件夹内的文件
             for (const folder of folders) {
                 const response = await fetchWithAuth(
                     `/api/manage/list?dir=${encodeURIComponent(folder.name)}&recursive=true&count=-1`,
-                    { method: 'GET' }
+                    { method: 'GET', signal }
                 );
                 const data = await requireOk(response).json();
-                if (data.files?.length) allFiles = allFiles.concat(data.files);
+                for (const file of data.files ?? []) files.push(file);
             }
-            
-            if (loading) loading.close();
-            
-            if (allFiles.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
+            if (signal.aborted) return;
+            const links = files.map(file => this.generateFileLink(file.name, file.metadata)).filter(Boolean);
+            if (!links.length) {
+                task.finish('warning', this.$t(files.length ? 'dashboard.noLinksAvailable' : 'dashboard.folderEmptyNoLinks'));
                 return;
             }
-            
-            // 生成所有链接
-            const links = allFiles.map(file => {
-                return this.generateFileLink(file.name, file.metadata);
-            }).filter(link => link);
-            
-            if (links.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
-                return;
-            }
-            
-            // 复制到剪贴板
-            const text = links.join('\n');
-            if (navigator.clipboard) {
-                await navigator.clipboard.writeText(text);
-                this.$message.success(this.$t('dashboard.batchCopySuccess', { count: links.length }));
-            } else {
-                this.copyToClipboardFallback(text);
-            }
+            await this.writeLinks(links.join('\n'));
+            if (!signal.aborted) task.finish('success', this.$t('dashboard.copiedFileLinks', { count: links.length }));
         } catch (error) {
-            if (loading) loading.close();
-            console.error('Batch copy failed:', error);
-            showRequestError(this.$message, error, this.$t('dashboard.batchCopyFailed'));
+            if (signal.aborted || error.code === 'AUTH_FAILED') {
+                task.close();
+                return;
+            }
+            task.finish('error', requestErrorMessage(error, this.$t('dashboard.batchCopyFailed')));
         }
     },
-    copyToClipboardFallback(text) {
+    async writeLinks(text) {
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch {
+                // 部分浏览器限制异步剪贴板访问，尝试复制选中的文本。
+            }
+        }
         const textarea = document.createElement('textarea');
-        document.body.appendChild(textarea);
-        textarea.style.position = 'fixed';
-        textarea.style.clip = 'rect(0 0 0 0)';
-        textarea.style.top = '10px';
+        textarea.style.cssText = 'position:fixed;clip:rect(0 0 0 0);top:10px';
         textarea.value = text;
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-        this.$message.success(this.$t('dashboard.batchCopyLinksSuccess'));
+        document.body.appendChild(textarea);
+        try {
+            textarea.select();
+            if (!document.execCommand?.('copy')) throw new Error('Copy failed');
+        } finally {
+            textarea.remove();
+        }
     },
-    handleCopy(index, key) {
+    async handleCopy(index, key) {
         const text = this.generateFileLink(key, this.paginatedTableData[index]?.metadata);
         if (!text) {
             this.$message.warning(this.$t('dashboard.noLinksAvailable'));
             return;
         }
-        navigator.clipboard ? navigator.clipboard.writeText(text).then(() => this.$message.success(this.$t('dashboard.copyFileLinkSuccess'))) :
-        this.copyToClipboardFallback(text);
+        try {
+            await this.writeLinks(text);
+            this.$message.success(this.$t('dashboard.copyFileLinkSuccess'));
+        } catch {
+            this.$message.error(this.$t('dashboard.copyFailed'));
+        }
     },
     async loadMoreData() {
         this.loading = true;
@@ -1615,44 +1583,45 @@ methods: {
                 .catch(error => showRequestError(this.$message, error, this.$t('dashboard.batchWhiteFailed')));
         }).catch(() => console.log('Batch white cancelled'));
     },
-    handleBatchDownload() {
-        // 将选中文件打包成 zip 文件下载
+    async handleBatchDownload() {
+        const files = this.selectedFiles.filter(file => !file.isFolder);
+        if (!files.length) {
+            this.$message.warning(this.$t('dashboard.downloadFilesOnly'));
+            return;
+        }
+        const { signal } = this.pageController;
+        const task = startTask(this.$message, this.$t('dashboard.downloadingFiles'), signal);
         const zip = new JSZip();
         const folder = zip.folder('files');
-        // 构造Promise数组，等待所有文件下载完成后再打包
-        const fileNameCount = {}; // 用于跟踪文件名出现的次数
-
-        const downloadPromises = this.selectedFiles.map(async file => {
-            // 跳过文件夹
-            if (file.isFolder) {
-                return;
-            }
-            const response = await fetch(this.getFileLink(file.name));
-            const blob = await response.blob();
-            // 检查文件名是否已经存在
-            let fileName = file.metadata?.FileName || file.name;
-            if (fileNameCount[fileName]) {
-                // 如果已经存在，则在文件名后加上编号
-                const extension = fileName.substring(fileName.lastIndexOf('.'));
-                const baseName = fileName.substring(0, fileName.lastIndexOf('.'));
-                fileName = `${baseName}(${fileNameCount[fileName]})${extension}`;
-                fileNameCount[file.name]++;
-            } else {
-                // 如果不存在，则初始化为1
-                fileNameCount[fileName] = 1;
-            }
-            // 将文件添加到 zip 文件夹中
-            folder.file(fileName, blob);
-        });
-
-        Promise.all(downloadPromises)
-            .then(() => zip.generateAsync({ type: 'blob' }))
-            .then(blob => {
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = 'files.zip';
-                link.click();
-            });
+        let completed = 0;
+        try {
+            await Promise.all(files.map(async file => {
+                const response = await fetch(this.getFileLink(file.name), { signal });
+                if (!response.ok || response.headers.get('cf-mitigated') === 'challenge') requireOk(response);
+                const blob = await response.blob();
+                const original = file.metadata?.FileName || file.name;
+                const dot = original.lastIndexOf('.');
+                const base = dot > 0 ? original.slice(0, dot) : original;
+                const extension = dot > 0 ? original.slice(dot) : '';
+                let name = original;
+                let suffix = 1;
+                while (folder.file(name)) name = `${base}(${suffix++})${extension}`;
+                folder.file(name, blob);
+                task.progress(++completed, files.length);
+            }));
+            if (signal.aborted) return;
+            task.progress(0, null, this.$t('dashboard.packingFiles'));
+            const blob = await zip.generateAsync({ type: 'blob' });
+            if (signal.aborted) return;
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'files.zip';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+            task.finish('success', this.$t('dashboard.downloadStarted'));
+        } catch (error) {
+            if (!signal.aborted) task.finish('error', requestErrorMessage(error, this.$t('dashboard.downloadFailed')));
+        }
     },
     isVideo: isVideoFile,
     isAudio: isAudioFile,
@@ -2076,54 +2045,6 @@ methods: {
     generateFileLink(key, metadata) {
         return getManagementCopyLink({ name: key, metadata }, this.rootUrl, this.defaultUrlFormat, this.defaultUrlContents);
     },
-    // 复制文件夹中所有文件的链接
-    async handleFolderCopy(folderName) {
-        // 显示加载状态
-        const loading = this.$loading({
-            lock: true,
-            text: this.$t('dashboard.fetchingFileList')
-        });
-        
-        try {
-            // 调用 list API 递归获取文件夹内所有文件
-            const response = await fetchWithAuth(
-                `/api/manage/list?dir=${encodeURIComponent(folderName)}&recursive=true&count=-1`,
-                { method: 'GET' }
-            );
-            
-            const data = await requireOk(response).json();
-            loading.close();
-            
-            if (!data.files || data.files.length === 0) {
-                this.$message.warning(this.$t('dashboard.folderEmptyNoLinks'));
-                return;
-            }
-            
-            // 根据当前链接格式生成所有文件链接
-            const links = data.files.map(file => {
-                return this.generateFileLink(file.name, file.metadata);
-            }).filter(link => link);
-            
-            if (links.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
-                return;
-            }
-            
-            // 复制到剪贴板
-            const text = links.join('\n');
-            if (navigator.clipboard) {
-                await navigator.clipboard.writeText(text);
-                this.$message.success(this.$t('dashboard.copiedFileLinks', { count: links.length }));
-            } else {
-                this.copyToClipboardFallback(text);
-                this.$message.success(this.$t('dashboard.copiedFileLinks', { count: links.length }));
-            }
-        } catch (error) {
-            loading.close();
-            console.error('Copy folder links failed:', error);
-            showRequestError(this.$message, error, this.$t('dashboard.copyFolderLinksFailed'));
-        }
-    },
 },
 mounted() {
     // 初始化背景图
@@ -2150,6 +2071,7 @@ mounted() {
     }
 },
 beforeUnmount() {
+    this.pageController.abort();
     this.refreshController?.abort();
     this.refreshController = null;
     if (this.operationController) {
@@ -2164,32 +2086,6 @@ beforeUnmount() {
 </script>
 
 <style src="@/styles/settings-dialog.css"></style>
-<style scoped>
-.operation-report {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-.operation-counts {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 20px;
-    font-weight: 500;
-}
-.operation-failure {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 12px;
-    padding: 10px 0;
-    overflow-wrap: anywhere;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.operation-failure small {
-    color: var(--el-color-danger);
-}
-</style>
 <style scoped src="@/styles/admin-common.css"></style>
 
 <style scoped>

@@ -193,7 +193,7 @@
 
 <script>
 import { useExpiryClock } from '@/utils/dashboard/useExpiryClock';
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import { ref } from 'vue';
 import { useElementSize, useWindowSize } from '@vueuse/core';
 import { requireOk, showRequestError } from '@/utils/requestError';
@@ -509,7 +509,7 @@ export default {
             const input = e.target;
             input.select();
             navigator.clipboard.writeText(input.value).then(() => {
-                ElMessage.success(this.$t('fileDetail.linkCopied'));
+                toast.success(this.$t('fileDetail.linkCopied'));
             });
         },
         openImageLink() {
@@ -545,7 +545,7 @@ export default {
                     const data = await response.json();
                     // 返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前文件的编辑状态
                     const isCurrent = this.file?.name === fileId;
-                    ElMessage.success(isCurrent ? this.$t('fileDetail.metadataSaved') : `${fileId}: ${this.$t('fileDetail.metadataSaved')}`);
+                    toast.success(isCurrent ? this.$t('fileDetail.metadataSaved') : `${fileId}: ${this.$t('fileDetail.metadataSaved')}`);
                     if (isCurrent) this.isEditing = false;
                     this.$emit('metadataUpdated', fileId, data.metadata);
                 } else {
@@ -554,7 +554,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error saving metadata:', error);
-                showRequestError(ElMessage, error, error.message || this.$t('fileDetail.metadataSaveFailed'));
+                showRequestError(toast, error, error.message || this.$t('fileDetail.metadataSaveFailed'));
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -577,7 +577,7 @@ export default {
         async saveExpiry(value) {
             const expiresAt = value === null ? null : Number(value);
             if (expiresAt !== null && !(expiresAt > Date.now())) {
-                ElMessage.error(this.$t('fileExpiry.mustBeFuture'));
+                toast.error(this.$t('fileExpiry.mustBeFuture'));
                 return;
             }
             // 请求发出时固定文件 ID；返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前弹窗
@@ -602,13 +602,13 @@ export default {
                 }
                 const data = await response.json();
                 this.$emit('metadataUpdated', fileId, data.metadata);
-                ElMessage.success(isCurrent() ? this.$t('fileExpiry.updated') : `${fileId}: ${this.$t('fileExpiry.updated')}`);
+                toast.success(isCurrent() ? this.$t('fileExpiry.updated') : `${fileId}: ${this.$t('fileExpiry.updated')}`);
                 if (isCurrent()) {
                     this.expiryEditing = false;
                 }
             } catch (error) {
                 const message = error.message || this.$t('fileExpiry.updateFailed');
-                showRequestError(ElMessage, error, isCurrent() ? message : `${fileId}: ${message}`);
+                showRequestError(toast, error, isCurrent() ? message : `${fileId}: ${message}`);
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -653,7 +653,7 @@ export default {
                 requireOk(response, { allowBusinessErrors: true });
                 if (response.ok) {
                     const data = await response.json();
-                    ElMessage.success(this.$t('fileDetail.renameSuccess'));
+                    toast.success(this.$t('fileDetail.renameSuccess'));
                     this.showRenameDialog = false;
                     this.$emit('fileRenamed', oldFileId, this.renameForm.newFileId, data.metadata);
                 } else if (response.status === 409) {
@@ -668,7 +668,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error renaming file:', error);
-                showRequestError(ElMessage, error, error.message || this.$t('fileDetail.renameFailed'));
+                showRequestError(toast, error, error.message || this.$t('fileDetail.renameFailed'));
             } finally {
                 this.renameSaving = false;
             }

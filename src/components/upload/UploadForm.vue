@@ -209,6 +209,7 @@
 
 <script>
 import axios from '@/utils/axios'
+import { startTask } from '@/utils/toast'
 import * as imageConversion from 'image-conversion'
 import { mapGetters } from 'vuex'
 import { buildFileUrls, updateFileListUrls, getUrlByFormat } from '@/utils/upload/urlBuilder'
@@ -225,6 +226,15 @@ import {
 } from '@/utils/upload/directoryTraversal'
 import UploadFileItem from '@/components/upload/UploadFileItem.vue'
 import { getPreviewFallback } from '@/utils/assetCdn'
+
+function notifyUpload(fileItem, notify, type, message) {
+    if (fileItem.mergeTask) {
+        fileItem.mergeTask.finish(type, message)
+        delete fileItem.mergeTask
+    } else {
+        notify[type](message)
+    }
+}
 
 const COPY_FORMATS = [
     { value: 'url', label: 'URL', initial: 'U', icon: 'link' },
@@ -439,6 +449,7 @@ mounted() {
 beforeUnmount() {
     document.removeEventListener('paste', this.handlePaste)
     document.removeEventListener('keydown', this.handlePasteShortcut)
+    for (const file of this.fileList) file.mergeTask?.close()
     // 清理状态
     this.uploadQueue = []
     this.fileList = []
@@ -753,11 +764,8 @@ methods: {
             console.log('分块上传初始化成功，uploadId:', uploadId)
 
             // 记录 totalChunks 和 uploadId 到文件项，用于后续清理
-            const fileItem = this.fileList.find(item => item.uid === file.file.uid)
-            if (fileItem) {
-                fileItem.totalChunks = totalChunks
-                fileItem.uploadId = uploadId
-            }
+            fileItem.totalChunks = totalChunks
+            fileItem.uploadId = uploadId
 
             // 第二步：并发上传所有分块
             const maxConcurrency = 3 // 最大并发数
@@ -867,13 +875,11 @@ methods: {
                 throw uploadError || new Error(errorMsg || this.$t('uploadForm.uploadError'))
             }
 
-            // 第三步：所有分块上传完成，发送合并请求
-            this.$message({
-                type: 'info',
-                message: this.$t('uploadForm.chunkMerging'),
-                duration: 0 // 不自动关闭
-            })
-
+            // 合并结果由上传成功或失败的回调显示。
+            if (this.fileList.includes(fileItem) && !abortController.signal.aborted) {
+                const label = this.$t('uploadForm.chunkMerging', { name: this.truncateFilename(file.file.name) })
+                fileItem.mergeTask = startTask(this.$message, label, abortController.signal)
+            }
             const mergeFormData = new FormData()
             mergeFormData.append('uploadId', uploadId)
             mergeFormData.append('totalChunks', totalChunks.toString())
@@ -896,13 +902,9 @@ methods: {
                     '&chunked=true&merge=true',
                 method: 'post',
                 data: mergeFormData,
+                signal: abortController.signal,
                 withAuthCode: true
             })
-            
-            // 关闭提示
-            this.$message.closeAll()
-
-            // 同步处理完成
             file.onSuccess(response, file.file)
         } catch (err) {
             // 如果是取消操作，不加入异常列表
@@ -934,9 +936,9 @@ methods: {
                 file.onError(err, file.file)
             }
         } finally {
-            // 清理 AbortController
             this.abortControllers.delete(file.file.uid)
-            // 调用并发控制的完成回调
+            fileItem.mergeTask?.close()
+            delete fileItem.mergeTask
             this.onUploadComplete()
         }
     },
@@ -995,16 +997,13 @@ methods: {
             // Save to history
             this.saveToHistory(fileItem)
 
-            this.$message({
-                type: 'success',
-                message: this.$t('uploadForm.uploadSuccess', { name: this.truncateFilename(file.name) })
-            })
+            notifyUpload(fileItem, this.$message, 'success', this.$t('uploadForm.uploadSuccess', { name: this.truncateFilename(file.name) }))
             setTimeout(() => {
                 const item = this.fileList.find(item => item.uid === file.uid)
                 if (item) item.status = 'done'
             }, 1000)
         } catch (error) {
-            this.$message.error(this.$t('uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
+            notifyUpload(fileItem, this.$message, 'error', this.$t('uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
             fileItem.status = 'exception'
         }
         // 注意：并发控制的 onUploadComplete 已在各上传方法的 finally 中调用
@@ -1029,7 +1028,7 @@ methods: {
         if (!fileItem) return // 文件已被删除
         
         const formatBlocked = isUploadFormatError(err)
-        this.$message.error(this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
+        notifyUpload(fileItem, this.$message, 'error', this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
         fileItem.status = 'exception'
         fileItem.formatBlocked = formatBlocked
         

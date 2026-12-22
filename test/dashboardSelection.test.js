@@ -19,6 +19,7 @@ describe('dashboard folder and batch operations', () => {
         const toast = { close: vi.fn() };
         const vm = {
             ...Dashboard.methods,
+            pageController: new AbortController(),
             $t: key => key, $message: Object.assign(vi.fn(() => toast), { success: vi.fn() }),
             refreshFileList: vi.fn(async () => true),
             filteredTableData: [], currentPage: 1, pageSize: 20,
@@ -33,15 +34,52 @@ describe('dashboard folder and batch operations', () => {
         expect(fetchWithAuth).toHaveBeenCalledTimes(2);
         expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toMatchObject({ folder: 'a', cursor: 'next' });
         expect(vm.$message.success).not.toHaveBeenCalled();
-        expect(toast.close).toHaveBeenCalledOnce();
-        expect(vm.operationReport.completed).toBe(1);
+        const { report } = vm.$message.mock.calls[0][0].message().props.state;
+        expect(report.notes).toEqual(['dashboard.moveCount']);
+        expect(report.retryLabel).toBe('dashboard.retryFiles');
         expect(vm.refreshFileList).toHaveBeenCalledTimes(1);
         fetchWithAuth.mockResolvedValueOnce(Response.json({
             success: true, failed: [], details: [{ ...failed, success: true }],
         }));
-        await vm.retryFileOperation();
+        await report.retry();
         expect(JSON.parse(fetchWithAuth.mock.calls[2][1].body)).toMatchObject({ fileIds: [failed.fileId], dist: 'to/a/sub/' });
         expect(vm.$message.success).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a pending report separate from a new task and clears both on navigation', async () => {
+        vi.useFakeTimers();
+        const handles = [];
+        const vm = {
+            ...Dashboard.methods,
+            pageController: new AbortController(),
+            $t: key => key,
+            $message: vi.fn(options => {
+                const handle = { close: vi.fn(), state: options.message().props.state };
+                handles.push(handle);
+                return handle;
+            }),
+            refreshFileList: vi.fn(),
+        };
+        vm.$message.warning = vi.fn();
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            failed: ['first'], details: [{ fileId: 'first', success: false, retryable: true }],
+        }));
+        await vm.performFileOperation('delete', [{ name: 'first' }]);
+        fetchWithAuth.mockImplementationOnce((url, { signal }) => new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason));
+        }));
+        const pending = vm.performFileOperation('delete', [{ name: 'second' }]);
+        expect(handles).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(350);
+        expect(handles).toHaveLength(2);
+        expect(handles[0].state.report.retry()).toBe(false);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+        vm.pageController.abort();
+        vm.operationController.abort();
+        await pending;
+        expect(handles[0].close).toHaveBeenCalledOnce();
+        expect(handles[1].close).toHaveBeenCalledOnce();
+        expect(vm.refreshFileList).toHaveBeenCalledOnce();
     });
 
     it('times out a stalled folder page without replaying it or losing confirmed progress', async () => {

@@ -113,7 +113,7 @@ describe('upload result handling', () => {
         return {
             fileList: [item], rootUrl: 'https://cdn.test/',
             saveToHistory: vi.fn(), truncateFilename: name => name,
-            $message: Object.assign(vi.fn(), { error: vi.fn() }), $t: key => key,
+            $message: { success: vi.fn(), error: vi.fn() }, $t: key => key,
         };
     }
 

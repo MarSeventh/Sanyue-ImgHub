@@ -4,6 +4,7 @@ import { createHead } from '@vueuse/head'; // 导入 createHead
 import ElementPlus, { messageConfig } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
+import { toast } from './utils/toast'
 import { resolveAssetUrl } from './utils/assetCdn'
 
 import { library } from '@fortawesome/fontawesome-svg-core';
@@ -118,6 +119,7 @@ async function startApp() {
     }
     window.__siteEntry?.updateConfig(store.getters.userConfig, i18n.global.locale, true);
     app.use(store).use(router).use(ElementPlus).use(i18n).use(head);
+    app.config.globalProperties.$message = toast;
     // 首次路由的分包也必须加载完成，否则挂载后只会显示空白页面。
     try {
         await router.isReady();

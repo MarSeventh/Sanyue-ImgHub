@@ -1,7 +1,7 @@
 // 文件管理器工具类
 import { requireOk } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import i18n from '@/locales';
 
 class FileManager {
@@ -73,7 +73,7 @@ class FileManager {
 
         if (!this.storageWarningShown) {
             this.storageWarningShown = true;
-            ElMessage.warning(i18n.global.t('dashboard.fileListMemoryCacheWarning'));
+            toast.warning(i18n.global.t('dashboard.fileListMemoryCacheWarning'));
         }
     }
 
@@ -230,7 +230,7 @@ class FileManager {
             const newFileList = await requireOk(response).json();
             if (!Array.isArray(newFileList.files)) throw new Error('Invalid file list');
             if (!newFileList.isIndexedResponse) {
-                ElMessage.warning(i18n.global.t('dashboard.indexingWarning'));
+                toast.warning(i18n.global.t('dashboard.indexingWarning'));
             }
             // 保存包含新字段的完整数据
             return this.updateFileListCache(newFileList).cacheUpdated;

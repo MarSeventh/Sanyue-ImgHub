@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import Dashboard from '@/views/AdminDashBoard.vue';
 import fetchWithAuth from '@/utils/fetchWithAuth';
@@ -18,8 +18,9 @@ function context() {
         paginatedTableData: files, selectedFiles: [],
         $t: key => key,
         $message: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
-        $loading: vi.fn(() => ({ close: vi.fn() })),
-        copyToClipboardFallback: vi.fn()
+        pageController: new AbortController(),
+        writeLinks: Dashboard.methods.writeLinks,
+        handleBatchCopy: Dashboard.methods.handleBatchCopy
     };
     vm.generateFileLink = Dashboard.methods.generateFileLink.bind(vm);
     return vm;
@@ -31,6 +32,8 @@ const expected = [
     '![missing.png](https://custom.example/file/missing.png)',
     '![external.png](https://external.example/a.png)'
 ];
+
+afterEach(() => { delete document.execCommand; });
 
 beforeEach(() => {
     localStorage.clear();
@@ -58,7 +61,7 @@ describe('file management copy actions', () => {
         fetchWithAuth.mockResolvedValue(new Response(JSON.stringify({ files: files.slice(2) })));
         await Dashboard.methods.handleBatchCopy.call(vm);
         expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expected.join('\n'));
-        expect(fetchWithAuth).toHaveBeenCalledWith('/api/manage/list?dir=album%2F&recursive=true&count=-1', { method: 'GET' });
+        expect(fetchWithAuth).toHaveBeenCalledWith('/api/manage/list?dir=album%2F&recursive=true&count=-1', { method: 'GET', signal: vm.pageController.signal });
         expect(vm.$message.error).not.toHaveBeenCalled();
     });
 
@@ -70,11 +73,24 @@ describe('file management copy actions', () => {
         expect(vm.$message.error).not.toHaveBeenCalled();
     });
 
+    it('does not report success when both clipboard methods fail', async () => {
+        const vm = context();
+        vm.selectedFiles = files;
+        navigator.clipboard.writeText.mockRejectedValueOnce(new Error('denied'));
+        document.execCommand = vi.fn(() => false);
+        await vm.handleBatchCopy();
+        expect(vm.$message.success).not.toHaveBeenCalled();
+        expect(vm.$message.error).toHaveBeenCalledOnce();
+        expect(document.querySelector('textarea')).toBeNull();
+    });
+
     it('keeps the clipboard fallback consistent when clipboard access is unavailable', async () => {
         const vm = context();
         vi.stubGlobal('navigator', {});
+        document.execCommand = vi.fn(() => true);
         vm.selectedFiles = files;
         await Dashboard.methods.handleBatchCopy.call(vm);
-        expect(vm.copyToClipboardFallback).toHaveBeenCalledWith(expected.join('\n'));
+        expect(document.execCommand).toHaveBeenCalledWith('copy');
+        expect(vm.$message.success).toHaveBeenCalledOnce();
     });
 });

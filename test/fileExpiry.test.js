@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
-vi.mock('element-plus', async (importOriginal) => ({
+vi.mock('@/utils/toast', async (importOriginal) => ({
     ...(await importOriginal()),
-    ElMessage: { success: vi.fn(), error: vi.fn() },
+    toast: { success: vi.fn(), error: vi.fn() },
 }));
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FileExpirySettings from '@/components/config/FileExpirySettings.vue';
 import FileCard from '@/components/dashboard/FileCard.vue';
@@ -39,8 +39,8 @@ async function flush() {
 describe('file expiry', () => {
     beforeEach(() => {
         fetchWithAuth.mockReset();
-        ElMessage.success.mockReset();
-        ElMessage.error.mockReset();
+        toast.success.mockReset();
+        toast.error.mockReset();
     });
 
     describe('options', () => {
@@ -196,7 +196,7 @@ describe('file expiry', () => {
             const vm = detailContext();
             await vm.saveExpiry(String(Date.now() - 1000));
             expect(fetchWithAuth).not.toHaveBeenCalled();
-            expect(ElMessage.error).toHaveBeenCalledWith('fileExpiry.mustBeFuture');
+            expect(toast.error).toHaveBeenCalledWith('fileExpiry.mustBeFuture');
         });
 
         it('drops a cleared expiry from cached list and detail records', () => {
@@ -297,7 +297,7 @@ describe('file expiry', () => {
             // b.png keeps its own edit state; the toast names the file that was saved
             expect(view.vm.expiryEditing).toBe(true);
             expect(view.vm.metadataSaving).toBe(false);
-            expect(ElMessage.success).toHaveBeenCalledWith('a.png: fileExpiry.updated');
+            expect(toast.success).toHaveBeenCalledWith('a.png: fileExpiry.updated');
         });
 
         it('saves one change at a time and disables the picker meanwhile', async () => {
@@ -316,7 +316,7 @@ describe('file expiry', () => {
             resolve(jsonResponse({ success: true, metadata: { FileName: 'a.png' } }));
             await first;
             expect(view.vm.metadataSaving).toBe(false);
-            expect(ElMessage.success).toHaveBeenCalledWith('fileExpiry.updated');
+            expect(toast.success).toHaveBeenCalledWith('fileExpiry.updated');
         });
 
         it('keeps the save lock of a file through cancel and switching away and back', async () => {
@@ -384,7 +384,7 @@ describe('file expiry', () => {
             await saveA;
             expect(view.vm.isEditing).toBe(true);
             expect(view.vm.editSaving).toBe(true);
-            expect(ElMessage.success).toHaveBeenCalledWith('a.png: fileDetail.metadataSaved');
+            expect(toast.success).toHaveBeenCalledWith('a.png: fileDetail.metadataSaved');
             expect(view.events).toEqual([['a.png', { FileName: 'a.png' }]]);
 
             pending['b.png'](jsonResponse({ success: true, metadata: { FileName: 'b.png' } }));
@@ -397,7 +397,7 @@ describe('file expiry', () => {
             fetchWithAuth.mockResolvedValue(jsonResponse({ success: false, message: 'File has expired and is waiting for cleanup.' }, 409));
             const view = mountDialog(file('a.png', { ExpiresAt: Date.now() + 1000 }));
             await view.vm.saveExpiry(Date.now() + DAY);
-            expect(ElMessage.error).toHaveBeenCalledWith('fileExpiry.expiredWaiting');
+            expect(toast.error).toHaveBeenCalledWith('fileExpiry.expiredWaiting');
             expect(view.vm.metadataSaving).toBe(false);
         });
     });

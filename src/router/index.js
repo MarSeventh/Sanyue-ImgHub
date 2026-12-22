@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { requestErrorCode, requestErrorMessage } from '@/utils/requestError'
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import store from '../store'
 import axios from '@/utils/axios'
 import i18n from '@/locales'
@@ -38,12 +38,12 @@ function sessionGuard(admin) {
         const message = requestErrorMessage(error, i18n.global.t('request.INVALID_RESPONSE'))
         // 首次打开页面时没有可退回的视图，保留原地址以便重试。
         if (from === START_LOCATION) initialSessionError.value = message
-        else ElMessage.error({ message, grouping: true })
+        else toast.error({ message, grouping: true })
         return false
       }
     }
 
-    if (store.state[loginState]) ElMessage.error(i18n.global.t('request.AUTH_FAILED'))
+    if (store.state[loginState]) toast.error(i18n.global.t('request.AUTH_FAILED'))
     store.commit(updateLogin, false)
     return { name: admin ? 'adminLogin' : 'login' }
   }
