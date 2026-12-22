@@ -5,6 +5,7 @@
 
 import { mapGetters } from 'vuex'
 import '@/styles/background.css'
+import { getLocalAssetFallback, resolveAssetUrl, retryAssetImage } from '@/utils/assetCdn'
 
 const WALLPAPER_ACTIVE_CLASS = 'wallpaper-active'
 const WALLPAPER_CONTAINER_ACTIVE_CLASS = 'wallpaper-background-active'
@@ -284,9 +285,11 @@ export default {
     setupDefaultWallpaper(bg1, containerSelector) {
       // 根据当前深色模式状态选择背景图
       const isDark = this.useDarkMode
-      const defaultImage = isDark 
-        ? require('@/assets/background.jpg') 
-        : require('@/assets/background-light.jpg')
+      const defaultImage = resolveAssetUrl(
+        isDark
+          ? require('@/assets/background.jpg')
+          : require('@/assets/background-light.jpg')
+      )
       
       this.loadBackgroundImage(bg1, defaultImage, containerSelector)
     },
@@ -326,11 +329,18 @@ export default {
       preload.onload = () => {
         if (!this.isBackgroundLoadCurrent(loadGeneration)) return
 
+        imgElement.onerror = retryAssetImage
         imgElement.src = imageSrc
         showImage()
       }
       preload.onerror = () => {
         if (!this.isBackgroundLoadCurrent(loadGeneration)) return
+
+        const fallback = getLocalAssetFallback(imageSrc)
+        if (fallback) {
+          this.loadBackgroundImage(imgElement, fallback, containerSelector, enableZoom, loadGeneration)
+          return
+        }
 
         imgElement.style.opacity = 0
         imgElement.removeAttribute('src')
@@ -555,40 +565,49 @@ export default {
 
       // 获取新主题对应的背景图
       const isDark = this.useDarkMode
-      const newThemeImage = isDark 
-        ? require('@/assets/background.jpg') 
+      const localThemeImage = isDark
+        ? require('@/assets/background.jpg')
         : require('@/assets/background-light.jpg')
+      const newThemeImage = resolveAssetUrl(localThemeImage)
 
-      // 预加载新背景图
-      const preloadImg = new Image()
+      // 预加载新背景图（CDN 失败时自动回退同源背景）
       const loadGeneration = this.backgroundLoadGeneration
-      preloadImg.onload = () => {
-        if (!this.isBackgroundLoadCurrent(loadGeneration)) return
-
-        // 设置下一个背景的图片源
-        nextBg.onload = () => {
-          nextBg.onload = null
+      const applyThemeImage = (src, allowFallback) => {
+        const preloadImg = new Image()
+        preloadImg.onload = () => {
           if (!this.isBackgroundLoadCurrent(loadGeneration)) return
 
-          // 淡出当前背景
-          currentBg.style.opacity = 0
-          
-          // 稍微延迟后淡入新背景，确保过渡效果平滑
-          setTimeout(() => {
+          // 设置下一个背景的图片源
+          nextBg.onload = () => {
+            nextBg.onload = null
             if (!this.isBackgroundLoadCurrent(loadGeneration)) return
-            nextBg.style.opacity = this.bkOpacity
-          }, 50) // 50ms 延迟，让淡出效果先开始
+
+            // 淡出当前背景
+            currentBg.style.opacity = 0
+            
+            // 稍微延迟后淡入新背景，确保过渡效果平滑
+            setTimeout(() => {
+              if (!this.isBackgroundLoadCurrent(loadGeneration)) return
+              nextBg.style.opacity = this.bkOpacity
+            }, 50) // 50ms 延迟，让淡出效果先开始
+          }
+          nextBg.onerror = retryAssetImage
+          nextBg.src = src
         }
-        nextBg.src = newThemeImage
-      }
-      
-      preloadImg.onerror = () => {
-        if (this.isBackgroundLoadCurrent(loadGeneration)) {
+        
+        preloadImg.onerror = () => {
+          if (!this.isBackgroundLoadCurrent(loadGeneration)) return
+          if (allowFallback && src !== localThemeImage) {
+            applyThemeImage(localThemeImage, false)
+            return
+          }
           console.warn('主题背景图加载失败，继续显示当前壁纸')
         }
+        
+        preloadImg.src = src
       }
-      
-      preloadImg.src = newThemeImage
+
+      applyThemeImage(newThemeImage, true)
     },
 
     /**

@@ -152,6 +152,43 @@ html.entry-loading #app {
   transform: translateY(-20px);
 }
 
+#entry-loader.is-error .entry-loader-progress {
+  display: none;
+}
+
+.entry-loader-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: min(84vw, 420px);
+  text-align: center;
+}
+
+.entry-loader-error-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--entry-ink);
+  opacity: 0.88;
+}
+
+.entry-loader-retry {
+  padding: 8px 22px;
+  border: 1px solid var(--entry-accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--entry-ink);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.entry-loader-retry:hover {
+  background: var(--entry-accent);
+  color: #fff;
+}
+
 @keyframes entry-content-reveal {
   from { opacity: 0; }
   to { opacity: 1; }

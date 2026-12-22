@@ -31,18 +31,180 @@
   <link rel="icon" href="<%= BASE_URL %>static/media/logo.png">
   <link rel="apple-touch-icon" href="<%= BASE_URL %>static/media/logo.png">
   <link rel="mask-icon" href="<%= BASE_URL %>static/media/logo.png" color="#f4b400">
-  <link rel="preload" href="<%= require('../src/assets/fonts/Pacifico-Regular.woff2') %>" as="font" type="font/woff2" crossorigin>
   <meta name="description" content="Sanyue ImgHub - A modern file hosting platform">
   <meta name="keywords" content="Sanyue, ImgHub, file hosting, image hosting, cloud storage">
   <meta name="author" content="SanyueQi">
   <title>Sanyue ImgHub</title>
   <link rel="stylesheet" href="<%= require('../src/entry/entry-loader.css') %>">
+  <!--__SANYUE_ASSET_CDN_START__-->
+  <style>
+    @font-face{font-family:'Pacifico';src:url(<%= JSON.stringify(require('../src/assets/fonts/Pacifico-Regular.woff2')) %>) format('woff2');font-display:swap}
+    @font-face{font-family:'UnidreamLED';src:url(<%= JSON.stringify(require('../src/assets/fonts/UnidreamLED.ttf')) %>) format('truetype');font-display:swap}
+  </style>
+  <link rel="preload" href="<%= require('../src/assets/fonts/Pacifico-Regular.woff2') %>" as="font" type="font/woff2" crossorigin>
   <% for (const css of htmlWebpackPlugin.files.css) { %>
     <link rel="stylesheet" href="<%= css %>">
   <% } %>
   <% for (const js of htmlWebpackPlugin.files.js) { %>
     <script data-cfasync="false" defer src="<%= js %>"></script>
   <% } %>
+  <!--__SANYUE_ASSET_CDN_END__-->
+  <script data-cfasync="false">
+    (() => {
+      const rawCdn = window.__SANYUE_ASSET_CDN__;
+      let cdnBase = rawCdn && typeof rawCdn.base === 'string' && /^https?:\/\//i.test(rawCdn.base.trim())
+        ? rawCdn.base.trim().replace(/\/+$/, '')
+        : '';
+      // 未开启 CDN 或搭配旧版后端时，上面的原生静态标签已直接生效，此处立即退出。
+      if (!cdnBase) return;
+
+      const head = document.head;
+      const CDN_TIMEOUT_MS = 8000;
+      const LOCAL_TIMEOUT_MS = 20000;
+      const resolve = path => (cdnBase && path.startsWith('/') && !path.startsWith('//') ? `${cdnBase}${path}` : path);
+      const disableCdn = () => {
+        cdnBase = '';
+        if (rawCdn && typeof rawCdn === 'object') {
+          rawCdn.base = '';
+        }
+      };
+
+      const showLoadError = () => {
+        if (window.__siteEntry?.fail) {
+          window.__siteEntry.fail();
+          return;
+        }
+        const loader = document.getElementById('entry-loader');
+        if (!loader || loader.querySelector('.entry-loader-error')) return;
+        loader.classList.add('is-error');
+        const isZh = (navigator.language || '').toLowerCase().startsWith('zh');
+        const box = document.createElement('div');
+        box.className = 'entry-loader-error';
+        const text = document.createElement('p');
+        text.className = 'entry-loader-error-text';
+        text.textContent = isZh
+          ? '页面资源加载失败，请检查网络后重试。'
+          : 'Failed to load page assets. Please check your network and retry.';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'entry-loader-retry';
+        button.textContent = isZh ? '重试' : 'Retry';
+        button.addEventListener('click', () => window.location.reload());
+        box.append(text, button);
+        (loader.querySelector('.entry-loader-content') || loader).appendChild(box);
+      };
+
+      // 字体声明属于本站文档，按 src 顺序在 CDN 404/跨域/解码失败后自动回退本站。
+      const fontPath = <%= JSON.stringify(require('../src/assets/fonts/Pacifico-Regular.woff2')) %>;
+      const clockFontPath = <%= JSON.stringify(require('../src/assets/fonts/UnidreamLED.ttf')) %>;
+      const fontFace = (family, path, format) => {
+        const sources = [resolve(path), path].map(url => `url(${JSON.stringify(url)}) format('${format}')`);
+        return `@font-face{font-family:'${family}';src:${sources.join(',')};font-display:swap}`;
+      };
+      const fonts = document.createElement('style');
+      fonts.textContent = fontFace('Pacifico', fontPath, 'woff2')
+        + fontFace('UnidreamLED', clockFontPath, 'truetype');
+      head.appendChild(fonts);
+
+      const fontPreload = document.createElement('link');
+      fontPreload.rel = 'preload';
+      fontPreload.as = 'font';
+      fontPreload.type = 'font/woff2';
+      fontPreload.crossOrigin = 'anonymous';
+      fontPreload.referrerPolicy = 'no-referrer';
+      fontPreload.href = resolve(fontPath);
+      head.appendChild(fontPreload);
+
+      const cssFiles = <%= JSON.stringify(htmlWebpackPlugin.files.css) %>;
+      const jsFiles = <%= JSON.stringify(htmlWebpackPlugin.files.js) %>;
+
+      // 并行加载样式并保持层叠顺序；CDN 报错或超时时在原位替换为同源样式。
+      cssFiles.forEach(path => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.referrerPolicy = 'no-referrer';
+        const url = resolve(path);
+        link.href = url;
+        if (url !== path) {
+          let settled = false;
+          const fallbackCss = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            const fallback = document.createElement('link');
+            fallback.rel = 'stylesheet';
+            fallback.href = path;
+            link.replaceWith(fallback);
+          };
+          const timer = setTimeout(fallbackCss, CDN_TIMEOUT_MS);
+          link.onload = () => { settled = true; clearTimeout(timer); };
+          link.onerror = fallbackCss;
+        }
+        head.appendChild(link);
+      });
+
+      // 并行预加载入口脚本，再按顺序执行（chunk-vendors -> app）。
+      jsFiles.forEach(path => {
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'script';
+        preload.referrerPolicy = 'no-referrer';
+        preload.href = resolve(path);
+        head.appendChild(preload);
+      });
+
+      const loadSingleScript = (path, useCdn) => new Promise(resolveLoad => {
+        const script = document.createElement('script');
+        script.setAttribute('data-cfasync', 'false');
+        // runEntryChain 已严格串行等待每个脚本完成；必须保持 async=true，
+        // 避免挂起超时的 CDN 脚本阻塞 Chromium 的 async=false 执行队列导致回退脚本死锁。
+        script.async = true;
+        script.referrerPolicy = 'no-referrer';
+        const url = useCdn ? resolve(path) : path;
+        let settled = false;
+        const finish = ok => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          script.onload = null;
+          script.onerror = null;
+          if (!ok) script.remove();
+          resolveLoad(ok);
+        };
+        const timer = setTimeout(() => finish(false), useCdn ? CDN_TIMEOUT_MS : LOCAL_TIMEOUT_MS);
+        script.src = url;
+        script.onload = () => finish(true);
+        script.onerror = () => finish(false);
+        head.appendChild(script);
+      });
+
+      const runEntryChain = async (useCdn) => {
+        for (const path of jsFiles) {
+          if (window.__SANYUE_APP_BOOTED__) return true;
+          const ok = await loadSingleScript(path, useCdn);
+          if (!ok) return false;
+        }
+        return Boolean(window.__SANYUE_APP_BOOTED__);
+      };
+
+      const startScripts = async () => {
+        const cdnOk = await runEntryChain(true);
+        if (cdnOk || window.__SANYUE_APP_BOOTED__) return;
+        // CDN 报错、挂起超时或返回 200 空包未启动应用时，清空 CDN 前缀并从本站完整重拉入口链。
+        disableCdn();
+        const localOk = await runEntryChain(false);
+        if (!localOk && !window.__SANYUE_APP_BOOTED__) {
+          showLoadError();
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startScripts, { once: true });
+      } else {
+        startScripts();
+      }
+    })();
+  </script>
 </head>
 
 <body>

@@ -1,12 +1,5 @@
 /* 全局主题令牌与跨组件基础样式 */
 
-/* 自定义字体 */
-@font-face {
-    font-family: 'Pacifico';
-    src: url('@/assets/fonts/Pacifico-Regular.woff2') format('woff2');
-    font-display: swap;
-}
-
 /* 基础样式 */
 #app {
     font-family: Avenir, Helvetica, Arial, sans-serif;

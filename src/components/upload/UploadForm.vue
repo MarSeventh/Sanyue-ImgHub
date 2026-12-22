@@ -199,7 +199,7 @@
                         :file="file"
                         @copy="handleCopy"
                         @remove="handleRemove"
-                        @preview-error="(f) => f.url = require('@/assets/404.png')"
+                        @preview-error="handlePreviewError"
                     />
                 </el-scrollbar>
             </div>
@@ -224,6 +224,7 @@ import {
     joinUploadFolder
 } from '@/utils/upload/directoryTraversal'
 import UploadFileItem from '@/components/upload/UploadFileItem.vue'
+import { getPreviewFallback } from '@/utils/assetCdn'
 
 const COPY_FORMATS = [
     { value: 'url', label: 'URL', initial: 'U', icon: 'link' },
@@ -938,6 +939,10 @@ methods: {
             // 调用并发控制的完成回调
             this.onUploadComplete()
         }
+    },
+    handlePreviewError(file) {
+        const fallback = getPreviewFallback(file.url, require('@/assets/404.png'))
+        if (fallback) file.url = fallback
     },
     handleRemove(file) {
         // 如果文件正在上传，取消上传
