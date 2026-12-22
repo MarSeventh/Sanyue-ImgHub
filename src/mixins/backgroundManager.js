@@ -584,7 +584,7 @@ export default {
 
             // 淡出当前背景
             currentBg.style.opacity = 0
-            
+
             // 稍微延迟后淡入新背景，确保过渡效果平滑
             setTimeout(() => {
               if (!this.isBackgroundLoadCurrent(loadGeneration)) return
@@ -594,7 +594,7 @@ export default {
           nextBg.onerror = retryAssetImage
           nextBg.src = src
         }
-        
+
         preloadImg.onerror = () => {
           if (!this.isBackgroundLoadCurrent(loadGeneration)) return
           if (allowFallback && src !== localThemeImage) {
@@ -603,7 +603,7 @@ export default {
           }
           console.warn('主题背景图加载失败，继续显示当前壁纸')
         }
-        
+
         preloadImg.src = src
       }
 

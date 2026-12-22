@@ -16,7 +16,7 @@
                         : undefined">
                     <template #label>
                         {{ localized(setting, 'label') }}
-                        <el-tooltip v-if="setting.tooltip" :content="localized(setting, 'tooltip')" placement="top" raw-content>
+                        <el-tooltip v-if="setting.tooltip" :content="setting.id === 'assetCdn' && cdnStatusHint ? cdnStatusHint : localized(setting, 'tooltip')" placement="top" raw-content>
                             <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                         </el-tooltip>
                     </template>
@@ -87,6 +87,7 @@ data() {
         // 加载状态
         loading: true,
         saving: false,
+        cdnStatus: '',
         // 即使公告内容未变化，也在本次保存时刷新公告已读状态
         refreshAnnouncement: false,
         // 公告文本域手动拖拽后的高度
@@ -97,6 +98,15 @@ data() {
     };
 },
 computed: {
+    cdnStatusHint() {
+        const hints = {
+            checking: 'sysPage.cdnChecking',
+            missing_manifest: 'sysPage.cdnMissingBuild',
+            unverified: 'sysPage.cdnUnverified',
+            unreachable: 'sysPage.cdnUnavailable'
+        };
+        return hints[this.cdnStatus] ? this.$t(hints[this.cdnStatus]) : '';
+    },
     editableSettings() {
         return {
             config: this.settings.config.map(({ id, value }) => ({ id, value })),
@@ -209,6 +219,11 @@ methods: {
                 config: submitted.config.map(({ id, value }) => ({ id, value })),
                 refreshAnnouncement: false
             });
+            // 版本尚未通过校验时，允许关闭已启用的 CDN，保存后再限制重新开启。
+            const cdnSetting = this.settings.config.find(setting => setting.id === 'assetCdn');
+            if (cdnSetting && !cdnSetting.value && this.cdnStatus) {
+                cdnSetting.fixed = true;
+            }
             this.$message.success(this.$t('sysPage.settingsSaved'));
         } catch {
             this.$message.error(this.$t('floatingSave.failed'));
@@ -231,16 +246,17 @@ methods: {
     async checkAssetCdnStatus() {
         const cdnSetting = this.settings.config?.find(setting => setting.id === 'assetCdn');
         if (!cdnSetting) return;
+        this.cdnStatus = 'checking';
+        cdnSetting.fixed = !cdnSetting.value;
         try {
             const response = await fetchWithAuth('/api/manage/sysConfig/page?assetCdnStatus=1');
-            if (!response.ok) return;
+            if (!response.ok) throw new Error();
             const status = await response.json();
-            if (typeof status?.available === 'boolean') {
-                cdnSetting.fixed = !status.available && !cdnSetting.value;
-            }
+            this.cdnStatus = status.available ? '' : status.reason || 'unreachable';
         } catch {
-            // 校验失败或旧版后端不支持该参数时忽略，不影响其它页面设置
+            this.cdnStatus = 'unreachable';
         }
+        cdnSetting.fixed = Boolean(this.cdnStatus) && !cdnSetting.value;
     }
 },
 beforeUnmount() {

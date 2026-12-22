@@ -108,13 +108,39 @@ const presetSiteIcon = (isDarkMode, userConfig) => {
     probe.src = url;
 };
 
-const shouldBootApp = !window.__SANYUE_APP_BOOTED__;
-if (shouldBootApp) {
-    window.__SANYUE_APP_BOOTED__ = true;
+async function startApp() {
+    try {
+        await store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady);
+        configurePage();
+    } catch (error) {
+        console.error('Failed to load user configuration:', error);
+        initializeLocale();
+    }
+    window.__siteEntry?.updateConfig(store.getters.userConfig, i18n.global.locale, true);
+    app.use(store).use(router).use(ElementPlus).use(i18n).use(head);
+    // 首次路由的分包也必须加载完成，否则挂载后只会显示空白页面。
+    try {
+        await router.isReady();
+    } catch (error) {
+        console.error('Failed to initialize the first route:', error);
+        if (error.name === 'ChunkLoadError' && window.__siteEntry?.fail) {
+            window.__siteEntry.fail();
+            return;
+        }
+    }
+    app.mount('#app');
+    await nextTick();
+    if (window.__siteEntry) {
+        await window.__siteEntry.finish();
+    } else {
+        // 独立动画资源加载失败时，也保证页面正常显示和交互。
+        document.documentElement.classList.remove('entry-loading');
+        document.getElementById('app').removeAttribute('inert');
+        document.getElementById('entry-loader')?.remove();
+    }
 }
 
-if (shouldBootApp) {
-store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady).then(() => {
+function configurePage() {
     // 优先恢复用户选择；没有持久化选择时使用网页默认语言
     initializeLocale(store.getters.userConfig?.defaultLanguage);
 
@@ -141,27 +167,9 @@ store.dispatch('fetchUserConfig', window.__siteEntryBootstrap?.configReady).then
             presetSiteIcon(store.state.useDarkMode, store.getters.userConfig);
         }
     });
-}).catch(error => {
-    console.error('Failed to load user configuration:', error);
-    initializeLocale();
-}).finally(async () => {
-    window.__siteEntry?.updateConfig(store.getters.userConfig, i18n.global.locale, true);
-    app.use(store).use(router).use(ElementPlus).use(i18n).use(head);
-    // 等待初始鉴权重定向、路由组件与其样式，再挂载和启动入场过渡。
-    try {
-        await router.isReady();
-    } catch (error) {
-        console.error('Failed to initialize the first route:', error);
-    }
-    app.mount('#app');
-    await nextTick();
-    if (window.__siteEntry) {
-        await window.__siteEntry.finish();
-    } else {
-        // 独立动画资源加载失败时，也保证页面正常显示和交互。
-        document.documentElement.classList.remove('entry-loading');
-        document.getElementById('app').removeAttribute('inert');
-        document.getElementById('entry-loader')?.remove();
-    }
-});
+}
+
+if (!window.__SANYUE_APP_BOOTED__) {
+    window.__SANYUE_APP_BOOTED__ = true;
+    startApp();
 }

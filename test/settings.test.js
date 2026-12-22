@@ -51,10 +51,10 @@ describe('page settings', () => {
             await vi.waitFor(() => expect(page.vm.loading).toBe(false));
             expect(page.text()).toContain('Frontend asset CDN');
             expect(page.text()).not.toContain('CDN provider');
-            resolveStatus({ ok: true, json: async () => ({ available: true, active: false }) });
-            await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/manage/sysConfig/page?assetCdnStatus=1'));
             const [toggle, provider] = page.vm.settings.config;
-            expect(toggle.fixed).toBe(false);
+            expect(toggle.fixed).toBe(true);
+            resolveStatus({ ok: true, json: async () => ({ available: true, active: false }) });
+            await vi.waitFor(() => expect(toggle.fixed).toBe(false));
             toggle.value = true;
             await nextTick();
             expect(page.text()).toContain('CDN provider');

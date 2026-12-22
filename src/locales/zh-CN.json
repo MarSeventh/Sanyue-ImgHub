@@ -802,6 +802,10 @@
   "sysPage": {
     "settingsSaved": "设置已保存",
     "refreshAnnouncement": "刷新公告已读状态",
+    "cdnChecking": "正在检查当前版本的 CDN 资源是否可用",
+    "cdnMissingBuild": "当前部署缺少有效的构建清单，请生成清单后重新部署",
+    "cdnUnverified": "暂未找到与当前版本匹配的官方资源包，网站将使用本站资源",
+    "cdnUnavailable": "暂时无法验证 CDN 资源，请稍后刷新页面重试",
     "otherSettings": "其他设置",
     "channelSelectPlaceholder": "请先选择上传渠道"
   },
