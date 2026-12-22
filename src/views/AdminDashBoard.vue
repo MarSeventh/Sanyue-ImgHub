@@ -222,8 +222,8 @@
                         :disableTooltip="disableTooltip"
                         @enter="enterFolder(item.name)"
                         @copy="handleFolderCopy(item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @touchstart="handleFolderTouchStart(item, index)"
                         @touchend="handleTouchEnd"
                         @touchmove="handleTouchEnd"
@@ -238,8 +238,8 @@
                         :disableTooltip="disableTooltip"
                         @detail="openDetailDialog(index, item.name)"
                         @copy="handleCopy(index, item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
                         @touchstart="handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
@@ -296,8 +296,8 @@
                         @detail="openDetailDialog(index, item.name)"
                         @copy="handleCopy(index, item.name)"
                         @folderCopy="handleFolderCopy(item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
                         @touchstart="isFolder(item) ? handleFolderTouchStart(item, index) : handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
@@ -488,6 +488,30 @@
             @navigate="navigateToFolder"
             @goBack="handleGoBack"
         />
+        <el-dialog v-model="showOperationReport" :title="operationReport?.summary" width="min(480px, 92vw)"
+            class="settings-dialog settings-dialog-scope" destroy-on-close>
+            <div class="operation-report" v-if="operationReport">
+                <span v-if="operationReport.interrupted">{{ operationReport.interrupted }}</span>
+                <span v-if="operationReport.indexPending">{{ $t('dashboard.indexWriteFailed') }}</span>
+                <span v-if="operationReport.cleanupPending">{{ $t('dashboard.sourceCleanupFailed') }}</span>
+                <span v-if="operationReport.missing">{{ $t('dashboard.alreadyMissing', { count: operationReport.missing }) }}</span>
+                <template v-if="operationReport.failed.length">
+                    <strong>{{ $t('dashboard.failedFiles', { count: operationReport.failed.length }) }}</strong>
+                    <el-scrollbar max-height="36vh">
+                        <div v-for="item in operationReport.failed" :key="item.fileId" class="operation-failure">
+                            <span>{{ item.fileId }}</span>
+                            <small>{{ fileOperationError(item.code || item.error) }}</small>
+                        </div>
+                    </el-scrollbar>
+                </template>
+                <div class="dialog-action">
+                    <el-button @click="showOperationReport = false">{{ $t('dashboard.deleteConfirmOk') }}</el-button>
+                    <el-button v-if="operationReport.retry.length" type="primary" @click="retryFileOperation">
+                        {{ $t('dashboard.retryFiles', { count: operationReport.retry.length }) }}
+                    </el-button>
+                </div>
+            </div>
+        </el-dialog>
         <!-- 移动文件对话框 -->
         <MoveFileDialog
             v-model="showMoveDialog"
@@ -519,7 +543,8 @@ import DashboardCheckbox from '@/components/dashboard/DashboardCheckbox.vue';
 import FilterDropdown from '@/components/dashboard/FilterDropdown.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { fileManager } from '@/utils/fileManager';
-import { requireOk, showRequestError } from '@/utils/requestError';
+import { runFileOperation } from '@/utils/dashboard/fileOperations';
+import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFolderPath } from '@/utils/pathValidator';
 import backgroundManager from '@/mixins/backgroundManager';
@@ -606,8 +631,10 @@ data() {
         // 移动文件对话框相关状态
         showMoveDialog: false, // 移动文件对话框
         moveTargetPath: '/', // 移动目标路径
-        moveFileKey: '', // 当前移动的文件key
-        moveFileIndex: -1, // 当前移动的文件索引
+        moveItems: [],
+        operating: false,
+        operationReport: null,
+        showOperationReport: false,
         isBatchMove: false, // 是否为批量移动
         pageSwipeStartX: null,
         pageSwipeStartY: null,
@@ -888,10 +915,10 @@ methods: {
                 this.handleDownload(file.name);
                 break;
             case 'move':
-                this.handleMove(index, file.name);
+                this.handleMove(file);
                 break;
             case 'delete':
-                this.handleDelete(index, file.name);
+                this.handleDelete(file);
                 break;
             case 'tag':
                 this.handleTagManagement(file.name);
@@ -1134,22 +1161,7 @@ methods: {
             });
     },
     handleDetailDelete(key) {
-        this.$confirm(this.$t('dashboard.deleteConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-            confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-            cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-            type: 'warning'
-        }).then(() => {
-            fetchWithAuth(`/api/manage/delete/${key}`, { method: 'GET' })
-                .then(requireOk)
-                .then(() => {
-                    const fileIndex = this.tableData.findIndex(file => file.name === key);
-                    if (fileIndex !== -1) this.tableData.splice(fileIndex, 1);
-                    this.updateStats(-1, false);
-                    this.$message.success(this.$t('dashboard.deleteSuccess'));
-                    this.showdetailDialog = false;
-                })
-                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.deleteFailed')));
-        }).catch(() => console.log('Delete cancelled'));
+        return this.confirmDelete([{ name: key, isFolder: false }], 'dashboard.deleteConfirm');
     },
     handleBlock(key) {
         this.$confirm(this.$t('dashboard.blockConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
@@ -1191,60 +1203,72 @@ methods: {
             () => console.log('White cancelled')
         );
     },
-    handleDelete(index, key) {
-        // 判断是否为文件夹
-        const isFolder = this.tableData.find(file => file.name === key).isFolder;
-
-        this.$confirm(isFolder ? this.$t('dashboard.deleteFolderConfirm') : this.$t('dashboard.deleteFileConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-        confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-        cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-        type: 'warning'
-        }).then(() => {
-            fetchWithAuth(`/api/manage/delete/${key}?folder=${isFolder}`, { method: 'GET' })
-                .then(requireOk)
-                .then(() => {
-                    const fileIndex = this.tableData.findIndex(file => file.name === key);
-                    if (fileIndex !== -1) {
-                        this.tableData.splice(fileIndex, 1);
-                    }
-                    this.updateStats(-1, false);
-                    fileManager.removeFile(key);
-                    this.$message.success(this.$t('dashboard.deleteSuccess'));
-                })
-                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.deleteFailed')));
-        }).catch(() => console.log('Delete cancelled'));
+    handleDelete(item) {
+        return this.confirmDelete([item], item.isFolder ? 'dashboard.deleteFolderConfirm' : 'dashboard.deleteFileConfirm');
     },
     handleBatchDelete() {
-        this.$confirm(this.$t('dashboard.batchDeleteConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-        confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-        cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-        type: 'warning'
-        }).then(() => {
-        const promises = this.selectedFiles.map(file => {
-            const isFolder = file.isFolder;
-            return fetchWithAuth(`/api/manage/delete/${file.name}?folder=${isFolder}`, { method: 'GET' });
-        });
-
-        Promise.all(promises)
-            .then(results => {
-                let successNum = 0;
-                results.forEach((response, index) => {
-                    if (response.ok) {
-                        successNum++;
-                        const fileIndex = this.tableData.findIndex(file => file.name === this.selectedFiles[index].name);
-                        if (fileIndex !== -1) {
-                            this.tableData.splice(fileIndex, 1);
-                        }
-                        fileManager.removeFile(this.selectedFiles[index].name);
-                    }
-                });
-                this.selectedFiles = [];
-                this.updateStats(-successNum, false);
-                results.forEach(response => requireOk(response));
-                this.$message.success(this.$t('dashboard.batchDeleteSuccess'));
-            })
-            .catch(error => showRequestError(this.$message, error, this.$t('dashboard.batchDeleteFailed')));
-        }).catch(() => console.log('Batch delete cancelled'));
+        return this.confirmDelete([...this.selectedFiles], 'dashboard.batchDeleteConfirm');
+    },
+    async confirmDelete(items, messageKey) {
+        try {
+            await this.$confirm(this.$t(messageKey), this.$t('dashboard.deleteConfirmTitle'), {
+                confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
+                cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
+                type: 'warning'
+            });
+        } catch {
+            return;
+        }
+        return this.performFileOperation('delete', items);
+    },
+    async performFileOperation(action, items, dist) {
+        if (this.operating || !items.length) return;
+        this.operating = true;
+        const moving = action === 'move';
+        const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
+        const progressKey = moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles';
+        const loading = this.$loading({ lock: true, text: this.$t(progressKey, { count: 0 }) });
+        try {
+            const result = await runFileOperation(action, items, dist, progress => {
+                const count = progress.completed + progress.failed.length + progress.missing;
+                loading.setText(this.$t(progressKey, { count }));
+            });
+            if (result.interrupted?.code === 'AUTH_FAILED') return;
+            if (!moving && result.completed + result.missing) this.showdetailDialog = false;
+            // 单次刷新同时更新文件、目录、分页和统计，不根据选中行数推算变更数。
+            this.clearSelection();
+            if (await this.refreshFileList()) {
+                this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
+            }
+            const summary = this.$t(summaryKey, { count: result.completed });
+            if (!result.failed.length && !result.interrupted && !result.indexPending && !result.cleanupPending && !result.missing) {
+                this.$message.success(summary);
+                return;
+            }
+            const retry = result.failed.filter(item => item.retryable).map(item => ({
+                name: item.fileId,
+                dist: item.newFileId?.slice(0, item.newFileId.lastIndexOf('/') + 1),
+                separate: item.code === 'BATCH_LIMIT',
+            }));
+            this.operationReport = {
+                ...result, action, summary, retry,
+                interrupted: result.interrupted && requestErrorMessage(result.interrupted, this.$t('dashboard.operationInterrupted')),
+            };
+            this.showOperationReport = true;
+        } finally {
+            loading.close();
+            this.operating = false;
+        }
+    },
+    retryFileOperation() {
+        this.showOperationReport = false;
+        const { action, retry } = this.operationReport;
+        return this.performFileOperation(action, retry);
+    },
+    fileOperationError(code) {
+        const reasons = ['CONFLICT', 'SAME_PATH', 'MISSING', 'UNSUPPORTED', 'INVALID_FILE', 'EMPTY',
+            'STORAGE', 'FILE_CHANGED', 'VERIFY_MOVE', 'BATCH_LIMIT', 'TOO_MANY_PARTS'];
+        return this.$t('dashboard.fileError.' + (reasons.includes(code) ? code : 'FAILED'));
     },
     async handleBatchCopy() {
         // 分离文件和文件夹
@@ -1465,121 +1489,35 @@ methods: {
             this.handleBatchWhite();
         }
     },
-    handleMove(index, key) {
-        // 打开自定义移动对话框
-        this.moveFileKey = key;
-        this.moveFileIndex = index;
+    handleMove(item) {
+        this.moveItems = [item];
         this.isBatchMove = false;
         this.moveTargetPath = '/';
         this.showMoveDialog = true;
     },
     handleBatchMove() {
-        // 打开自定义移动对话框（批量模式）
+        this.moveItems = [...this.selectedFiles];
         this.isBatchMove = true;
         this.moveTargetPath = '/';
         this.showMoveDialog = true;
     },
-    // 确认移动操作
     confirmMove(targetPath) {
-        const value = targetPath;
-        // 使用共享验证器验证路径
-        const validation = validateFolderPath(value);
+        const validation = validateFolderPath(targetPath);
         if (!validation.valid) {
             this.$message.error(validation.error);
             return;
         }
-        // 去掉开头的 /，结尾若没有 /，则加上
-        const newPath = value.replace(/^\/+/, '') + (value.endsWith('/') ? '' : value === '' ? '' : '/');
-        // 判断目标文件夹是否是当前文件夹
-        if (newPath === this.currentPath) {
+        const dist = targetPath.replace(/^\/+|\/+$/g, '');
+        if (this.moveItems.some(item => item.isFolder && (dist === item.name || dist.startsWith(item.name + '/')))) {
+            this.$message.warning(this.$t('dashboard.moveIntoSelf'));
+            return;
+        }
+        if (this.moveItems.every(item => item.name.slice(0, item.name.lastIndexOf('/') + 1) === (dist ? dist + '/' : ''))) {
             this.$message.warning(this.$t('dashboard.moveTargetSameAsCurrent'));
             return;
         }
-        
-        // 关闭对话框
         this.showMoveDialog = false;
-        
-        if (this.isBatchMove) {
-            // 批量移动
-            this.executeBatchMove(newPath);
-        } else {
-            // 单个文件移动
-            this.executeSingleMove(newPath);
-        }
-    },
-    // 执行单个文件移动
-    executeSingleMove(newPath) {
-        const key = this.moveFileKey;
-        const isFolder = this.tableData.find(file => file.name === key)?.isFolder;
-        
-        fetchWithAuth(`/api/manage/move/${key}?folder=${isFolder}&dist=${encodeURIComponent(newPath)}`, { method: 'GET' })
-            .then(requireOk)
-            .then(() => {
-                const fileIndex = this.tableData.findIndex(file => file.name === key);
-                if (fileIndex !== -1) {
-                    // 更新本地文件管理器
-                    const newKey = newPath + key.split('/').pop();
-                    fileManager.moveFile(key, newKey, isFolder, this.currentPath);
-                    // 移除文件
-                    this.tableData.splice(fileIndex, 1);
-                    // 强制重新渲染内容
-                    this.$nextTick(() => {
-                        const tempData = [...this.tableData];
-                        this.tableData = [];
-                        this.$nextTick(() => {
-                            this.tableData = tempData;
-                        });
-                    });
-                }
-                this.updateStats(-1, false);
-                this.$message.success(this.$t('dashboard.moveSuccess'));
-            })
-            .then(() => {
-                this.refreshLocalFileList();
-            })
-            .catch(error => showRequestError(this.$message, error, this.$t('dashboard.moveFailed')));
-    },
-    // 执行批量移动
-    executeBatchMove(newPath) {
-        const promises = this.selectedFiles.map(file => {
-            const isFolder = file.isFolder;
-            return fetchWithAuth(`/api/manage/move/${file.name}?folder=${isFolder}&dist=${encodeURIComponent(newPath)}`, { method: 'GET' });
-        });
-
-        Promise.all(promises)
-            .then(results => {
-                let successNum = 0;
-                results.forEach((response, index) => {
-                    if (response.ok) {
-                        successNum++;
-                        const file = this.selectedFiles[index];
-                        file.selected = false;
-                        const fileIndex = this.tableData.findIndex(f => f.name === file.name);
-                        if (fileIndex !== -1) {
-                            // 更新本地文件管理器
-                            const newKey = newPath + file.name.split('/').pop();
-                            fileManager.moveFile(file.name, newKey, file.isFolder, this.currentPath);
-                            // 移除文件
-                            this.tableData.splice(fileIndex, 1);
-                        }
-                    }
-                });
-                // 强制重新渲染内容
-                this.$nextTick(() => {
-                    const tempData = [...this.tableData];
-                    this.tableData = [];
-                    this.$nextTick(() => {
-                        this.tableData = tempData;
-                    });
-                });
-                this.updateStats(-successNum, false);
-                results.forEach(response => requireOk(response));
-                this.$message.success(this.$t('dashboard.moveSuccess'));
-            })
-            .then(() => {
-                this.refreshLocalFileList();
-            })
-            .catch(error => showRequestError(this.$message, error, this.$t('dashboard.moveFailed')));
+        return this.performFileOperation('move', this.moveItems, dist);
     },
     handleBatchBlock(){
         this.$confirm(this.$t('dashboard.batchBlockConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
@@ -2174,6 +2112,25 @@ beforeUnmount() {
 </script>
 
 <style src="@/styles/settings-dialog.css"></style>
+<style scoped>
+.operation-report {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.operation-failure {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.operation-failure small {
+    color: var(--el-color-danger);
+}
+</style>
 <style scoped src="@/styles/admin-common.css"></style>
 
 <style scoped>

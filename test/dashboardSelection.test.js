@@ -1,12 +1,57 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
+import fetchWithAuth from '@/utils/fetchWithAuth';
+import { runFileOperation } from '@/utils/dashboard/fileOperations';
 import { createApp, nextTick } from 'vue';
 import Dashboard from '@/views/AdminDashBoard.vue';
 
 let app;
 afterEach(() => {
+    fetchWithAuth.mockReset();
     app?.unmount();
     app = null;
     document.body.replaceChildren();
+});
+
+describe('dashboard folder and batch operations', () => {
+    it('continues a nested move and retries only failed files in their intended destination', async () => {
+        const loading = { setText: vi.fn(), close: vi.fn() };
+        const vm = {
+            ...Dashboard.methods,
+            $loading: () => loading, $t: key => key, $message: { success: vi.fn() },
+            refreshFileList: vi.fn(async () => true), clearSelection: vi.fn(),
+            filteredTableData: [], currentPage: 1, pageSize: 20,
+        };
+        const failed = { fileId: 'a/sub/2.png', newFileId: 'to/a/sub/2.png', success: false, retryable: true };
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: false, hasMore: true, nextCursor: 'next', failed: [], details: [{ fileId: 'a/1.png', success: true }],
+        })).mockResolvedValueOnce(Response.json({
+            success: false, failed: [failed.fileId], details: [failed],
+        }));
+        await vm.performFileOperation('move', [{ name: 'a', isFolder: true }, { name: 'a/1.png' }], 'to');
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toMatchObject({ folder: 'a', cursor: 'next' });
+        expect(vm.$message.success).not.toHaveBeenCalled();
+        expect(vm.operationReport.completed).toBe(1);
+        expect(vm.refreshFileList).toHaveBeenCalledTimes(1);
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: true, failed: [], details: [{ ...failed, success: true }],
+        }));
+        await vm.retryFileOperation();
+        expect(JSON.parse(fetchWithAuth.mock.calls[2][1].body)).toMatchObject({ fileIds: [failed.fileId], dist: 'to/a/sub/' });
+        expect(vm.$message.success).toHaveBeenCalledOnce();
+    });
+
+    it('stops on rate limiting without repeating completed deletions or counting missing files', async () => {
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: false, hasMore: true, failed: [],
+            details: [{ fileId: '1', success: true, existed: true }, { fileId: '2', success: true, existed: false }],
+        })).mockResolvedValueOnce(new Response('', { status: 429 }));
+        const result = await runFileOperation('delete', ['1', '2', '3'].map(name => ({ name })), undefined, vi.fn());
+        expect(result).toMatchObject({ completed: 1, missing: 1, interrupted: { code: 'RATE_LIMITED' } });
+        expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body).fileIds).toEqual(['3']);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+    });
 });
 
 function mountSelection(files) {
