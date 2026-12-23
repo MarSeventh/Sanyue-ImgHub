@@ -1,6 +1,6 @@
 <template>
     <el-dialog v-model="visible" :title="title" class="ai-provider" width="min(600px, 90vw)"
-        align-center append-to-body :close-on-click-modal="false" :before-close="beforeClose"
+        align-center append-to-body :close-on-click-modal="false" :before-close="beforeClose" :show-close="!saving"
         @close="abortRequest" @closed="$emit('close')">
         <AIModelPicker v-if="catalog" v-model="selected" :catalog="catalog" :models="models" :remaining="remaining" />
         <el-form v-else ref="form" :model="draft" :rules="rules" label-position="top" class="provider-form"
@@ -42,37 +42,36 @@
 
             <div class="model-toolbar">
                 <strong>{{ $t('sysAI.modelList') }}</strong>
-                <el-input v-if="models.length > 3 || search" v-model="search" size="small" clearable
-                    :placeholder="$t('sysAI.search')" @input="page = 1" />
-                <el-button type="primary" text size="small" :disabled="!remaining" @click="addModel">
-                    <font-awesome-icon icon="plus" />{{ $t('sysAI.addModel') }}
-                </el-button>
-                <el-button type="primary" text size="small" :disabled="!remaining || draft.clearApiKey"
-                    :loading="fetching" @click="fetchModels">
-                    <font-awesome-icon v-if="!fetching" icon="download" />{{ $t('sysAI.fetch') }}
-                </el-button>
+                <el-tooltip :content="$t('sysAI.addModel')" placement="top">
+                    <el-button plain circle :disabled="!remaining" :aria-label="$t('sysAI.addModel')" @click="addModel">
+                        <font-awesome-icon icon="plus" />
+                    </el-button>
+                </el-tooltip>
+                <el-tooltip :content="$t('sysAI.fetch')" placement="top">
+                    <el-button plain circle :disabled="!remaining || draft.clearApiKey" :aria-label="$t('sysAI.fetch')"
+                        :loading="fetching" @click="fetchModels">
+                        <template #icon><font-awesome-icon icon="download" /></template>
+                    </el-button>
+                </el-tooltip>
             </div>
-            <el-table ref="modelTable" :data="pageModels" row-key="id" class="settings-table"
+            <el-input v-if="models.length > 3 || search" v-model="search" class="model-search" clearable
+                :placeholder="$t('sysAI.search')" :aria-label="$t('sysAI.search')" @input="page = 1">
+                <template #prefix><font-awesome-icon icon="search" /></template>
+            </el-input>
+            <el-table :data="pageModels" row-key="id" class="settings-table"
                 :empty-text="$t(search ? 'sysAI.noMatches' : 'sysAI.noModels')">
-                <el-table-column type="expand" width="36">
-                    <template #default="{ row: model }">
-                        <div class="model-fields">
-                            <el-form-item :label="$t('sysAI.modelName')">
-                                <el-input v-model="model.model" :ref="input => modelInputs.set(model.id, input)" maxlength="200" />
-                            </el-form-item>
-                            <el-form-item v-if="compact" :label="$t('sysAI.vision')">
-                                <el-switch v-model="model.vision" />
-                            </el-form-item>
-                        </div>
+                <el-table-column :label="$t('sysAI.modelName')" min-width="80">
+                    <template #default="{ row }">
+                        <el-input v-model="row.model" :ref="'model-' + row.id" size="small" maxlength="200"
+                            :aria-label="$t('sysAI.modelName')" :placeholder="$t('sysAI.modelName')" />
                     </template>
                 </el-table-column>
-                <el-table-column prop="model" :label="$t('sysAI.modelName')" min-width="80" show-overflow-tooltip />
-                <el-table-column v-if="!compact" align="center" :label="$t('sysAI.visionColumn')" width="84">
+                <el-table-column align="center" :label="$t('sysAI.visionColumn')" :width="compact ? 62 : 84">
                     <template #default="{ row }">
                         <el-switch v-model="row.vision" size="small" :aria-label="$t('sysAI.vision')" />
                     </template>
                 </el-table-column>
-                <el-table-column align="center" :label="$t('sysSecurity.operation')" width="90">
+                <el-table-column align="center" :label="$t('sysSecurity.operation')" :width="compact ? 70 : 90">
                     <template #default="{ row }">
                         <el-tooltip :content="$t('sysAI.test')" placement="top">
                             <el-button size="small" plain circle :aria-label="$t('sysAI.test')" :loading="testing === row.id"
@@ -99,16 +98,12 @@
                 <el-button type="primary" :disabled="!selected.length" @click="addSelected">{{ $t('sysAI.addModel') }}</el-button>
             </div>
             <div v-else class="actions">
-                <el-popconfirm v-if="provider" :title="$t('sysAI.removeProviderConfirm')" :width="240"
-                    :confirm-button-text="$t('sysAI.remove')" :cancel-button-text="$t('sysAI.cancel')" @confirm="removeProvider">
-                    <template #reference>
-                        <el-button type="danger" plain circle :aria-label="$t('sysAI.remove')" :disabled="busy">
-                            <font-awesome-icon icon="trash-alt" />
-                        </el-button>
-                    </template>
-                </el-popconfirm>
-                <el-button class="cancel" @click="visible = false">{{ $t('sysAI.cancel') }}</el-button>
-                <el-button type="primary" :disabled="busy" @click="confirm">{{ $t('sysAI.confirm') }}</el-button>
+                <el-button v-if="provider" type="danger" plain circle :aria-label="$t('sysAI.remove')" :disabled="busy"
+                    @click="removeProvider">
+                    <font-awesome-icon icon="trash-alt" />
+                </el-button>
+                <el-button class="cancel" :disabled="saving" @click="visible = false">{{ $t('sysAI.cancel') }}</el-button>
+                <el-button type="primary" :loading="saving" :disabled="busy" @click="confirm">{{ $t('floatingSave.save') }}</el-button>
             </div>
         </template>
     </el-dialog>
@@ -124,9 +119,11 @@ export default {
     components: { AIModelPicker },
     props: {
         provider: Object,
+        saving: Boolean,
+        saveProvider: { type: Function, required: true },
         settings: { type: Object, required: true }
     },
-    emits: ['apply', 'remove', 'close'],
+    emits: ['close'],
     setup() {
         return { compact: useMediaQuery('(max-width: 520px)') };
     },
@@ -138,22 +135,30 @@ export default {
         const models = this.settings.models.filter(model => model.providerId === draft.id).map(model => ({ ...model }));
         return {
             visible: true, draft, models, search: '', catalog: null, selected: [], testing: '', fetching: false,
-            page: 1, pageSize: 8, controller: new AbortController(), modelInputs: new Map()
+            page: 1, pageSize: 8, controller: new AbortController(), matchingIds: null
         };
+    },
+    watch: {
+        // 只在搜索词变化时重新匹配，避免修改 ID 时当前行消失。
+        search(value) {
+            const query = value.trim().toLowerCase();
+            this.matchingIds = query
+                ? new Set(this.models.filter(item => item.model.toLowerCase().includes(query)).map(item => item.id))
+                : null;
+        }
     },
     computed: {
         title() {
             if (this.catalog) return this.$t('sysAI.chooseModels');
             return this.$t(this.provider ? 'sysAI.editProvider' : 'sysAI.addProvider');
         },
-        busy() { return !!this.testing || this.fetching; },
+        busy() { return this.saving || !!this.testing || this.fetching; },
         remaining() {
             const others = this.settings.models.filter(model => model.providerId !== this.draft.id);
             return this.settings.limits.models - others.length - this.models.length;
         },
         filtered() {
-            const query = this.search.trim().toLowerCase();
-            return this.models.filter(model => model.model.toLowerCase().includes(query));
+            return this.matchingIds ? this.models.filter(item => this.matchingIds.has(item.id)) : this.models;
         },
         pageModels() {
             const offset = (this.page - 1) * this.pageSize;
@@ -188,6 +193,7 @@ export default {
     beforeUnmount() { this.abortRequest(); },
     methods: {
         beforeClose(done) {
+            if (this.saving) return;
             if (this.catalog) this.catalog = null;
             else done();
         },
@@ -216,19 +222,17 @@ export default {
                 vision: true
             };
         },
-        async expand(model) {
+        async focusModel(model) {
             this.search = '';
             this.page = Math.floor(this.models.indexOf(model) / this.pageSize) + 1;
             await this.$nextTick();
-            this.$refs.modelTable.toggleRowExpansion(model, true);
-            await this.$nextTick();
-            this.modelInputs.get(model.id)?.focus();
+            this.$refs['model-' + model.id]?.focus();
         },
         addModel() {
             const empty = this.models.find(item => !item.model.trim());
-            if (empty) return this.expand(empty);
+            if (empty) return this.focusModel(empty);
             this.models.unshift(this.createModel(''));
-            this.expand(this.models[0]);
+            this.focusModel(this.models[0]);
         },
         addSelected() {
             this.page = Math.floor(this.models.length / this.pageSize) + 1;
@@ -244,7 +248,7 @@ export default {
             const name = model.model.trim();
             if (!name || this.models.some(item => item.id !== model.id && item.model.trim() === name)) {
                 this.$message.warning(name ? this.$t('sysAI.duplicate') : this.$t('sysAI.required', { field: this.$t('sysAI.modelName') }));
-                this.expand(model);
+                this.focusModel(model);
                 return false;
             }
             return true;
@@ -279,12 +283,10 @@ export default {
             this.draft.apiKey = this.draft.apiKey?.trim() || undefined;
             if (!this.draft.clearApiKey) delete this.draft.clearApiKey;
             this.models.forEach(model => { model.model = model.model.trim(); });
-            this.$emit('apply', this.draft, this.models);
-            this.visible = false;
+            if (await this.saveProvider(this.draft, this.models)) this.visible = false;
         },
-        removeProvider() {
-            this.$emit('remove', this.draft.id);
-            this.visible = false;
+        async removeProvider() {
+            if (await this.saveProvider(null, [])) this.visible = false;
         }
     }
 };
@@ -296,21 +298,20 @@ export default {
 .provider-form :deep(.el-form-item__label) { display: flex; align-items: center; gap: 5px; }
 .provider-form :deep(.el-form-item__error) { position: static; width: 100%; line-height: 1.5; }
 .model-toolbar, .actions { display: flex; align-items: center; }
-.model-toolbar { flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.model-toolbar { gap: 6px; margin-bottom: 12px; }
 .model-toolbar strong { margin-right: auto; }
-.model-toolbar .el-input { flex: 1 1 120px; }
 .model-toolbar .el-button { margin-left: 0; }
-.model-toolbar svg { margin-right: 4px; }
+.model-search { margin-bottom: 12px; }
 .actions .cancel { margin-left: auto; }
 .actions { flex-wrap: wrap; row-gap: 8px; }
 .actions > span { font-size: 13px; color: var(--el-text-color-secondary); }
-.model-fields { padding: 0 12px; }
 .el-pagination { justify-content: center; margin-top: 12px; }
 .limit { margin-top: 10px; color: var(--el-text-color-secondary); font-size: 13px; }
 @media (max-width: 520px) {
+    :global(.el-dialog.ai-provider) { --el-dialog-padding-primary: 0px; }
+    .settings-table :deep(.cell) { padding: 0 4px; }
+    .settings-table :deep(th .cell) { font-size: 12px; }
+    .settings-table .el-button + .el-button { margin-left: 6px; }
     .actions > span { flex-basis: 100%; text-align: left; }
-    .model-toolbar strong { flex-basis: 100%; }
-    .model-toolbar .el-button { padding: 4px; }
-    .model-toolbar .el-input { order: 1; flex-basis: 100%; }
 }
 </style>

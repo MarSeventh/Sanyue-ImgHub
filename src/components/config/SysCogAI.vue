@@ -32,7 +32,7 @@
                     <el-collapse-item :title="$t('sysAI.advanced')">
                         <div class="advanced">
                             <el-form-item :label="$t('sysAI.outputTokens')">
-                                <el-input-number v-model="settings.execution.maxOutputTokens" :min="64" :max="2048" :step="64" />
+                                <el-input-number v-model="settings.execution.maxOutputTokens" :min="64" :max="settings.limits.maxOutputTokens" :step="64" />
                             </el-form-item>
                             <el-form-item>
                                 <template #label>{{ $t('sysAI.jsonMode') }}
@@ -70,7 +70,10 @@
                 <el-form-item class="with-actions">
                     <template #label>
                         {{ $t('sysAI.models') }}
-                        <el-tooltip :content="$t('sysAI.visionHint')" placement="top">
+                        <el-tooltip placement="top">
+                            <template #content>
+                                <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.visionHint').split('\n')" :key="point">{{ point }}</li></ul>
+                            </template>
                             <font-awesome-icon icon="question-circle" class="help-icon" />
                         </el-tooltip>
                     </template>
@@ -79,7 +82,7 @@
                             :disabled="testing" :placeholder="$t('sysAI.chooseModel')" :no-data-text="$t('sysAI.noVision')">
                             <el-option-group v-for="group in groups" :key="group.id" :label="group.name">
                                 <el-option v-for="model in group.models" :key="model.id" :value="model.id"
-                                    :label="model.model + ' · ' + group.name">{{ model.model }}</el-option>
+                                    :label="group.name + ' · ' + model.model">{{ model.model }}</el-option>
                             </el-option-group>
                         </el-select>
                         <el-tooltip :content="$t('sysAI.test')" placement="top">
@@ -107,7 +110,12 @@
                         <el-option label="English" value="en" />
                     </el-select>
                 </el-form-item>
-                <el-form-item :label="$t('sysAI.maxTags')">
+                <el-form-item>
+                    <template #label>{{ $t('sysAI.maxTags') }}
+                        <el-tooltip :content="$t('sysAI.maxTagsHint')" placement="top">
+                            <font-awesome-icon icon="question-circle" class="help-icon" />
+                        </el-tooltip>
+                    </template>
                     <el-input-number v-model="tagging.maxTags" :min="1" :max="10" />
                 </el-form-item>
                 <el-form-item>
@@ -142,8 +150,8 @@
             <FloatingSaveButton :show="!dialogOpen" :loading="saving" :dirty="hasUnsavedChanges" @click="save" />
         </div>
         <el-alert v-else-if="loadError" :title="loadError" type="error" :closable="false" />
-        <AIProviderDialog v-if="dialogOpen" :provider="editing" :settings="settings"
-            @apply="applyProvider" @remove="removeProvider" @close="dialogOpen = false" />
+        <AIProviderDialog v-if="dialogOpen" :provider="editing" :settings="settings" :saving="saving"
+            :save-provider="saveProvider" @close="dialogOpen = false" />
     </div>
 </template>
 
@@ -215,31 +223,70 @@ export default {
             this.editing = provider;
             this.dialogOpen = true;
         },
-        applyProvider(provider, models) {
-            const index = this.settings.providers.findIndex(item => item.id === provider.id);
-            if (index < 0) this.settings.providers.push(provider);
-            else this.settings.providers.splice(index, 1, provider);
-            this.providerId = provider.id;
-            this.updateModels(provider.id, models);
-        },
-        removeProvider(id) {
-            this.settings.providers = this.settings.providers.filter(item => item.id !== id);
-            this.providerId = this.settings.providers[0]?.id || '';
-            this.updateModels(id, []);
-        },
-        updateModels(providerId, models) {
+        async saveProvider(provider, models) {
+            if (this.saving) return false;
+            // 接口保存整份配置，弹窗只提交当前供应商，外层尚未保存的修改留在页面上。
+            const config = JSON.parse(this.savedSettingsSnapshot);
+            const providerId = provider?.id ?? this.editing.id;
+            const index = config.providers.findIndex(item => item.id === providerId);
+            if (!provider) config.providers.splice(index, 1);
+            else if (index < 0) config.providers.push(provider);
+            else config.providers[index] = provider;
+
             const updates = new Map(models.map(item => [item.id, item]));
-            const kept = this.settings.models.filter(item => item.providerId !== providerId || updates.has(item.id));
-            this.settings.models = kept.map(item => {
+            const kept = config.models.filter(item => item.providerId !== providerId || updates.has(item.id));
+            config.models = kept.map(item => {
                 const updated = updates.get(item.id);
                 updates.delete(item.id);
                 return updated || item;
             });
-            this.settings.models.push(...updates.values());
+            config.models.push(...updates.values());
+
+            const tagging = config.capabilities['image.tags'];
+            const selected = this.settings.models.find(model => model.id === tagging.modelId);
+            const losesModel = selected?.providerId === providerId &&
+                (!provider?.enabled || provider.clearApiKey || !models.some(model => model.id === selected.id && model.vision));
+            const disableTagging = losesModel && config.enabled && tagging.enabled;
+            if (!provider || disableTagging) {
+                const message = provider ? 'disableTaggingConfirm'
+                    : disableTagging ? 'removeActiveProviderConfirm' : 'removeProviderConfirm';
+                try {
+                    await this.$confirm(this.$t('sysAI.' + message), this.$t('common.warning'), {
+                        confirmButtonText: this.$t(provider ? 'floatingSave.save' : 'sysAI.remove'),
+                        cancelButtonText: this.$t('sysAI.cancel'),
+                        type: 'warning'
+                    });
+                } catch { return false; }
+            }
+            if (losesModel) tagging.modelId = '';
+            if (disableTagging) tagging.enabled = false;
+
+            const saved = await this.persist(config);
+            if (!saved) return false;
+            const { revision, providers, models: savedModels } = saved;
+            Object.assign(this.settings, { revision, providers, models: savedModels });
+            this.providerId = provider?.id ?? providers[0]?.id ?? '';
+            this.markSettingsSaved({ ...config, revision, providers, models: savedModels });
+            if (disableTagging && this.tagging.modelId === selected.id) {
+                this.tagging.enabled = false;
+                this.tagging.modelId = '';
+            }
             if (this.tagging.modelId && !this.groups.some(group => group.models.some(item => item.id === this.tagging.modelId))) {
                 this.tagging.modelId = '';
                 this.$message.warning(this.$t('sysAI.modelRemoved'));
             }
+            this.$message.success(this.$t(provider ? 'sysAI.providerSaved' : 'sysAI.providerRemoved'));
+            return true;
+        },
+        async persist(config) {
+            this.saving = true;
+            try {
+                return await apiJSON('/api/manage/sysConfig/ai', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config)
+                });
+            } catch (error) {
+                this.$message.error(error.code === 'INPUT_TOO_LARGE' ? this.$t('sysAI.tooLarge') : this.errorText(error));
+            } finally { this.saving = false; }
         },
         async save() {
             if (this.saving) return;
@@ -251,14 +298,11 @@ export default {
                 this.$message.warning(this.$t('sysAI.chooseModel'));
                 return;
             }
-            this.saving = true;
-            try {
-                this.setConfig(await apiJSON('/api/manage/sysConfig/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.payload()) }));
+            const saved = await this.persist(this.payload());
+            if (saved) {
+                this.setConfig(saved);
                 this.$message.success(this.$t('sysAI.saved'));
-            } catch (error) {
-                this.$message.error(error.code === 'INPUT_TOO_LARGE' ? this.$t('sysAI.tooLarge') : this.errorText(error));
             }
-            finally { this.saving = false; }
         },
 
         async testModel() {
