@@ -31,6 +31,23 @@
                 <el-collapse>
                     <el-collapse-item :title="$t('sysAI.advanced')">
                         <div class="advanced">
+                            <el-form-item :label="$t('sysAI.outputTokens')">
+                                <el-input-number v-model="settings.execution.maxOutputTokens" :min="64" :max="2048" :step="64" />
+                            </el-form-item>
+                            <el-form-item>
+                                <template #label>{{ $t('sysAI.jsonMode') }}
+                                    <el-tooltip placement="top">
+                                        <template #content>
+                                            <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.jsonModeHint').split('\n')" :key="point">{{ point }}</li></ul>
+                                        </template>
+                                        <font-awesome-icon icon="question-circle" class="help-icon" />
+                                    </el-tooltip>
+                                </template>
+                                <el-select v-model="settings.execution.structuredOutput">
+                                    <el-option value="none" :label="$t('sysAI.promptOnly')" />
+                                    <el-option value="json" :label="$t('sysAI.nativeJsonObject')" />
+                                </el-select>
+                            </el-form-item>
                             <el-form-item :label="$t('sysAI.timeout')">
                                 <el-input-number v-model="settings.execution.providerTimeoutMs" :min="1000" :max="20000" :step="1000" />
                             </el-form-item>
@@ -68,7 +85,7 @@
                         <el-tooltip :content="$t('sysAI.test')" placement="top">
                             <el-button plain circle :aria-label="$t('sysAI.test')"
                                 :disabled="!tagging.modelId" :loading="testing" @click="testModel">
-                                <font-awesome-icon v-if="!testing" icon="link" />
+                                <template #icon><font-awesome-icon icon="link" /></template>
                             </el-button>
                         </el-tooltip>
                     </div>
@@ -270,7 +287,6 @@ export default {
     .controls .el-select { max-width: 400px; }
 }
 .controls .el-button + .el-button { margin-left: 0; }
-.controls :deep(.el-button.is-loading > span) { display: none; }
 .el-collapse {
     --el-collapse-header-bg-color: transparent;
     --el-collapse-content-bg-color: transparent;

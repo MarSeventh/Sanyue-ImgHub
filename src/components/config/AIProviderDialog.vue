@@ -63,25 +63,6 @@
                             <el-form-item v-if="compact" :label="$t('sysAI.vision')">
                                 <el-switch v-model="model.vision" />
                             </el-form-item>
-                            <div class="pair">
-                                <el-form-item>
-                                    <template #label>{{ $t('sysAI.jsonMode') }}
-                                        <el-tooltip placement="top">
-                                            <template #content>
-                                                <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.jsonModeHint').split('\n')" :key="point">{{ point }}</li></ul>
-                                            </template>
-                                            <font-awesome-icon icon="question-circle" />
-                                        </el-tooltip>
-                                    </template>
-                                    <el-select v-model="model.structuredOutput">
-                                        <el-option value="none" :label="$t('sysAI.promptOnly')" />
-                                        <el-option value="json" :label="$t('sysAI.nativeJsonObject')" />
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item :label="$t('sysAI.outputTokens')">
-                                    <el-input-number v-model="model.maxOutputTokens" :min="64" :max="2048" :step="64" />
-                                </el-form-item>
-                            </div>
                         </div>
                     </template>
                 </el-table-column>
@@ -96,7 +77,7 @@
                         <el-tooltip :content="$t('sysAI.test')" placement="top">
                             <el-button size="small" plain circle :aria-label="$t('sysAI.test')" :loading="testing === row.id"
                                 :disabled="draft.clearApiKey || !draft.enabled" @click="test(row)">
-                                <font-awesome-icon v-if="testing !== row.id" icon="link" />
+                                <template #icon><font-awesome-icon icon="link" /></template>
                             </el-button>
                         </el-tooltip>
                         <el-tooltip :content="$t('sysAI.remove')" placement="top">
@@ -198,12 +179,7 @@ export default {
                 apiKey: [{ validator: (_rule, value, callback) => {
                     if (this.draft.clearApiKey) return callback();
                     if (!this.settings.canStoreCredentials) return callback(new Error(this.$t('sysAI.credentialHint')));
-                    if (!value?.trim()) {
-                        if (!this.draft.credential.configured) return callback(new Error(this.$t('sysAI.enterKey')));
-                        if (this.draft.baseUrl.trim().replace(/\/$/, '') !== this.provider.baseUrl) {
-                            return callback(new Error(this.$t('aiErrors.PROVIDER_KEY_REQUIRED')));
-                        }
-                    }
+                    if (!value?.trim() && !this.draft.credential.configured) return callback(new Error(this.$t('sysAI.enterKey')));
                     callback();
                 }, trigger: 'blur' }]
             };
@@ -216,14 +192,28 @@ export default {
             else done();
         },
         abortRequest() { this.controller.abort(); },
-        validate() { return this.$refs.form.validate().catch(() => false); },
+        async validate() {
+            if (!await this.$refs.form.validate().catch(() => false)) return false;
+            if (!this.draft.credential.configured || this.draft.clearApiKey || this.draft.apiKey?.trim()) return true;
+            const origin = new URL(this.draft.baseUrl).origin;
+            if (origin === new URL(this.provider.baseUrl).origin || this.draft.reuseKeyFor === origin) return true;
+            try {
+                await this.$confirm(this.$t('sysAI.reuseKey', { origin }), this.$t('common.warning'), {
+                    confirmButtonText: this.$t('sysAI.confirm'),
+                    cancelButtonText: this.$t('sysAI.cancel'),
+                    type: 'warning'
+                });
+                this.draft.reuseKeyFor = origin;
+                return true;
+            } catch { return false; }
+        },
         showError(error) {
             if (!this.controller.signal.aborted) this.$message.error(aiErrorText(error, this.$t, this.$te));
         },
         createModel(name) {
             return {
                 id: newId('model_'), providerId: this.draft.id, model: name,
-                vision: true, structuredOutput: 'none', maxOutputTokens: 256
+                vision: true
             };
         },
         async expand(model) {
@@ -315,9 +305,7 @@ export default {
 .actions { flex-wrap: wrap; row-gap: 8px; }
 .actions > span { font-size: 13px; color: var(--el-text-color-secondary); }
 .model-fields { padding: 0 12px; }
-.model-fields .el-input-number { max-width: 100%; }
 .el-pagination { justify-content: center; margin-top: 12px; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 0 12px; }
 .limit { margin-top: 10px; color: var(--el-text-color-secondary); font-size: 13px; }
 @media (max-width: 520px) {
     .actions > span { flex-basis: 100%; text-align: left; }

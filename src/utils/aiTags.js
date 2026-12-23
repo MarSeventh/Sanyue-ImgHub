@@ -16,7 +16,7 @@ export function aiErrorText(error, translate, hasTranslation) {
     const message = hasTranslation(key)
         ? translate(key, { status: error.details?.status || error.status })
         : translate('aiErrors.NETWORK_ERROR');
-    const details = ['code', 'type', 'requestId'].filter(field => error?.details?.[field])
+    const details = ['code', 'type', 'requestId', 'rayId'].filter(field => error?.details?.[field])
         .map(field => `${translate(`aiErrors.${field}`)}: ${error.details[field]}`);
     return details.length ? `${message} (${details.join(', ')})` : message;
 }
@@ -38,6 +38,11 @@ export async function apiJSON(url, options = {}) {
         const error = new Error(`HTTP ${response.status}`);
         error.code = response.ok ? 'INVALID_RESPONSE' : 'HTTP_ERROR';
         error.details = { status: response.status };
+        const rayId = response.headers.get('cf-ray');
+        if (rayId && [502, 504].includes(response.status)) {
+            error.code = 'GATEWAY_ERROR';
+            error.details.rayId = rayId;
+        }
         throw error;
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
