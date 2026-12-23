@@ -1211,6 +1211,12 @@ html.dark .os-theme-dark,
     -webkit-backdrop-filter: blur(var(--glass-backdrop-blur)) saturate(1.4);
 }
 
+/* 部分表单在问号图标上内联指定了光标 */
+.el-tooltip__trigger.fa-circle-question,
+.el-tooltip__trigger .fa-circle-question {
+    cursor: help !important;
+}
+
 /* 分点提示使用统一的圆点、缩进和换行样式 */
 .tooltip-help-list {
     max-width: min(320px, calc(100vw - 64px));

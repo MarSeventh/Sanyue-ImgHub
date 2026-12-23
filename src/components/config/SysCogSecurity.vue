@@ -61,7 +61,7 @@
             <div class="token-table-container">
                 <el-table 
                     :data="apiTokens" 
-                    class="token-table"
+                    class="settings-table"
                     v-loading="tokenLoading"
                 >
                     <el-table-column prop="name" :label="$t('sysSecurity.tokenName')" header-align="center">
@@ -1099,6 +1099,7 @@ mounted() {
 };
 </script>
 
+<style scoped src="./settingsTable.css"></style>
 <style scoped>
 .security-settings {
     min-height: 500px;
@@ -1232,63 +1233,6 @@ mounted() {
     margin-top: 20px;
     width: 100%;
     overflow: hidden;
-}
-
-.token-table {
-    width: 100%;
-    border-radius: 12px !important;
-    overflow: hidden;
-    box-shadow: var(--glass-shadow);
-    background-color: var(--glass-bg) !important;
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    border: 1px solid var(--glass-border);
-}
-
-.token-table :deep(.el-table__header-wrapper) {
-    border-radius: 12px 12px 0 0;
-}
-
-.token-table :deep(.el-table__body-wrapper) {
-    border-radius: 0 0 12px 12px;
-    background: transparent;
-}
-
-.token-table :deep(.el-table) {
-    border-radius: 12px;
-    background: transparent;
-}
-
-.token-table :deep(.el-table__header) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 4%, transparent);
-}
-
-.token-table :deep(.el-table th) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 4%, transparent) !important;
-    border-bottom: 1px solid var(--glass-border);
-    text-align: center;
-}
-
-.token-table :deep(.el-table td) {
-    background-color: transparent !important;
-    border-bottom: 1px solid var(--glass-border);
-}
-html.dark .token-table :deep(.el-table th) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 5%, transparent) !important;
-}
-html.dark .token-table :deep(.el-table td) {
-    border-bottom: 1px solid var(--glass-border);
-}
-
-.token-table :deep(.el-table__row:hover td) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 3%, transparent) !important;
-}
-html.dark .token-table :deep(.el-table__row:hover td) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 5%, transparent) !important;
-}
-
-.token-table :deep(.el-table__row:last-child td) {
-    border-bottom: none;
 }
 
 .table-cell-content {
