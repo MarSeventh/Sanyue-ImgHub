@@ -1,22 +1,21 @@
 import { nextTick, reactive } from 'vue';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { compileTemplate, parse } from 'vue/compiler-sfc';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import {
     MCP_DEFAULT_PROTOCOL_VERSION,
     MCP_DOCS_URL,
+    MCP_DOCS_URL_EN,
     MCP_ENDPOINT_PATH,
-    MCP_PERMISSION_TOOLS,
     MCP_TOKEN_ENV_VAR,
     MCP_TOKEN_PLACEHOLDER,
     buildMcpClientConfigs,
     buildMcpEndpointUrl,
+    getMcpDocsUrl,
     probeMcpEndpoint,
 } from '@/utils/mcpConfig';
 import McpConfigGuide from '@/components/config/McpConfigGuide.vue';
+import SysCogSecurity from '@/components/config/SysCogSecurity.vue';
 import { mountTemplate } from './helpers/renderTemplate';
 
 function jsonResponse(payload, status = 200) {
@@ -47,6 +46,13 @@ describe('MCP endpoint URL and client config generation', () => {
         expect(buildMcpEndpointUrl('https://img.example.com/// ')).toBe('https://img.example.com/api/mcp');
         expect(buildMcpEndpointUrl('  ')).toBe(MCP_ENDPOINT_PATH);
         expect(buildMcpEndpointUrl('')).toBe(MCP_ENDPOINT_PATH);
+    });
+
+    it('resolves localized MCP documentation URLs', () => {
+        expect(getMcpDocsUrl('zh-CN')).toBe(MCP_DOCS_URL);
+        expect(getMcpDocsUrl('en')).toBe(MCP_DOCS_URL_EN);
+        expect(getMcpDocsUrl('en-US')).toBe(MCP_DOCS_URL_EN);
+        expect(getMcpDocsUrl()).toBe(MCP_DOCS_URL);
     });
 
     it('generates client snippets with placeholder token by default and keeps raw tokens out of Codex config.toml', () => {
@@ -83,11 +89,12 @@ describe('MCP endpoint URL and client config generation', () => {
         });
     });
 
-    it('substitutes a provided token into CLI and generic templates while keeping Codex config.toml env-var based', () => {
+    it('substitutes a provided token into CLI, generic, and AI prompt templates while keeping Codex config.toml env-var based', () => {
         const endpoint = 'https://img.example.com/api/mcp';
         const token = 'imgbed_live_token_123';
-        const configs = buildMcpClientConfigs(endpoint, { token });
+        const configs = buildMcpClientConfigs(endpoint, { token, docsUrl: MCP_DOCS_URL_EN });
 
+        expect(configs.agent.prompt).toContain(MCP_DOCS_URL_EN);
         expect(configs.agent.prompt).toContain(`Bearer ${token}`);
         expect(configs.codex.toml).toContain(`bearer_token_env_var = "${MCP_TOKEN_ENV_VAR}"`);
         expect(configs.codex.toml).not.toContain(token);
@@ -111,53 +118,26 @@ describe('MCP endpoint URL and client config generation', () => {
         expect(escapedConfigs.codex.cli).toContain(`--url "${ipv6Endpoint}"`);
         expect(JSON.parse(escapedConfigs.generic.json).mcpServers.imgbed.headers.Authorization).toBe(`Bearer ${trickyToken}`);
     });
-
-    it('documents all 15 backend MCP tools grouped by API token permissions and public access', () => {
-        const byKey = Object.fromEntries(MCP_PERMISSION_TOOLS.map(item => [item.key, item.tools]));
-        expect(byKey.upload).toEqual(['upload_file']);
-        expect(byKey.list).toEqual(['list_files', 'get_file_info']);
-        expect(byKey.delete).toEqual(['delete_file', 'delete_files']);
-        expect(byKey.manage).toEqual([
-            'update_file_metadata',
-            'rename_file',
-            'move_file',
-            'get_file_tags',
-            'update_file_tags',
-            'list_tags',
-            'get_quota',
-        ]);
-        expect(byKey.public).toEqual(['list_channels', 'get_directory_tree', 'get_random_file']);
-        const totalTools = MCP_PERMISSION_TOOLS.reduce((sum, item) => sum + item.tools.length, 0);
-        expect(totalTools).toBe(15);
-    });
 });
 
 describe('MCP connectivity probe', () => {
-    it('runs initialize followed by tools/list and returns protocol version and tool count', async () => {
-        fetchWithAuth
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 1,
-                result: {
-                    protocolVersion: '2025-03-26',
-                    serverInfo: { name: 'cloudflare-imgbed', version: '2.7.9' },
-                },
-            }))
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 2,
-                result: {
-                    tools: [{ name: 'upload_file' }, { name: 'list_files' }],
-                },
-            }));
+    it('runs initialize only and returns connection status and protocol version without tool count', async () => {
+        fetchWithAuth.mockResolvedValueOnce(jsonResponse({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+                protocolVersion: '2025-03-26',
+                serverInfo: { name: 'cloudflare-imgbed', version: '2.7.9' },
+            },
+        }));
 
         const result = await probeMcpEndpoint();
 
-        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
-        const [firstUrl, firstOpts] = fetchWithAuth.mock.calls[0];
-        expect(firstUrl).toBe('/api/mcp');
-        expect(firstOpts.method).toBe('POST');
-        expect(JSON.parse(firstOpts.body)).toEqual({
+        expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+        const [url, opts] = fetchWithAuth.mock.calls[0];
+        expect(url).toBe('/api/mcp');
+        expect(opts.method).toBe('POST');
+        expect(JSON.parse(opts.body)).toEqual({
             jsonrpc: '2.0',
             id: 1,
             method: 'initialize',
@@ -168,21 +148,13 @@ describe('MCP connectivity probe', () => {
             },
         });
 
-        const [secondUrl, secondOpts] = fetchWithAuth.mock.calls[1];
-        expect(secondUrl).toBe('/api/mcp');
-        expect(JSON.parse(secondOpts.body)).toEqual({
-            jsonrpc: '2.0',
-            id: 2,
-            method: 'tools/list',
-        });
-
         expect(result).toEqual({
             status: 'ok',
             protocolVersion: '2025-03-26',
             serverInfo: { name: 'cloudflare-imgbed', version: '2.7.9' },
-            toolCount: 2,
-            toolNames: ['upload_file', 'list_files'],
         });
+        expect('toolCount' in result).toBe(false);
+        expect('toolNames' in result).toBe(false);
     });
 
     it('reports unsupported for legacy backends returning 404, 405, HTML, or non-JSON-RPC payloads', async () => {
@@ -192,6 +164,7 @@ describe('MCP connectivity probe', () => {
             invalidJsonResponse(200),
             jsonResponse({ ok: true }, 200),
             jsonResponse({ jsonrpc: '2.0', id: 1, result: null }, 200),
+            jsonResponse({ jsonrpc: '2.0', id: 1, result: [] }, 200),
         ]) {
             fetchWithAuth.mockReset();
             fetchWithAuth.mockResolvedValueOnce(response);
@@ -199,23 +172,6 @@ describe('MCP connectivity probe', () => {
             expect(result.status).toBe('unsupported');
             expect(fetchWithAuth).toHaveBeenCalledTimes(1);
         }
-    });
-
-    it('reports unsupported when tools/list returns a malformed payload', async () => {
-        fetchWithAuth
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 1,
-                result: { protocolVersion: '2025-03-26' },
-            }))
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 2,
-                result: { tools: 'not-an-array' },
-            }));
-
-        const result = await probeMcpEndpoint();
-        expect(result.status).toBe('unsupported');
     });
 
     it('reports error on HTTP 500, JSON-RPC errors, or network failure', async () => {
@@ -232,54 +188,42 @@ describe('MCP connectivity probe', () => {
         fetchWithAuth.mockRejectedValueOnce(new Error('Network down'));
         expect(await probeMcpEndpoint()).toEqual({ status: 'error', message: 'Network down' });
 
-        fetchWithAuth
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 1,
-                result: { protocolVersion: '2025-03-26' },
-            }))
-            .mockResolvedValueOnce(jsonResponse({}, 503));
+        fetchWithAuth.mockResolvedValueOnce(jsonResponse({}, 503));
         expect(await probeMcpEndpoint()).toEqual({ status: 'error', httpStatus: 503, message: '' });
     });
 });
 
-describe('McpConfigGuide component and SysCogSecurity integration', () => {
-    it('renders endpoint, client templates, recent token toggle, and permission mapping', async () => {
-        const $message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
+describe('McpConfigGuide component behavior', () => {
+    it('keeps Security Settings compact until the Setup Guide dialog is opened', async () => {
         const mounted = mountTemplate(McpConfigGuide, 'src/components/config/McpConfigGuide.vue', {
-            props: { recentToken: { name: '', token: '' } },
-            globals: { $message },
+            props: { recentToken: { id: '', name: '', token: '' } },
+            globals: {
+                $message: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+                $i18n: { locale: 'zh-CN' },
+            },
         });
 
         try {
-            expect(mounted.text()).toContain(MCP_TOKEN_PLACEHOLDER);
-            expect(mounted.text()).toContain('upload_file');
-            expect(mounted.text()).toContain('get_random_file');
-            expect(mounted.find('.mcp-token-toggle')).toBeNull();
+            // Compact page shows endpoint, test button, and guide trigger; snippets & permission map are not inline
+            expect(mounted.find('.mcp-endpoint-input')).not.toBeNull();
+            expect(mounted.text()).toContain('sysSecurity.mcpTestBtn');
+            expect(mounted.text()).toContain('sysSecurity.mcpGuideBtn');
+            expect(mounted.find('.mcp-dialog-body')).toBeNull();
+            expect(mounted.text()).not.toContain(MCP_TOKEN_PLACEHOLDER);
+            expect(mounted.text()).not.toContain('upload_file');
 
-            // Providing a freshly created token exposes the optional fill toggle, defaulting to placeholder
-            mounted.props.recentToken = { name: 'codex-bot', token: 'imgbed_fresh_secret' };
+            // Opening the guide dialog exposes client selector, snippets, and docs link
+            mounted.vm.openGuideDialog();
             await nextTick();
-            expect(mounted.find('.mcp-token-toggle')).not.toBeNull();
-            expect(mounted.text()).not.toContain('imgbed_fresh_secret');
 
-            mounted.vm.useRecentToken = true;
-            await nextTick();
-            expect(mounted.text()).toContain('imgbed_fresh_secret');
-
-            // Clearing the token automatically reverts to placeholder
-            mounted.props.recentToken = { name: '', token: '' };
-            await nextTick();
-            expect(mounted.vm.useRecentToken).toBe(false);
-            expect(mounted.text()).not.toContain('imgbed_fresh_secret');
-            expect(mounted.text()).toContain(MCP_TOKEN_PLACEHOLDER);
-
-            // Defaults to AI Agent auto-setup prompt
+            expect(mounted.find('.mcp-dialog-body')).not.toBeNull();
             expect(mounted.vm.activeClient).toBe('agent');
             expect(mounted.text()).toContain('sysSecurity.mcpAgentIntro');
+            expect(mounted.text()).toContain(MCP_TOKEN_PLACEHOLDER);
             expect(mounted.text()).toContain(MCP_DOCS_URL);
+            expect(mounted.find('.mcp-docs-link')?.getAttribute('href')).toBe(MCP_DOCS_URL);
 
-            // Switch clients between agent, codex, claudeCode, and generic
+            // Switch clients inside the dialog
             mounted.vm.activeClient = 'codex';
             await nextTick();
             expect(mounted.text()).toContain('codex mcp add');
@@ -297,18 +241,94 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
         }
     });
 
-    it('updates probe status on connectivity check and prevents concurrent duplicate requests', async () => {
-        let resolveInit;
-        fetchWithAuth
-            .mockImplementationOnce(() => new Promise(resolve => { resolveInit = resolve; }))
-            .mockResolvedValueOnce(jsonResponse({
-                jsonrpc: '2.0',
-                id: 2,
-                result: { tools: [{ name: 'upload_file' }, { name: 'list_files' }, { name: 'get_quota' }] },
-            }));
+    it('keeps real token opt-in, warns in AI Auto-Setup even after switching tabs, and resets on new token or deletion', async () => {
+        const mounted = mountTemplate(McpConfigGuide, 'src/components/config/McpConfigGuide.vue', {
+            props: { recentToken: { id: '', name: '', token: '' } },
+            globals: { $message: { success: vi.fn(), error: vi.fn() } },
+        });
 
+        try {
+            mounted.vm.openGuideDialog();
+            await nextTick();
+            expect(mounted.find('.mcp-token-toggle')).toBeNull();
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+
+            // Freshly created token exposes opt-in checkbox, defaulting to unchecked placeholder
+            mounted.props.recentToken = { id: 'tok-1', name: 'codex-bot', token: 'imgbed_secret_one' };
+            await nextTick();
+            expect(mounted.find('.mcp-token-toggle')).not.toBeNull();
+            expect(mounted.vm.useRecentToken).toBe(false);
+            expect(mounted.text()).not.toContain('imgbed_secret_one');
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+
+            // Check the box while on Codex: CLI gets token, TOML stays env-var, no AI warning
+            mounted.vm.activeClient = 'codex';
+            mounted.vm.useRecentToken = true;
+            await nextTick();
+            const codeBlocks = mounted.findAll('.mcp-code-block').map(el => el.textContent);
+            expect(codeBlocks[0]).toContain('export IMGBED_API_TOKEN="imgbed_secret_one"');
+            expect(codeBlocks[1]).toContain(`bearer_token_env_var = "${MCP_TOKEN_ENV_VAR}"`);
+            expect(codeBlocks[1]).not.toContain('imgbed_secret_one');
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+
+            // Switching to AI Auto-Setup while already checked must immediately show the plaintext warning
+            mounted.vm.activeClient = 'agent';
+            await nextTick();
+            expect(mounted.text()).toContain('imgbed_secret_one');
+            const warningAlert = mounted.find('.mcp-token-warning');
+            expect(warningAlert).not.toBeNull();
+            expect(warningAlert.getAttribute('type')).toBe('warning');
+            expect(warningAlert.getAttribute('title')).toBe('sysSecurity.mcpAgentTokenWarning');
+
+            // Creating another token resets checkbox to unchecked so the new secret is never auto-filled
+            mounted.props.recentToken = { id: 'tok-2', name: 'second-bot', token: 'imgbed_secret_two' };
+            await nextTick();
+            expect(mounted.vm.useRecentToken).toBe(false);
+            expect(mounted.text()).not.toContain('imgbed_secret_two');
+            expect(mounted.text()).toContain(MCP_TOKEN_PLACEHOLDER);
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+
+            // Opting in again on AI Auto-Setup fills token two and shows the warning
+            mounted.vm.useRecentToken = true;
+            await nextTick();
+            expect(mounted.text()).toContain('imgbed_secret_two');
+            expect(mounted.find('.mcp-token-warning')).not.toBeNull();
+
+            // Deleting / clearing the token reverts to placeholder and hides toggle and warning
+            mounted.props.recentToken = { id: '', name: '', token: '' };
+            await nextTick();
+            expect(mounted.vm.useRecentToken).toBe(false);
+            expect(mounted.find('.mcp-token-toggle')).toBeNull();
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+            expect(mounted.text()).not.toContain('imgbed_secret_two');
+            expect(mounted.text()).toContain(MCP_TOKEN_PLACEHOLDER);
+
+            // Whitespace-only token does not expose opt-in toggle or warning
+            mounted.props.recentToken = { id: 'tok-blank', name: 'blank', token: '   ' };
+            await nextTick();
+            expect(mounted.find('.mcp-token-toggle')).toBeNull();
+            expect(mounted.find('.mcp-token-warning')).toBeNull();
+
+            // Closing the dialog keeps content mounted during leave animation until handleGuideClosed runs
+            mounted.vm.guideVisible = false;
+            await nextTick();
+            expect(mounted.find('.mcp-dialog-body')).not.toBeNull();
+            mounted.vm.handleGuideClosed();
+            await nextTick();
+            expect(mounted.find('.mcp-dialog-body')).toBeNull();
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('updates probe status with protocol version only and prevents concurrent duplicate requests', async () => {
+        let resolveInit;
+        fetchWithAuth.mockImplementationOnce(() => new Promise(resolve => { resolveInit = resolve; }));
+
+        const t = vi.fn((key, params) => (params ? `${key}:${JSON.stringify(params)}` : key));
         const mounted = mountTemplate(McpConfigGuide, 'src/components/config/McpConfigGuide.vue', {
             globals: { $message: { success: vi.fn(), error: vi.fn() } },
+            t,
         });
 
         try {
@@ -326,21 +346,21 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
             await nextTick();
 
             expect(mounted.vm.probing).toBe(false);
-            expect(mounted.vm.probeResult).toMatchObject({
+            expect(mounted.vm.probeResult).toEqual({
                 status: 'ok',
                 protocolVersion: '2025-03-26',
-                toolCount: 3,
+                serverInfo: null,
             });
-            const okAlert = mounted.find('[data-stub="el-alert"]');
+            const okAlert = mounted.find('.mcp-probe-alert');
             expect(okAlert.getAttribute('type')).toBe('success');
-            expect(okAlert.getAttribute('title')).toBe('sysSecurity.mcpProbeSuccess');
+            expect(okAlert.getAttribute('title')).toBe('sysSecurity.mcpProbeSuccess:{"protocolVersion":"2025-03-26"}');
 
             // Legacy backend returns 404
             fetchWithAuth.mockResolvedValueOnce(jsonResponse({}, 404));
             await mounted.vm.runProbe();
             await nextTick();
             expect(mounted.vm.probeResult.status).toBe('unsupported');
-            const unsupportedAlert = mounted.find('[data-stub="el-alert"]');
+            const unsupportedAlert = mounted.find('.mcp-probe-alert');
             expect(unsupportedAlert.getAttribute('type')).toBe('warning');
             expect(unsupportedAlert.getAttribute('title')).toBe('sysSecurity.mcpProbeUnsupported');
 
@@ -349,9 +369,9 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
             await mounted.vm.runProbe();
             await nextTick();
             expect(mounted.vm.probeResult).toMatchObject({ status: 'error', httpStatus: 502 });
-            const errorAlert = mounted.find('[data-stub="el-alert"]');
+            const errorAlert = mounted.find('.mcp-probe-alert');
             expect(errorAlert.getAttribute('type')).toBe('error');
-            expect(errorAlert.getAttribute('title')).toBe('sysSecurity.mcpProbeFailedDetail');
+            expect(errorAlert.getAttribute('title')).toBe('sysSecurity.mcpProbeFailedDetail:{"message":"HTTP 502"}');
         } finally {
             mounted.unmount();
         }
@@ -370,6 +390,8 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
         });
 
         try {
+            mounted.vm.openGuideDialog();
+            await nextTick();
             expect(mounted.vm.activeClient).toBe('claudeCode');
             expect(mounted.text()).toContain('claude mcp add --transport http');
 
@@ -387,7 +409,7 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
         }
     });
 
-    it('copies endpoint and snippets via clipboard API and reports copy failures', async () => {
+    it('copies endpoint and snippets via clipboard API, supports dialog-safe fallback, and reports copy failures', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('navigator', { clipboard: { writeText } });
         const $message = { success: vi.fn(), error: vi.fn() };
@@ -403,27 +425,98 @@ describe('McpConfigGuide component and SysCogSecurity integration', () => {
             writeText.mockRejectedValueOnce(new Error('denied'));
             await mounted.vm.copyText('snippet');
             expect($message.error).toHaveBeenCalledWith('sysSecurity.copyFailed');
+
+            // Non-HTTPS fallback appends temporary textarea inside open dialog body to avoid focus trap
+            vi.stubGlobal('navigator', {});
+            mounted.vm.openGuideDialog();
+            await nextTick();
+            const dialogBody = mounted.find('.mcp-dialog-body');
+            let appendedParent = null;
+            const execCommand = vi.fn(() => {
+                const ta = dialogBody.querySelector('textarea');
+                appendedParent = ta?.parentElement || null;
+                return true;
+            });
+            document.execCommand = execCommand;
+            await mounted.vm.copyText('fallback-snippet');
+            expect(execCommand).toHaveBeenCalledWith('copy');
+            expect(appendedParent).toBe(dialogBody);
+            expect(dialogBody.querySelector('textarea')).toBeNull();
         } finally {
+            delete document.execCommand;
             vi.unstubAllGlobals();
             mounted.unmount();
         }
     });
 
-    it('mounts McpConfigGuide directly after the API token table in SysCogSecurity.vue', () => {
-        const source = readFileSync(resolve(process.cwd(), 'src/components/config/SysCogSecurity.vue'), 'utf8');
-        const { descriptor, errors } = parse(source, { filename: 'SysCogSecurity.vue' });
-        const compiled = compileTemplate({
-            source: descriptor.template.content,
-            filename: 'SysCogSecurity.vue',
-            id: 'sys-security-mcp',
-        });
-        expect(errors).toEqual([]);
-        expect(compiled.errors).toEqual([]);
-        const tokenTableIndex = descriptor.template.content.indexOf('token-table-container');
-        const mcpGuideIndex = descriptor.template.content.indexOf('McpConfigGuide');
-        const uploadMgmtIndex = descriptor.template.content.indexOf('sysSecurity.uploadManagement');
-        expect(tokenTableIndex).toBeGreaterThan(-1);
-        expect(mcpGuideIndex).toBeGreaterThan(tokenTableIndex);
-        expect(uploadMgmtIndex).toBeGreaterThan(mcpGuideIndex);
+    it('preserves createdToken through post-create KV lag and clears it on delete, reload absence, or leaving the page', async () => {
+        const ctx = {
+            apiTokens: [
+                { id: 'tok-1', name: 'mcp-bot' },
+                { id: 'tok-other', name: 'other-bot' },
+            ],
+            tokenLoading: false,
+            showCreateTokenDialog: true,
+            showTokenResultDialog: false,
+            newToken: {
+                name: 'fresh-bot',
+                owner: '',
+                permissions: ['upload'],
+                neverExpire: true,
+                expirationValue: 1,
+                expirationUnit: 'd',
+                autoDelete: false,
+            },
+            createdToken: { id: 'tok-1', name: 'mcp-bot', token: 'imgbed_ephemeral_secret' },
+            $refs: { tokenForm: { validate: cb => cb(true) } },
+            $t: key => key,
+            $confirm: vi.fn().mockResolvedValue(undefined),
+            $message: { success: vi.fn(), error: vi.fn() },
+            loadApiTokens: SysCogSecurity.methods.loadApiTokens,
+        };
+
+        // Deleting an unrelated token keeps createdToken intact
+        fetchWithAuth
+            .mockResolvedValueOnce(jsonResponse({ success: true }, 200))
+            .mockResolvedValueOnce(jsonResponse({ tokens: [{ id: 'tok-1', name: 'mcp-bot' }] }, 200));
+        await SysCogSecurity.methods.deleteToken.call(ctx, 'tok-other');
+        expect(ctx.createdToken.token).toBe('imgbed_ephemeral_secret');
+
+        // Deleting the created token by ID clears plaintext immediately
+        fetchWithAuth
+            .mockResolvedValueOnce(jsonResponse({ success: true }, 200))
+            .mockResolvedValueOnce(jsonResponse({ tokens: [] }, 200));
+        await SysCogSecurity.methods.deleteToken.call(ctx, 'tok-1');
+        expect(ctx.createdToken).toEqual({ id: '', name: '', token: '' });
+
+        // Creating a token whose immediate GET reload lags (KV eventual consistency) must keep createdToken
+        fetchWithAuth
+            .mockResolvedValueOnce(jsonResponse({ tokenId: 'tok-new', name: 'fresh-bot', token: 'imgbed_fresh_secret' }, 200))
+            .mockResolvedValueOnce(jsonResponse({ tokens: [] }, 200));
+        SysCogSecurity.methods.createToken.call(ctx);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(ctx.createdToken).toEqual({ id: 'tok-new', name: 'fresh-bot', token: 'imgbed_fresh_secret' });
+
+        // Fallback deletion match when backend omits id on create
+        ctx.apiTokens = [{ id: 'tok-no-id', name: 'legacy-bot' }];
+        ctx.createdToken = { id: '', name: 'legacy-bot', token: 'imgbed_legacy_secret' };
+        ctx.showTokenResultDialog = false;
+        fetchWithAuth
+            .mockResolvedValueOnce(jsonResponse({ success: true }, 200))
+            .mockResolvedValueOnce(jsonResponse({ tokens: [] }, 200));
+        await SysCogSecurity.methods.deleteToken.call(ctx, 'tok-no-id');
+        expect(ctx.createdToken).toEqual({ id: '', name: '', token: '' });
+
+        // Cleared if token disappears from server list after result dialog is closed (e.g. auto-deleted after expiration)
+        ctx.createdToken = { id: 'tok-expired', name: 'short', token: 'imgbed_exp_secret' };
+        ctx.showTokenResultDialog = false;
+        fetchWithAuth.mockResolvedValueOnce(jsonResponse({ tokens: [{ id: 'tok-other', name: 'other' }] }, 200));
+        await SysCogSecurity.methods.loadApiTokens.call(ctx);
+        expect(ctx.createdToken).toEqual({ id: '', name: '', token: '' });
+
+        // Cleared when leaving the Security Settings page
+        ctx.createdToken = { id: 'tok-2', name: 'leave-bot', token: 'imgbed_leave_secret' };
+        SysCogSecurity.beforeUnmount.call(ctx);
+        expect(ctx.createdToken).toEqual({ id: '', name: '', token: '' });
     });
 });

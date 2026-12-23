@@ -774,12 +774,20 @@ methods: {
         return new Date(dateString).toLocaleString('zh-CN');
     },
     
-    async loadApiTokens() {
+    async loadApiTokens({ reconcileCreatedToken = true } = {}) {
         this.tokenLoading = true;
         try {
             const response = await fetchWithAuth('/api/manage/apiTokens');
             const data = await requireOk(response).json();
             this.apiTokens = data.tokens || [];
+            if (
+                reconcileCreatedToken
+                && !this.showTokenResultDialog
+                && this.createdToken.id
+                && !this.apiTokens.some(token => token.id === this.createdToken.id)
+            ) {
+                this.createdToken = { id: '', name: '', token: '' };
+            }
         } catch (error) {
             showRequestError(this.$message, error, this.$t('sysSecurity.tokenListFailed'));
         } finally {
@@ -820,14 +828,14 @@ methods: {
                 
                 if (response.ok) {
                     this.createdToken = {
-                        id: data.id || '',
+                        id: data.id || data.tokenId || '',
                         name: data.name,
                         token: data.token
                     };
                     this.showCreateTokenDialog = false;
                     this.showTokenResultDialog = true;
                     this.newToken = { name: '', owner: '', permissions: [], neverExpire: true, expirationValue: 1, expirationUnit: 'd', autoDelete: false };
-                    await this.loadApiTokens();
+                    await this.loadApiTokens({ reconcileCreatedToken: false });
                     this.$message.success(this.$t('sysSecurity.tokenCreateSuccess'));
                 } else {
                     this.$message.error(data.error || this.$t('sysSecurity.tokenCreateFailed'));
@@ -910,7 +918,12 @@ methods: {
             const data = await response.json();
             
             if (response.ok) {
-                if (this.createdToken.id && this.createdToken.id === tokenId) {
+                const deletedRow = this.apiTokens.find(token => token.id === tokenId);
+                const matchesCreatedId = Boolean(this.createdToken.id && this.createdToken.id === tokenId);
+                const matchesCreatedFallback = !this.createdToken.id
+                    && Boolean(this.createdToken.token)
+                    && Boolean(deletedRow && deletedRow.name === this.createdToken.name);
+                if (matchesCreatedId || matchesCreatedFallback) {
                     this.createdToken = { id: '', name: '', token: '' };
                 }
                 await this.loadApiTokens();
@@ -1104,6 +1117,9 @@ mounted() {
     .finally(() => {
         this.loading = false;
     });
+},
+beforeUnmount() {
+    this.createdToken = { id: '', name: '', token: '' };
 }
 };
 </script>

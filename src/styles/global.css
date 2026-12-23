@@ -629,7 +629,9 @@ html.dark .upload-settings .el-button--primary.is-link:not(.is-disabled),
 html.dark .ai-settings .el-button--primary.is-text:not(.is-disabled),
 html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled),
 html.dark .security-settings .el-button--primary.is-text:not(.is-disabled),
-html.dark .security-settings .el-button--primary.is-link:not(.is-disabled) {
+html.dark .security-settings .el-button--primary.is-link:not(.is-disabled),
+html.dark .mcp-guide-dialog .el-button--primary.is-text:not(.is-disabled),
+html.dark .mcp-guide-dialog .el-button--primary.is-link:not(.is-disabled) {
     --el-button-text-color: var(--primary-color-accent);
     --el-button-hover-link-text-color: var(--primary-color-accent);
 }

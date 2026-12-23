@@ -2,32 +2,20 @@ import fetchWithAuth from '@/utils/fetchWithAuth';
 
 export const MCP_ENDPOINT_PATH = '/api/mcp';
 export const MCP_DOCS_URL = 'https://cfbed.sanyue.de/mcp/';
+export const MCP_DOCS_URL_EN = 'https://cfbed.sanyue.de/en/mcp/';
 export const MCP_DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 export const MCP_DEFAULT_SERVER_NAME = 'imgbed';
 export const MCP_TOKEN_PLACEHOLDER = '<YOUR_API_TOKEN>';
 export const MCP_TOKEN_ENV_VAR = 'IMGBED_API_TOKEN';
 
-export const MCP_PERMISSION_TOOLS = Object.freeze([
-    { key: 'upload', tools: ['upload_file'] },
-    { key: 'list', tools: ['list_files', 'get_file_info'] },
-    { key: 'delete', tools: ['delete_file', 'delete_files'] },
-    {
-        key: 'manage',
-        tools: [
-            'update_file_metadata',
-            'rename_file',
-            'move_file',
-            'get_file_tags',
-            'update_file_tags',
-            'list_tags',
-            'get_quota',
-        ],
-    },
-    { key: 'public', tools: ['list_channels', 'get_directory_tree', 'get_random_file'] },
-]);
-
 function escapeDoubleQuotedShell(value) {
     return String(value).replace(/[\\"$`]/g, '\\$&');
+}
+
+export function getMcpDocsUrl(locale) {
+    return typeof locale === 'string' && locale.toLowerCase().startsWith('en')
+        ? MCP_DOCS_URL_EN
+        : MCP_DOCS_URL;
 }
 
 export function buildMcpEndpointUrl(origin) {
@@ -41,6 +29,7 @@ export function buildMcpEndpointUrl(origin) {
 export function buildMcpClientConfigs(endpointUrl, options = {}) {
     const serverName = options.serverName || MCP_DEFAULT_SERVER_NAME;
     const envVar = options.envVar || MCP_TOKEN_ENV_VAR;
+    const docsUrl = options.docsUrl || MCP_DOCS_URL;
     const resolvedToken = typeof options.token === 'string' && options.token.trim()
         ? options.token.trim()
         : MCP_TOKEN_PLACEHOLDER;
@@ -53,7 +42,7 @@ export function buildMcpClientConfigs(endpointUrl, options = {}) {
     return {
         agent: {
             prompt: [
-                `Set up the Streamable HTTP MCP server "${serverName}" from ${MCP_DOCS_URL}:`,
+                `Set up the Streamable HTTP MCP server "${serverName}" from ${docsUrl}:`,
                 `- Endpoint: ${endpointUrl}`,
                 `- Authorization header: Bearer ${resolvedToken}`,
                 `Configure it for my current client (prefer an environment variable for the token when supported, e.g. bearer_token_env_var in Codex) and verify the connection.`,
@@ -147,27 +136,14 @@ export async function probeMcpEndpoint(fetcher = fetchWithAuth) {
             },
         });
         if (initResponse.status !== 'ok') return initResponse;
-        if (!initResponse.result || typeof initResponse.result !== 'object') {
+        if (!initResponse.result || typeof initResponse.result !== 'object' || Array.isArray(initResponse.result)) {
             return { status: 'unsupported' };
         }
 
-        const toolsResponse = await postJsonRpc(fetcher, {
-            jsonrpc: '2.0',
-            id: 2,
-            method: 'tools/list',
-        });
-        if (toolsResponse.status !== 'ok') return toolsResponse;
-        if (!Array.isArray(toolsResponse.result?.tools)) {
-            return { status: 'unsupported' };
-        }
-
-        const tools = toolsResponse.result.tools;
         return {
             status: 'ok',
             protocolVersion: initResponse.result.protocolVersion || MCP_DEFAULT_PROTOCOL_VERSION,
             serverInfo: initResponse.result.serverInfo || null,
-            toolCount: tools.length,
-            toolNames: tools.map(tool => tool?.name).filter(Boolean),
         };
     } catch (error) {
         return {
