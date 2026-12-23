@@ -12,6 +12,7 @@
 
 <script>
 import BaseLogin from '@/components/BaseLogin.vue';
+import { requestErrorCode, requestErrorMessage } from '@/utils/requestError'
 import axios from '@/utils/axios'
 
 export default {
@@ -57,37 +58,24 @@ export default {
             
             this.isLoading = true;
             
-            // Min delay promise
-            const minDelayPromise = new Promise(resolve => setTimeout(resolve, 1000));
-            // Request promise handling its own error to return it
-            const loginPromise = axios.post('/api/auth/adminLogin', {
-                username,
-                password
-            }, {
-                withCredentials: true
-            }).then(response => ({ response })).catch(error => ({ error }));
-
             try {
-                const [result] = await Promise.all([loginPromise, minDelayPromise]);
-                
-                if (result.response && result.response.status === 200) {
-                    // 认证成功，标记已登录状态（不再存储密码）
-                    // 会话 Token 已通过 HttpOnly Cookie 由后端设置
-                    this.$store.commit('setAdminLoggedIn', true);
-                    this.$router.push('/dashboard');
-                } else {
-                    const error = result.error || new Error('Unknown error');
-                    this.isLoading = false;
-                    if (error.response && error.response.status === 401) {
-                        this.$message.error(this.$t('login.adminFailed'));
-                    } else {
-                        this.$message.error(this.$t('login.serverError'));
-                    }
+                const [response] = await Promise.all([
+                    axios.post('/api/auth/adminLogin', { username, password }),
+                    new Promise(resolve => setTimeout(resolve, 1000))
+                ]);
+                if (response.data?.success !== true || requestErrorCode(response)) {
+                    this.$message.error(requestErrorMessage({ response }, this.$t('request.INVALID_RESPONSE')));
+                    return;
                 }
+                this.$store.commit('setAdminLoggedIn', true);
+                await this.$router.push('/dashboard');
             } catch (error) {
-                // Should not reach here due to inner catch, but just in case
+                const invalidCredentials = error.response && requestErrorCode(error.response) === 'AUTH_FAILED';
+                this.$message.error(invalidCredentials
+                    ? this.$t('login.adminFailed')
+                    : requestErrorMessage(error, this.$t('login.serverError')));
+            } finally {
                 this.isLoading = false;
-                this.$message.error(this.$t('login.systemError'));
             }
         }
     }

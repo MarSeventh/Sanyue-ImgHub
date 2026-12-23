@@ -53,6 +53,8 @@ describe('file list reads', () => {
         fileManager.updateFileListCache(before);
         fetchWithAuth.mockRejectedValue(new TypeError('fetch failed'));
         expect(await fileManager.refreshFileList('')).toBe(false);
+        fetchWithAuth.mockResolvedValue(Response.json({ error: 'rate limited' }, { status: 429 }));
+        await expect(fileManager.refreshFileList('')).rejects.toMatchObject({ response: { status: 429 } });
         expect(fileManager.getLocalFileList()).toEqual(before);
     });
 

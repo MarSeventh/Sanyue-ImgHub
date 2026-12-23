@@ -5,7 +5,7 @@
  */
 
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import BatchProcessor, { BatchOperationError } from '@/utils/batchProcessor';
+import BatchProcessor, { BatchOperationError, batchAccessError } from '@/utils/batchProcessor';
 
 /**
  * IndexRebuilder 类
@@ -39,9 +39,9 @@ class IndexRebuilder {
   async fetchConfig() {
     try {
       const response = await fetchWithAuth('/api/manage/batch/index/config');
-      if (!response.ok) {
-        throw new Error('获取配置失败');
-      }
+      const accessError = batchAccessError(response);
+      if (accessError && !accessError.recoverable) throw accessError;
+      if (!response.ok) throw new Error('获取配置失败');
       const result = await response.json();
       if (result.success) {
         return {
@@ -51,6 +51,7 @@ class IndexRebuilder {
       }
       throw new Error(result.error || '获取配置失败');
     } catch (error) {
+      if (error instanceof BatchOperationError) throw error;
       // 获取失败时使用保守的默认值（兼容 D1）
       console.warn('Failed to fetch index config, using default:', error);
       return { chunkSize: 500, databaseType: 'unknown' };
@@ -208,12 +209,8 @@ class IndexRebuilder {
         lastError = error;
         
         // 不重试的错误类型
-        if (error instanceof BatchOperationError) {
-          if (error.code === 'AUTH_FAILED' || 
-              error.code === 'FORBIDDEN' || 
-              error.code === 'ABORTED') {
-            throw error;
-          }
+        if (error instanceof BatchOperationError && !error.recoverable) {
+          throw error;
         }
         
         // 如果还有重试机会，等待后重试
@@ -274,7 +271,7 @@ class IndexRebuilder {
         } catch {
           // 忽略 JSON 解析错误
         }
-        throw this.createHttpError(response.status, errorDetails);
+        throw batchAccessError(response) || this.createHttpError(response.status, errorDetails);
       }
 
       const result = await response.json();
@@ -339,7 +336,7 @@ class IndexRebuilder {
         } catch {
           // 忽略 JSON 解析错误
         }
-        throw this.createHttpError(response.status, errorDetails);
+        throw batchAccessError(response) || this.createHttpError(response.status, errorDetails);
       }
 
       const result = await response.json();
@@ -415,20 +412,6 @@ class IndexRebuilder {
    */
   createHttpError(status, details = '') {
     switch (status) {
-      case 401:
-        return new BatchOperationError(
-          '认证失败，请重新登录',
-          'AUTH_FAILED',
-          false,
-          '请刷新页面并重新登录'
-        );
-      case 403:
-        return new BatchOperationError(
-          '权限不足或请求被拒绝',
-          'FORBIDDEN',
-          false,
-          '请确认您有管理员权限'
-        );
       case 400:
         return new BatchOperationError(
           `请求数据无效: ${details}`,

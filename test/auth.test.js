@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { START_LOCATION } from 'vue-router';
+import { requestErrorCode } from '@/utils/requestError';
+import axios from '@/utils/axios';
 import { applyTokenDefaults, computeExpiresAt, getTokenStatus } from '@/utils/tokenExpiration';
 
 const { commit, push } = vi.hoisted(() => ({ commit: vi.fn(), push: vi.fn() }));
-vi.mock('@/store', () => ({ default: { commit } }));
+vi.mock('@/store', () => ({ default: { commit, state: { adminLoggedIn: true } } }));
+vi.mock('@/utils/axios', () => ({ default: { get: vi.fn() } }));
+vi.mock('@/utils/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/router', () => ({ default: { push } }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
 
@@ -42,9 +47,14 @@ describe('authenticated requests', () => {
         expect(push).toHaveBeenCalledTimes(2);
     });
 
-    it('returns forbidden responses without clearing login state', async () => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
-        expect((await fetchWithAuth('/api/manage/list')).status).toBe(403);
+    it.each([
+        [403, {}, 'FORBIDDEN'],
+        [429, { 'content-type': 'text/html' }, 'RATE_LIMITED'],
+        [503, {}, 'SERVER_ERROR'],
+        [401, { 'cf-mitigated': 'challenge' }, 'CHALLENGE'],
+    ])('keeps login state when the API returns %i %o', async (status, headers, code) => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status, headers })));
+        expect(requestErrorCode(await fetchWithAuth('/api/manage/list'))).toBe(code);
         expect(commit).not.toHaveBeenCalled();
         expect(push).not.toHaveBeenCalled();
     });
@@ -54,6 +64,26 @@ describe('authenticated requests', () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(error));
         await expect(fetchWithAuth('/api/manage/list')).rejects.toBe(error);
         expect(push).not.toHaveBeenCalled();
+    });
+});
+
+describe('session checks', () => {
+    it('keeps the current page during outages, blocks invalid responses, and redirects only for an invalid session', async () => {
+        const { default: router, initialSessionError } = await vi.importActual('@/router');
+        const guard = router.getRoutes().find(route => route.name === 'dashboard').beforeEnter;
+        axios.get.mockRejectedValueOnce({ response: { status: 429 } });
+        expect(await guard({}, { name: 'customerConfig' })).toBe(false);
+        axios.get.mockResolvedValueOnce({ data: '<html>challenge</html>' });
+        expect(await guard({}, START_LOCATION)).toBe(false);
+        expect(initialSessionError.value).toBeTruthy();
+        expect(commit).not.toHaveBeenCalled();
+
+        axios.get.mockResolvedValueOnce({ data: { valid: false, adminRequired: true } });
+        expect(await guard({}, START_LOCATION)).toEqual({ name: 'adminLogin' });
+        expect(commit).toHaveBeenCalledWith('setAdminLoggedIn', false);
+        axios.get.mockResolvedValueOnce({ data: { valid: true, authType: 'admin', adminRequired: true } });
+        expect(await guard({}, START_LOCATION)).toBe(true);
+        expect(commit).toHaveBeenCalledWith('setAdminLoggedIn', true);
     });
 });
 

@@ -1,101 +1,56 @@
-import { createRouter, createWebHistory } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ref } from 'vue'
+import { requestErrorCode, requestErrorMessage } from '@/utils/requestError'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
+import { toast } from '@/utils/toast'
 import store from '../store'
 import axios from '@/utils/axios'
 import i18n from '@/locales'
 import { OverlayScrollbars } from 'overlayscrollbars'
 
-// 通用的管理员认证守卫
-const adminAuthGuard = (to, from, next) => {
-  axios.get('/api/auth/sessionCheck', {
-    withCredentials: true
-  }).then(res => {
-    const data = res.data || {}
+export const initialSessionError = ref('')
 
-    // 不需要管理端认证，直接放行
-    if (!data.adminRequired) {
-      store.commit('beginAdminAccess', { required: false, fresh: !['dashboard', 'systemConfig', 'customerConfig'].includes(from.name) })
-      store.commit('setAdminLoggedIn', true)
-      return next()
-    }
+function sessionGuard(admin) {
+  const requiredField = admin ? 'adminRequired' : 'userRequired'
+  const loginState = admin ? 'adminLoggedIn' : 'userLoggedIn'
+  const updateLogin = admin ? 'setAdminLoggedIn' : 'setUserLoggedIn'
 
-    // 需要认证，检查是否有有效的 admin session
-    if (data.valid && data.authType === 'admin') {
-      store.commit('beginAdminAccess', { required: true, fresh: false })
-      store.commit('setAdminLoggedIn', true)
-      return next()
-    }
-
-    // 需要认证但没有有效 session，跳转登录
-    // 只有之前已登录（session 过期）才提示错误，首次未登录静默跳转
-    const wasLoggedIn = store.state.adminLoggedIn
-    store.commit('setAdminLoggedIn', false)
-    if (to.name !== 'adminLogin') {
-      if (wasLoggedIn) {
-        ElMessage.error(i18n.global.t('login.authRequired'))
+  return async (to, from) => {
+    if (from === START_LOCATION) initialSessionError.value = ''
+    try {
+      const response = await axios.get('/api/auth/sessionCheck', { withCredentials: true })
+      const data = response.data
+      const required = data?.[requiredField]
+      if (requestErrorCode(response) || typeof required !== 'boolean' ||
+          typeof data.valid !== 'boolean' || (data.valid && !['admin', 'user'].includes(data.authType))) {
+        throw Object.assign(new Error('Invalid session response'), { response })
       }
-      next({ name: 'adminLogin' })
-    } else {
-      next()
-    }
-  }).catch(() => {
-    const wasLoggedIn = store.state.adminLoggedIn
-    store.commit('setAdminLoggedIn', false)
-    if (to.name !== 'adminLogin') {
-      if (wasLoggedIn) {
-        ElMessage.error(i18n.global.t('login.authRequired'))
+
+      if (!required || (data.valid && (!admin || data.authType === 'admin'))) {
+        if (admin) {
+          const fresh = !['dashboard', 'systemConfig', 'customerConfig'].includes(from.name)
+          store.commit('beginAdminAccess', { required, fresh: !required && fresh })
+        }
+        store.commit(updateLogin, true)
+        return true
       }
-      next({ name: 'adminLogin' })
-    } else {
-      next()
+    } catch (error) {
+      if (!error.response || requestErrorCode(error.response) !== 'AUTH_FAILED') {
+        const message = requestErrorMessage(error, i18n.global.t('request.INVALID_RESPONSE'))
+        // 首次打开页面时没有可退回的视图，保留原地址以便重试。
+        if (from === START_LOCATION) initialSessionError.value = message
+        else toast.error({ message, grouping: true })
+        return false
+      }
     }
-  })
+
+    if (store.state[loginState]) toast.error(i18n.global.t('request.AUTH_FAILED'))
+    store.commit(updateLogin, false)
+    return { name: admin ? 'adminLogin' : 'login' }
+  }
 }
 
-// 通用的用户认证守卫
-const userAuthGuard = (to, from, next) => {
-  axios.get('/api/auth/sessionCheck', {
-    withCredentials: true
-  }).then(res => {
-    const data = res.data || {}
-
-    // 不需要用户端认证，直接放行
-    if (!data.userRequired) {
-      store.commit('setUserLoggedIn', true)
-      return next()
-    }
-
-    // 需要认证，检查是否有有效 session（user 或 admin 都可以）
-    if (data.valid) {
-      store.commit('setUserLoggedIn', true)
-      return next()
-    }
-
-    // 需要认证但没有有效 session，跳转登录
-    // 只有之前已登录（session 过期）才提示错误，首次未登录静默跳转
-    const wasLoggedIn = store.state.userLoggedIn
-    store.commit('setUserLoggedIn', false)
-    if (to.name !== 'login') {
-      if (wasLoggedIn) {
-        ElMessage.error(i18n.global.t('login.authRequired'))
-      }
-      next({ name: 'login' })
-    } else {
-      next()
-    }
-  }).catch(() => {
-    const wasLoggedIn = store.state.userLoggedIn
-    store.commit('setUserLoggedIn', false)
-    if (to.name !== 'login') {
-      if (wasLoggedIn) {
-        ElMessage.error(i18n.global.t('login.authRequired'))
-      }
-      next({ name: 'login' })
-    } else {
-      next()
-    }
-  })
-}
+const adminAuthGuard = sessionGuard(true)
+const userAuthGuard = sessionGuard(false)
 
 const routes = [
   {

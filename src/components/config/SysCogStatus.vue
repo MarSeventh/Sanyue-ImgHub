@@ -495,6 +495,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth'
 import { fileManager } from '@/utils/fileManager'
 import packageInfo from '../../../package.json'
@@ -947,7 +948,7 @@ export default {
                 this.$message.warning(this.$t('sysStatus.dupScanUnsupported'));
                 return;
             }
-            if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+            requireOk(response);
             // 归一化:缺字段的响应(版本错配/代理兜底)不至渲染崩溃
             if (!Array.isArray(body.duplicateGroups) || !Number.isFinite(body.scanned)
                 || !Number.isFinite(body.redundantCopies) || typeof body.complete !== 'boolean'
@@ -962,7 +963,7 @@ export default {
             this.dupScanReport = body;
             this.dupScanVisible = true;
         } catch (e) {
-            this.$message.error(this.$t('sysStatus.dupScanFailed') + ': ' + (e.message || e));
+            showRequestError(this.$message, e, this.$t('sysStatus.dupScanFailed') + ': ' + (e.message || e));
         } finally {
             this.dupScanLoading = false;
         }
@@ -991,8 +992,8 @@ export default {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fileIds: [file.id] })
         })
-        const body = await response.json()
-        if (!response.ok || body.success !== true || !Array.isArray(body.deleted)
+        const body = await requireOk(response).json()
+        if (body.success !== true || !Array.isArray(body.deleted)
           || !body.deleted.includes(file.id) || !Array.isArray(body.failed) || body.failed.length) {
           throw new Error(body.error || body.failed?.[0]?.error || this.$t('dashboard.deleteFailed'))
         }
@@ -1021,7 +1022,7 @@ export default {
         }
       } catch (error) {
         if (error !== 'cancel' && error !== 'close') {
-          this.$message.error(error?.message || this.$t('dashboard.deleteFailed'))
+          showRequestError(this.$message, error, error?.message || this.$t('dashboard.deleteFailed'))
         }
       } finally {
         this.dupScanDeletingId = null
@@ -1155,17 +1156,12 @@ export default {
           method: 'GET'
         })
         
-        if (response.ok) {
-          const data = await response.json()
-          this.indexInfo = data
-          this.indexInfoLoaded = true
-        } else {
-          throw new Error('API请求失败')
-        }
+        this.indexInfo = await requireOk(response).json()
+        this.indexInfoLoaded = true
       } catch (error) {
         console.error('获取索引信息失败:', error)
         this.indexInfoError = true
-        this.$message.error(this.$t('sysStatus.fetchIndexFailed'))
+        showRequestError(this.$message, error, this.$t('sysStatus.fetchIndexFailed'))
       } finally {
         this.loading = false
       }
@@ -1202,7 +1198,7 @@ export default {
         }, 1000)
       } catch (error) {
         // 错误处理
-        if (error.code !== 'ABORTED') {
+        if (error.code !== 'ABORTED' && error.code !== 'AUTH_FAILED') {
           const errorMessage = error.suggestion 
             ? `${error.message}。${error.suggestion}`
             : error.message
@@ -1247,7 +1243,7 @@ export default {
         this.$message.success(settingsMsg)
       } catch (error) {
         // 错误处理
-        if (error.code !== 'ABORTED') {
+        if (error.code !== 'ABORTED' && error.code !== 'AUTH_FAILED') {
           const errorMessage = error.suggestion 
             ? `${error.message}。${error.suggestion}`
             : error.message
@@ -1360,7 +1356,7 @@ export default {
         this.currentRestoreProcessor = null
         this.processingStartTime = null
         
-        if (error.code !== 'ABORTED') {
+        if (error.code !== 'ABORTED' && error.code !== 'AUTH_FAILED') {
           const errorMessage = error.suggestion
             ? `${error.message}。${error.suggestion}`
             : error.message
@@ -1539,15 +1535,6 @@ export default {
 </script>
 
 <style scoped>
-/* 时钟字体仅在系统状态页按需加载。 */
-@font-face {
-  font-family: 'UnidreamLED';
-  src: url('@/assets/fonts/UnidreamLED.ttf') format('truetype');
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 .status-panel {
   --status-section-gap: 30px;
   background: transparent;

@@ -61,7 +61,7 @@
             <div class="token-table-container">
                 <el-table 
                     :data="apiTokens" 
-                    class="token-table"
+                    class="settings-table"
                     v-loading="tokenLoading"
                 >
                     <el-table-column prop="name" :label="$t('sysSecurity.tokenName')" header-align="center">
@@ -152,21 +152,24 @@
                 </el-form-item>
             </el-form>
 
-            <h4 class="second-title">{{ $t('sysSecurity.ipQuery') }}
-                <el-tooltip :content="$t('sysSecurity.ipQueryTooltip')" placement="top">
+            <h4 class="second-title">{{ $t('sysSecurity.uploadIpManagement') }}
+                <el-tooltip :content="$t('sysSecurity.uploadIpTooltip')" placement="top" raw-content>
                     <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                 </el-tooltip>
             </h4>
-            <el-form :model="uploadSettings.ipQuery" label-width="120px" :disabled="saving">
-                <el-form-item :label="$t('sysSecurity.enableIpQuery')">
+            <el-form :model="uploadSettings" label-width="120px" :disabled="saving">
+                <el-form-item :label="$t('sysSecurity.recordUploadIp')">
+                    <el-switch v-model="uploadSettings.recordUploadIp"/>
+                </el-form-item>
+                <el-form-item v-if="uploadSettings.recordUploadIp" :label="$t('sysSecurity.ipQuery')">
                     <el-switch v-model="uploadSettings.ipQuery.enabled"/>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.ipQueryChannel')">
+                <el-form-item v-if="ipQueryEnabled" :label="$t('sysSecurity.ipQueryChannel')">
                     <el-select v-model="uploadSettings.ipQuery.channel" :placeholder="$t('sysSecurity.ipQueryChannelPlaceholder')">
                         <el-option :label="$t('sysSecurity.customApi')" value="customApi"></el-option>
                     </el-select>
                 </el-form-item>
-                <template v-if="uploadSettings.ipQuery.channel === 'customApi'">
+                <template v-if="ipQueryEnabled && uploadSettings.ipQuery.channel === 'customApi'">
                     <el-form-item :label="$t('sysSecurity.apiPath')">
                         <el-input
                             v-model="uploadSettings.ipQuery.customApi.url"
@@ -347,7 +350,7 @@
         </div>
 
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
 
         <!-- 创建Token对话框 -->
         <el-dialog v-model="showCreateTokenDialog" :title="$t('sysSecurity.createTokenTitle')" :width="dialogWidth">
@@ -453,6 +456,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import McpConfigGuide from '@/components/config/McpConfigGuide.vue';
@@ -473,6 +477,7 @@ data() {
         },
         uploadSettings: {
             moderate: {},
+            recordUploadIp: true,
             ipQuery: {
                 enabled: false,
                 channel: 'customApi',
@@ -539,6 +544,9 @@ data() {
     };
 },
 computed: {
+    ipQueryEnabled() {
+        return this.uploadSettings.recordUploadIp && this.uploadSettings.ipQuery.enabled;
+    },
     editableSettings() {
         return {
             auth: {
@@ -672,7 +680,7 @@ computed: {
     },
 },
 methods: {
-    normalizeIpQuerySettings(settings = {}) {
+    normalizeUploadSettings(settings = {}) {
         const ipQuery = settings.ipQuery || {};
         const customApi = ipQuery.customApi || {};
         const params = Array.isArray(customApi.params) && customApi.params.length > 0
@@ -691,6 +699,7 @@ methods: {
         return {
             ...settings,
             moderate: settings.moderate || {},
+            recordUploadIp: settings.recordUploadIp ?? true,
             ipQuery: {
                 enabled: ipQuery.enabled ?? false,
                 channel: ipQuery.channel || 'customApi',
@@ -769,10 +778,10 @@ methods: {
         this.tokenLoading = true;
         try {
             const response = await fetchWithAuth('/api/manage/apiTokens');
-            const data = await response.json();
+            const data = await requireOk(response).json();
             this.apiTokens = data.tokens || [];
         } catch (error) {
-            this.$message.error(this.$t('sysSecurity.tokenListFailed'));
+            showRequestError(this.$message, error, this.$t('sysSecurity.tokenListFailed'));
         } finally {
             this.tokenLoading = false;
         }
@@ -806,6 +815,7 @@ methods: {
                     })
                 });
                 
+                requireOk(response, { allowBusinessErrors: true });
                 const data = await response.json();
                 
                 if (response.ok) {
@@ -823,7 +833,7 @@ methods: {
                     this.$message.error(data.error || this.$t('sysSecurity.tokenCreateFailed'));
                 }
             } catch (error) {
-                this.$message.error(this.$t('sysSecurity.tokenCreateFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenCreateFailed'));
             }
         });
     },
@@ -868,6 +878,7 @@ methods: {
                     })
                 });
                 
+                requireOk(response, { allowBusinessErrors: true });
                 const data = await response.json();
                 
                 if (response.ok) {
@@ -878,7 +889,7 @@ methods: {
                     this.$message.error(data.error || this.$t('sysSecurity.tokenUpdateFailed'));
                 }
             } catch (error) {
-                this.$message.error(this.$t('sysSecurity.tokenUpdateFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenUpdateFailed'));
             }
         });
     },
@@ -895,6 +906,7 @@ methods: {
                 method: 'DELETE'
             });
             
+            requireOk(response, { allowBusinessErrors: true });
             const data = await response.json();
             
             if (response.ok) {
@@ -908,7 +920,7 @@ methods: {
             }
         } catch (error) {
             if (error !== 'cancel') {
-                this.$message.error(this.$t('sysSecurity.tokenDeleteFailed'));
+                showRequestError(this.$message, error, this.$t('sysSecurity.tokenDeleteFailed'));
             }
         }
     },
@@ -1016,7 +1028,7 @@ methods: {
                 },
                 body: JSON.stringify(settings)
             }).then(res => {
-                if (!res.ok) throw new Error(this.$t('floatingSave.failed'));
+                requireOk(res);
                 return res.json();
             }).then((data) => {
                 // 管理端密码变更后，当前会话已被清除，需要重新登录
@@ -1056,8 +1068,8 @@ methods: {
                 this.clearAdminPassword = false;
                 this.markSettingsSaved();
             });
-        }).catch(() => {
-            this.$message.error(this.$t('floatingSave.failed'));
+        }).catch(error => {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         }).finally(() => {
             this.saving = false;
         });
@@ -1065,12 +1077,12 @@ methods: {
 },
 mounted() {
     this.loading = true;
-    // 获取上传设置
+    // 获取安全设置
     fetchWithAuth('/api/manage/sysConfig/security')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.authSettings = data.auth;
-        this.uploadSettings = this.normalizeIpQuerySettings(data.upload);
+        this.uploadSettings = this.normalizeUploadSettings(data.upload);
         this.accessSettings = {
             imageTransformEnabled: false,
             imageTransformAllowedSizes: '',
@@ -1088,6 +1100,7 @@ mounted() {
         // 加载API Token列表
         this.loadApiTokens();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });
@@ -1095,6 +1108,7 @@ mounted() {
 };
 </script>
 
+<style scoped src="./settingsTable.css"></style>
 <style scoped>
 .security-settings {
     min-height: 500px;
@@ -1228,63 +1242,6 @@ mounted() {
     margin-top: 20px;
     width: 100%;
     overflow: hidden;
-}
-
-.token-table {
-    width: 100%;
-    border-radius: 12px !important;
-    overflow: hidden;
-    box-shadow: var(--glass-shadow);
-    background-color: var(--glass-bg) !important;
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    border: 1px solid var(--glass-border);
-}
-
-.token-table :deep(.el-table__header-wrapper) {
-    border-radius: 12px 12px 0 0;
-}
-
-.token-table :deep(.el-table__body-wrapper) {
-    border-radius: 0 0 12px 12px;
-    background: transparent;
-}
-
-.token-table :deep(.el-table) {
-    border-radius: 12px;
-    background: transparent;
-}
-
-.token-table :deep(.el-table__header) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 4%, transparent);
-}
-
-.token-table :deep(.el-table th) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 4%, transparent) !important;
-    border-bottom: 1px solid var(--glass-border);
-    text-align: center;
-}
-
-.token-table :deep(.el-table td) {
-    background-color: transparent !important;
-    border-bottom: 1px solid var(--glass-border);
-}
-html.dark .token-table :deep(.el-table th) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 5%, transparent) !important;
-}
-html.dark .token-table :deep(.el-table td) {
-    border-bottom: 1px solid var(--glass-border);
-}
-
-.token-table :deep(.el-table__row:hover td) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 3%, transparent) !important;
-}
-html.dark .token-table :deep(.el-table__row:hover td) {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 5%, transparent) !important;
-}
-
-.token-table :deep(.el-table__row:last-child td) {
-    border-bottom: none;
 }
 
 .table-cell-content {

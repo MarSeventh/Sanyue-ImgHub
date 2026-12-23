@@ -1,9 +1,13 @@
+import { toast } from '@/utils/toast'
+import i18n from '@/locales'
+import { requestErrorCode, requireOk } from '@/utils/requestError'
 import store from '@/store'
 import router from '@/router'
 
 let isRedirecting = false;
 
 export default async function fetchWithAuth(url, options = {}) {
+    const isApiRequest = url.startsWith('/api/');
     // 开发环境下添加 /api 前缀
     url = process.env.NODE_ENV === 'production' ? url : `/api${url}`;
 
@@ -16,10 +20,14 @@ export default async function fetchWithAuth(url, options = {}) {
 
     const response = await fetch(url, options);
 
-    if (response.status === 401 && !isRedirecting) {
+    if (!isApiRequest) return response;
+
+    const errorCode = requestErrorCode(response);
+    if (response.ok && errorCode) requireOk(response);
+    if (errorCode === 'AUTH_FAILED' && !isRedirecting && router.currentRoute?.value.name !== 'adminLogin') {
         isRedirecting = true;
         store.commit('setAdminLoggedIn', false);
-        // 静默跳转登录页，不弹出错误提示（路由守卫负责认证 UX）
+        toast.error({ message: i18n.global.t('request.AUTH_FAILED'), grouping: true });
         router.push('/adminLogin').finally(() => {
             isRedirecting = false;
         });

@@ -16,7 +16,7 @@
                         : undefined">
                     <template #label>
                         {{ localized(setting, 'label') }}
-                        <el-tooltip v-if="setting.tooltip" :content="localized(setting, 'tooltip')" placement="top" raw-content>
+                        <el-tooltip v-if="setting.tooltip" :content="setting.id === 'assetCdn' && cdnStatusHint ? cdnStatusHint : localized(setting, 'tooltip')" placement="top" raw-content>
                             <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                         </el-tooltip>
                     </template>
@@ -64,11 +64,12 @@
 
     
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
     </div>
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import axios from '@/utils/axios';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
@@ -87,6 +88,7 @@ data() {
         // 加载状态
         loading: true,
         saving: false,
+        cdnStatus: '',
         // 即使公告内容未变化，也在本次保存时刷新公告已读状态
         refreshAnnouncement: false,
         // 公告文本域手动拖拽后的高度
@@ -97,6 +99,15 @@ data() {
     };
 },
 computed: {
+    cdnStatusHint() {
+        const hints = {
+            checking: 'sysPage.cdnChecking',
+            missing_manifest: 'sysPage.cdnMissingBuild',
+            unverified: 'sysPage.cdnUnverified',
+            unreachable: 'sysPage.cdnUnavailable'
+        };
+        return hints[this.cdnStatus] ? this.$t(hints[this.cdnStatus]) : '';
+    },
     editableSettings() {
         return {
             config: this.settings.config.map(({ id, value }) => ({ id, value })),
@@ -110,7 +121,9 @@ computed: {
     groupedSettings() {
         const grouped = {};
         if (this.settings.config) {
+            const cdnEnabled = this.settings.config.some(setting => setting.id === 'assetCdn' && setting.value === true);
             this.settings.config.forEach(setting => {
+                if (setting.id === 'assetCdnProvider' && !cdnEnabled) return;
                 const category = this.isEn
                     ? (setting.category_en || setting.category || this.$t('sysPage.otherSettings'))
                     : (setting.category || this.$t('sysPage.otherSettings'));
@@ -201,15 +214,20 @@ methods: {
                 },
                 body: JSON.stringify(submitted)
             });
-            if (!response.ok) throw new Error(this.$t('floatingSave.failed'));
+            requireOk(response);
             if (this.refreshAnnouncement === submitted.refreshAnnouncement) this.refreshAnnouncement = false;
             this.markSettingsSaved({
                 config: submitted.config.map(({ id, value }) => ({ id, value })),
                 refreshAnnouncement: false
             });
+            // 版本尚未通过校验时，允许关闭已启用的 CDN，保存后再限制重新开启。
+            const cdnSetting = this.settings.config.find(setting => setting.id === 'assetCdn');
+            if (cdnSetting && !cdnSetting.value && this.cdnStatus) {
+                cdnSetting.fixed = true;
+            }
             this.$message.success(this.$t('sysPage.settingsSaved'));
-        } catch {
-            this.$message.error(this.$t('floatingSave.failed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         } finally {
             this.saving = false;
         }
@@ -224,6 +242,22 @@ methods: {
         } catch (error) {
             console.error('Failed to fetch available channels:', error);
         }
+    },
+    // 后台异步校验前端资源 CDN 可用性，不阻塞页面设置渲染
+    async checkAssetCdnStatus() {
+        const cdnSetting = this.settings.config?.find(setting => setting.id === 'assetCdn');
+        if (!cdnSetting) return;
+        this.cdnStatus = 'checking';
+        cdnSetting.fixed = !cdnSetting.value;
+        try {
+            const response = await fetchWithAuth('/api/manage/sysConfig/page?assetCdnStatus=1');
+            if (!response.ok) throw new Error();
+            const status = await response.json();
+            this.cdnStatus = status.available ? '' : status.reason || 'unreachable';
+        } catch {
+            this.cdnStatus = 'unreachable';
+        }
+        cdnSetting.fixed = Boolean(this.cdnStatus) && !cdnSetting.value;
     }
 },
 beforeUnmount() {
@@ -237,7 +271,7 @@ mounted() {
     this.fetchAvailableChannels();
     // 获取上传设置
     fetchWithAuth('/api/manage/sysConfig/page')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.settings = data;
         // 初始化配置项默认值，并规范化布尔类型
@@ -257,7 +291,9 @@ mounted() {
         }
         await this.$nextTick();
         this.markSettingsSaved();
+        this.checkAssetCdnStatus();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });

@@ -1,3 +1,4 @@
+import { requestErrorCode } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { GENERIC_FILE_TYPES, getFileMimeType, normalizeMimeType } from '@/utils/mimeTypes';
 
@@ -9,11 +10,13 @@ function checkAbort(signal) {
 
 export function aiErrorText(error, translate, hasTranslation) {
     const code = error?.code || error?.message;
+    if (code === 'AUTH_REQUIRED') return translate('request.AUTH_FAILED');
+    if (['RATE_LIMITED', 'CHALLENGE', 'FORBIDDEN'].includes(code)) return translate('request.' + code);
     const key = `aiErrors.${code}`;
     const message = hasTranslation(key)
         ? translate(key, { status: error.details?.status || error.status })
         : translate('aiErrors.NETWORK_ERROR');
-    const details = ['code', 'type', 'requestId'].filter(field => error?.details?.[field])
+    const details = ['code', 'type', 'requestId', 'rayId'].filter(field => error?.details?.[field])
         .map(field => `${translate(`aiErrors.${field}`)}: ${error.details[field]}`);
     return details.length ? `${message} (${details.join(', ')})` : message;
 }
@@ -22,12 +25,24 @@ const errorResult = error => ({ code: error.code || error.message, message: erro
 
 export async function apiJSON(url, options = {}) {
     const response = await fetchWithAuth(url, options);
+    const accessError = requestErrorCode(response);
+    if (['RATE_LIMITED', 'CHALLENGE', 'FORBIDDEN', 'AUTH_FAILED'].includes(accessError)) {
+        const error = new Error(accessError);
+        error.code = accessError === 'AUTH_FAILED' ? 'AUTH_REQUIRED' : accessError;
+        error.details = { status: response.status };
+        throw error;
+    }
     let data;
     try { data = await response.json(); }
     catch {
         const error = new Error(`HTTP ${response.status}`);
-        error.code = response.status === 401 ? 'AUTH_REQUIRED' : response.ok ? 'INVALID_RESPONSE' : 'HTTP_ERROR';
+        error.code = response.ok ? 'INVALID_RESPONSE' : 'HTTP_ERROR';
         error.details = { status: response.status };
+        const rayId = response.headers.get('cf-ray');
+        if (rayId && [502, 504].includes(response.status)) {
+            error.code = 'GATEWAY_ERROR';
+            error.details.rayId = rayId;
+        }
         throw error;
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -37,7 +52,7 @@ export async function apiJSON(url, options = {}) {
     }
     if (!response.ok) {
         const error = new Error(data.error?.message || data.message || `HTTP ${response.status}`);
-        error.code = data.error?.code || (response.status === 401 ? 'AUTH_REQUIRED' : 'HTTP_ERROR');
+        error.code = data.error?.code || 'HTTP_ERROR';
         error.details = { status: response.status, ...data.error?.details };
         throw error;
     }

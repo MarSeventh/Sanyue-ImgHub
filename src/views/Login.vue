@@ -11,6 +11,7 @@
 </template>
 
 <script>
+import { requestErrorCode, requestErrorMessage } from '@/utils/requestError'
 import axios from '@/utils/axios'
 import { mapGetters } from 'vuex'
 import BaseLogin from '@/components/BaseLogin.vue'
@@ -65,28 +66,25 @@ export default {
             
             this.isLoading = true;
             
-            const minDelayPromise = new Promise(resolve => setTimeout(resolve, 500));
-            const loginPromise = axios.post('/api/auth/login', {
-                authCode: password
-            }, {
-                withCredentials: true
-            }).then(res => ({ res })).catch(err => ({ err }));
-
             try {
-                const [result] = await Promise.all([loginPromise, minDelayPromise]);
-                
-                if (result.res && result.res.status === 200) {
-                    // 会话 Token 已通过 HttpOnly Cookie 由后端设置
-                    this.$store.commit('setUserLoggedIn', true);
-                    this.$router.push('/')
-                    this.$message.success(this.$t('login.success'))
-                } else {
-                    this.isLoading = false;
-                    this.$message.error(this.$t('login.failed'))
+                const [response] = await Promise.all([
+                    axios.post('/api/auth/login', { authCode: password }),
+                    new Promise(resolve => setTimeout(resolve, 500))
+                ]);
+                if (response.data !== 'Login success' || requestErrorCode(response)) {
+                    this.$message.error(requestErrorMessage({ response }, this.$t('request.INVALID_RESPONSE')));
+                    return;
                 }
-            } catch (err) {
+                this.$store.commit('setUserLoggedIn', true);
+                const failure = await this.$router.push('/');
+                if (!failure) this.$message.success(this.$t('login.success'));
+            } catch (error) {
+                const invalidCredentials = error.response && requestErrorCode(error.response) === 'AUTH_FAILED';
+                this.$message.error(invalidCredentials
+                    ? this.$t('login.failed')
+                    : requestErrorMessage(error, this.$t('login.serverError')));
+            } finally {
                 this.isLoading = false;
-                this.$message.error(this.$t('login.systemError'))
             }
         }
     }

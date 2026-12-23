@@ -152,8 +152,12 @@
                     <el-tag disable-transitions size="small" :type="accessTagType" style="margin-right: 6px;">{{ accessType }}</el-tag>
                     <span>{{ file?.metadata?.Label || $t('fileDetail.noTags') }}</span>
                 </el-descriptions-item>
-                <el-descriptions-item :label="$t('fileDetail.uploadIP')">{{ file?.metadata?.UploadIP || $t('fileDetail.unknown') }}</el-descriptions-item>
-                <el-descriptions-item :label="$t('fileDetail.uploadAddressLabel')">{{ file?.metadata?.UploadAddress || $t('fileDetail.unknown') }}</el-descriptions-item>
+                <el-descriptions-item v-if="file?.metadata?.UploadIP" :label="$t('fileDetail.uploadIP')">
+                    {{ file.metadata.UploadIP }}
+                </el-descriptions-item>
+                <el-descriptions-item v-if="file?.metadata?.UploadAddress && file.metadata.UploadAddress !== '未知'" :label="$t('fileDetail.uploadAddressLabel')">
+                    {{ file.metadata.UploadAddress }}
+                </el-descriptions-item>
                 <el-descriptions-item :label="$t('fileDetail.fileTags')">
                     <div v-if="file?.metadata?.Tags && file?.metadata?.Tags.length > 0" style="display: flex; flex-wrap: wrap; gap: 5px;">
                         <el-tag v-for="tag in file?.metadata?.Tags" :key="tag" disable-transitions size="small">{{ tag }}</el-tag>
@@ -189,9 +193,10 @@
 
 <script>
 import { useExpiryClock } from '@/utils/dashboard/useExpiryClock';
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import { ref } from 'vue';
 import { useElementSize, useWindowSize } from '@vueuse/core';
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFileId } from '@/utils/fileIdValidator';
 import { isImageFile, isVideoFile, isAudioFile } from '@/utils/mimeTypes';
@@ -504,7 +509,7 @@ export default {
             const input = e.target;
             input.select();
             navigator.clipboard.writeText(input.value).then(() => {
-                ElMessage.success(this.$t('fileDetail.linkCopied'));
+                toast.success(this.$t('fileDetail.linkCopied'));
             });
         },
         openImageLink() {
@@ -535,11 +540,12 @@ export default {
                     body: JSON.stringify({ FileName: this.editForm.FileName, FileType: this.editForm.FileType })
                 });
 
+                requireOk(response, { allowBusinessErrors: true });
                 if (response.ok) {
                     const data = await response.json();
                     // 返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前文件的编辑状态
                     const isCurrent = this.file?.name === fileId;
-                    ElMessage.success(isCurrent ? this.$t('fileDetail.metadataSaved') : `${fileId}: ${this.$t('fileDetail.metadataSaved')}`);
+                    toast.success(isCurrent ? this.$t('fileDetail.metadataSaved') : `${fileId}: ${this.$t('fileDetail.metadataSaved')}`);
                     if (isCurrent) this.isEditing = false;
                     this.$emit('metadataUpdated', fileId, data.metadata);
                 } else {
@@ -548,7 +554,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error saving metadata:', error);
-                ElMessage.error(error.message || this.$t('fileDetail.metadataSaveFailed'));
+                showRequestError(toast, error, error.message || this.$t('fileDetail.metadataSaveFailed'));
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -571,7 +577,7 @@ export default {
         async saveExpiry(value) {
             const expiresAt = value === null ? null : Number(value);
             if (expiresAt !== null && !(expiresAt > Date.now())) {
-                ElMessage.error(this.$t('fileExpiry.mustBeFuture'));
+                toast.error(this.$t('fileExpiry.mustBeFuture'));
                 return;
             }
             // 请求发出时固定文件 ID；返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前弹窗
@@ -587,6 +593,7 @@ export default {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ExpiresAt: expiresAt })
                 });
+                requireOk(response, { allowBusinessErrors: true });
                 if (!response.ok) {
                     const error = await response.json().catch(() => ({}));
                     throw new Error(response.status === 409
@@ -595,13 +602,13 @@ export default {
                 }
                 const data = await response.json();
                 this.$emit('metadataUpdated', fileId, data.metadata);
-                ElMessage.success(isCurrent() ? this.$t('fileExpiry.updated') : `${fileId}: ${this.$t('fileExpiry.updated')}`);
+                toast.success(isCurrent() ? this.$t('fileExpiry.updated') : `${fileId}: ${this.$t('fileExpiry.updated')}`);
                 if (isCurrent()) {
                     this.expiryEditing = false;
                 }
             } catch (error) {
                 const message = error.message || this.$t('fileExpiry.updateFailed');
-                ElMessage.error(isCurrent() ? message : `${fileId}: ${message}`);
+                showRequestError(toast, error, isCurrent() ? message : `${fileId}: ${message}`);
             } finally {
                 delete this.metadataSavingIds[fileId];
             }
@@ -643,9 +650,10 @@ export default {
                     body: JSON.stringify({ newFileId: this.renameForm.newFileId })
                 });
 
+                requireOk(response, { allowBusinessErrors: true });
                 if (response.ok) {
                     const data = await response.json();
-                    ElMessage.success(this.$t('fileDetail.renameSuccess'));
+                    toast.success(this.$t('fileDetail.renameSuccess'));
                     this.showRenameDialog = false;
                     this.$emit('fileRenamed', oldFileId, this.renameForm.newFileId, data.metadata);
                 } else if (response.status === 409) {
@@ -660,7 +668,7 @@ export default {
                 }
             } catch (error) {
                 console.error('Error renaming file:', error);
-                ElMessage.error(error.message || this.$t('fileDetail.renameFailed'));
+                showRequestError(toast, error, error.message || this.$t('fileDetail.renameFailed'));
             } finally {
                 this.renameSaving = false;
             }

@@ -10,12 +10,14 @@
         :class="logoClasses"
         :alt="alt" 
         :src="logoUrl"
+        @error="retryAssetImage"
     />
   </a>
 </template>
 
 <script>
 import { mapGetters } from 'vuex'
+import { resolveAssetUrl, retryAssetImage } from '@/utils/assetCdn'
 
 export default {
   name: 'Logo',
@@ -70,7 +72,7 @@ export default {
       // 优先级：customSrc > 用户配置 > 默认图片
       return this.customSrc || 
              this.userConfig?.logoUrl || 
-             require('../assets/logo.png')
+             resolveAssetUrl(require('../assets/logo.png'))
     },
     logoHref() {
       // 只有启用 useConfigLink 时才使用用户配置的链接
@@ -87,6 +89,9 @@ export default {
         'logo--hover-enabled': this.enableHover
       }
     }
+  },
+  methods: {
+    retryAssetImage
   }
 }
 </script>

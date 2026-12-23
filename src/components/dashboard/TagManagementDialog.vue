@@ -67,8 +67,9 @@
 </template>
 
 <script>
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import { Loading } from '@element-plus/icons-vue';
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import AITagPanel from './AITagPanel.vue';
 import { apiJSON, aiErrorText } from '@/utils/aiTags';
@@ -148,7 +149,7 @@ export default {
                 this.currentTags = data.tags;
                 this.indexPending = !!data.indexPending;
                 this.$emit('tagsUpdated', this.currentTags);
-            } catch (error) { ElMessage.error(aiErrorText(error, this.$t, this.$te)); }
+            } catch (error) { toast.error(aiErrorText(error, this.$t, this.$te)); }
             finally { this.loading = false; }
         },
         async loadFileTags() {
@@ -158,15 +159,12 @@ export default {
                     method: 'GET'
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    this.currentTags = data.tags || [];
-                } else {
-                    throw new Error('Failed to load tags');
-                }
+                requireOk(response);
+                const data = await response.json();
+                this.currentTags = data.tags || [];
             } catch (error) {
                 console.error('Error loading file tags:', error);
-                ElMessage.error(this.$t('tagManagement.loadFailed'));
+                showRequestError(toast, error, this.$t('tagManagement.loadFailed'));
             } finally { this.loading = false; }
         },
 
@@ -234,7 +232,7 @@ export default {
             }
 
             if (this.currentTags.includes(tag)) {
-                ElMessage.warning(this.$t('tagManagement.tagExists'));
+                toast.warning(this.$t('tagManagement.tagExists'));
                 this.inputTag = '';
                 this.showSuggestions = false;
                 return;
@@ -260,18 +258,19 @@ export default {
                     this.indexPending = !!data.indexPending;
                     this.inputTag = '';
                     this.showSuggestions = false;
-                    if (!data.indexPending) ElMessage.success(this.$t('tagManagement.addSuccess'));
+                    if (!data.indexPending) toast.success(this.$t('tagManagement.addSuccess'));
                     this.$emit('tagsUpdated', this.currentTags);
 
                     // 重新加载常用标签
                     this.loadPopularTags();
                 } else {
+                    requireOk(response, { allowBusinessErrors: true });
                     const error = await response.json();
-                    ElMessage.error(aiErrorText(error.error || { code: 'INTERNAL_ERROR' }, this.$t, this.$te));
+                    toast.error(aiErrorText(error.error || { code: 'INTERNAL_ERROR' }, this.$t, this.$te));
                 }
             } catch (error) {
                 console.error('Error adding tag:', error);
-                ElMessage.error(this.$t('tagManagement.addFailed'));
+                showRequestError(toast, error, this.$t('tagManagement.addFailed'));
             } finally { this.loading = false; }
         },
 
@@ -291,21 +290,17 @@ export default {
                     })
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    this.currentTags = data.tags || [];
-                    this.indexPending = !!data.indexPending;
-                    if (!data.indexPending) ElMessage.success(this.$t('tagManagement.removeSuccess'));
-                    this.$emit('tagsUpdated', this.currentTags);
-
-                    // 重新加载常用标签
-                    this.loadPopularTags();
-                } else {
-                    throw new Error(this.$t('tagManagement.removeFailed'));
-                }
+                requireOk(response);
+                const data = await response.json();
+                this.currentTags = data.tags || [];
+                this.indexPending = !!data.indexPending;
+                if (!data.indexPending) toast.success(this.$t('tagManagement.removeSuccess'));
+                this.$emit('tagsUpdated', this.currentTags);
+                // 重新加载常用标签
+                this.loadPopularTags();
             } catch (error) {
                 console.error('Error removing tag:', error);
-                ElMessage.error(this.$t('tagManagement.removeFailed'));
+                showRequestError(toast, error, this.$t('tagManagement.removeFailed'));
             } finally { this.loading = false; }
         },
 

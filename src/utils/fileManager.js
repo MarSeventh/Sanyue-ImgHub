@@ -1,6 +1,7 @@
 // 文件管理器工具类
+import { requireOk } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import { ElMessage } from 'element-plus';
+import { toast } from '@/utils/toast';
 import i18n from '@/locales';
 
 class FileManager {
@@ -72,7 +73,7 @@ class FileManager {
 
         if (!this.storageWarningShown) {
             this.storageWarningShown = true;
-            ElMessage.warning(i18n.global.t('dashboard.fileListMemoryCacheWarning'));
+            toast.warning(i18n.global.t('dashboard.fileListMemoryCacheWarning'));
         }
     }
 
@@ -208,7 +209,7 @@ class FileManager {
     }
 
     // 更新文件列表
-    async refreshFileList(dir, search = '', includeTags = '', excludeTags = '', filters = {}, recursive = false) {
+    async refreshFileList(dir, search = '', includeTags = '', excludeTags = '', filters = {}, recursive = false, signal) {
         search = search.trim();
         try {
             let url = `/api/manage/list?count=60&dir=${dir}&search=${encodeURIComponent(search)}`;
@@ -224,14 +225,18 @@ class FileManager {
             
             const response = await fetchWithAuth(url, {
                 method: 'GET',
+                signal,
             });
-            const newFileList = await response.json();
+            const newFileList = await requireOk(response).json();
+            if (!Array.isArray(newFileList.files)) throw new Error('Invalid file list');
             if (!newFileList.isIndexedResponse) {
-                ElMessage.warning(i18n.global.t('dashboard.indexingWarning'));
+                toast.warning(i18n.global.t('dashboard.indexingWarning'));
             }
             // 保存包含新字段的完整数据
             return this.updateFileListCache(newFileList).cacheUpdated;
         } catch (error) {
+            if (signal?.aborted) return false;
+            if (error.response) throw error;
             console.error('Error refreshing file list:', error);
             return false;
         }
@@ -240,32 +245,25 @@ class FileManager {
     // 读取更多数据
     async loadMoreFiles(dir, search = '', includeTags = '', excludeTags = '', count = 60, filters = {}, recursive = false) {
         search = search.trim();
-        try {
-            const fileList = this.getMutableFileList();
-            const start = fileList.files.length;
-
-            let url = `/api/manage/list?dir=${dir}&start=${start}&count=${count}&search=${encodeURIComponent(search)}`;
-            if (recursive) url += '&recursive=true';
-            if (includeTags) {
-                url += `&includeTags=${encodeURIComponent(includeTags)}`;
-            }
-            if (excludeTags) {
-                url += `&excludeTags=${encodeURIComponent(excludeTags)}`;
-            }
-            // 添加筛选参数（支持多选）
-            url += this.buildFilterParams(filters);
-
-            const response = await fetchWithAuth(url, {
-                method: 'GET',
-            });
-           
-            const moreFiles = await response.json();
-            fileList.files.push(...moreFiles.files);
-            return this.updateFileListCache(fileList).cacheUpdated;
-        } catch (error) {
-            console.error('Error loading more files:', error);
-            return { files: [], directories: [] };
+        const fileList = this.getMutableFileList();
+        const start = fileList.files.length;
+        let url = `/api/manage/list?dir=${dir}&start=${start}&count=${count}&search=${encodeURIComponent(search)}`;
+        if (recursive) url += '&recursive=true';
+        if (includeTags) {
+            url += `&includeTags=${encodeURIComponent(includeTags)}`;
         }
+        if (excludeTags) {
+            url += `&excludeTags=${encodeURIComponent(excludeTags)}`;
+        }
+        // 添加筛选参数（支持多选）
+        url += this.buildFilterParams(filters);
+        const response = await fetchWithAuth(url, {
+            method: 'GET',
+        });
+
+        const moreFiles = await requireOk(response).json();
+        fileList.files.push(...moreFiles.files);
+        return this.updateFileListCache(fileList).cacheUpdated;
     }
 }
 

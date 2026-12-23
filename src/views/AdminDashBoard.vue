@@ -222,8 +222,8 @@
                         :disableTooltip="disableTooltip"
                         @enter="enterFolder(item.name)"
                         @copy="handleFolderCopy(item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @touchstart="handleFolderTouchStart(item, index)"
                         @touchend="handleTouchEnd"
                         @touchmove="handleTouchEnd"
@@ -238,8 +238,8 @@
                         :disableTooltip="disableTooltip"
                         @detail="openDetailDialog(index, item.name)"
                         @copy="handleCopy(index, item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
                         @touchstart="handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
@@ -296,8 +296,8 @@
                         @detail="openDetailDialog(index, item.name)"
                         @copy="handleCopy(index, item.name)"
                         @folderCopy="handleFolderCopy(item.name)"
-                        @move="handleMove(index, item.name)"
-                        @delete="handleDelete(index, item.name)"
+                        @move="handleMove(item)"
+                        @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
                         @touchstart="isFolder(item) ? handleFolderTouchStart(item, index) : handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
@@ -509,6 +509,7 @@ import SkeletonLoader from '@/components/dashboard/SkeletonLoader.vue';
 import FileCard from '@/components/dashboard/FileCard.vue';
 import FolderCard from '@/components/dashboard/FolderCard.vue';
 import MoveFileDialog from '@/components/dashboard/MoveFileDialog.vue';
+import { startTask } from '@/utils/toast';
 import FileListItem from '@/components/dashboard/FileListItem.vue';
 import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
 import DragSelectionOverlay from '@/components/dashboard/DragSelectionOverlay.vue';
@@ -519,6 +520,8 @@ import DashboardCheckbox from '@/components/dashboard/DashboardCheckbox.vue';
 import FilterDropdown from '@/components/dashboard/FilterDropdown.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { fileManager } from '@/utils/fileManager';
+import { runFileOperation } from '@/utils/dashboard/fileOperations';
+import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFolderPath } from '@/utils/pathValidator';
 import backgroundManager from '@/mixins/backgroundManager';
@@ -605,8 +608,10 @@ data() {
         // 移动文件对话框相关状态
         showMoveDialog: false, // 移动文件对话框
         moveTargetPath: '/', // 移动目标路径
-        moveFileKey: '', // 当前移动的文件key
-        moveFileIndex: -1, // 当前移动的文件索引
+        moveItems: [],
+        operationController: null,
+        refreshController: null,
+        pageController: new AbortController(),
         isBatchMove: false, // 是否为批量移动
         pageSwipeStartX: null,
         pageSwipeStartY: null,
@@ -887,10 +892,10 @@ methods: {
                 this.handleDownload(file.name);
                 break;
             case 'move':
-                this.handleMove(index, file.name);
+                this.handleMove(file);
                 break;
             case 'delete':
-                this.handleDelete(index, file.name);
+                this.handleDelete(file);
                 break;
             case 'tag':
                 this.handleTagManagement(file.name);
@@ -1133,29 +1138,7 @@ methods: {
             });
     },
     handleDetailDelete(key) {
-        this.$confirm(this.$t('dashboard.deleteConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-        confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-        cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-        type: 'warning'
-        }).then(() => {
-        fetchWithAuth(`/api/manage/delete/${key}`, { method: 'GET' })
-            .then(response => {
-            if (response.ok) {
-                const fileIndex = this.tableData.findIndex(file => file.name === key);
-                if (fileIndex !== -1) {
-                this.tableData.splice(fileIndex, 1);
-                }
-            } else {
-                return Promise.reject('Request failed');
-            }
-            })
-            .then(() => {
-            this.updateStats(-1, false);
-            this.$message.success(this.$t('dashboard.deleteSuccess'));
-            this.showdetailDialog = false;
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.deleteFailed')));
-        }).catch(() => console.log('Delete cancelled'));
+        return this.confirmDelete([{ name: key, isFolder: false }]);
     },
     handleBlock(key) {
         this.$confirm(this.$t('dashboard.blockConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
@@ -1163,21 +1146,16 @@ methods: {
             cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
             type: 'warning'
         }).then(() => {
-        fetchWithAuth(`/api/manage/block/${key}`, { method: 'GET' })
-            .then(response => {
-                if (response.ok) {
+            fetchWithAuth(`/api/manage/block/${key}`, { method: 'GET' })
+                .then(requireOk)
+                .then(() => {
                     const fileIndex = this.tableData.findIndex(file => file.name === key);
                     if (fileIndex !== -1) {
                         this.tableData[fileIndex].metadata.ListType = 'Block';
                     }
-                } else {
-                    return Promise.reject('Request failed');
-                }
-            })
-            .then(() => {
-                this.$message.success(this.$t('dashboard.blockSuccess'));
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.blockFailed')));
+                    this.$message.success(this.$t('dashboard.blockSuccess'));
+                })
+                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.blockFailed')));
         }).catch(
             () => console.log('Block cancelled')
         );
@@ -1188,169 +1166,191 @@ methods: {
             cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
             type: 'warning'
         }).then(() => {
-        fetchWithAuth(`/api/manage/white/${key}`, { method: 'GET' })
-            .then(response => {
-                if (response.ok) {
+            fetchWithAuth(`/api/manage/white/${key}`, { method: 'GET' })
+                .then(requireOk)
+                .then(() => {
                     const fileIndex = this.tableData.findIndex(file => file.name === key);
                     if (fileIndex !== -1) {
                         this.tableData[fileIndex].metadata.ListType = 'White';
                     }
-                } else {
-                    return Promise.reject('Request failed');
-                }
-            })
-            .then(() => {
-                this.$message.success(this.$t('dashboard.whiteSuccess'));
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.whiteFailed')));
+                    this.$message.success(this.$t('dashboard.whiteSuccess'));
+                })
+                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.whiteFailed')));
         }).catch(
             () => console.log('White cancelled')
         );
     },
-    handleDelete(index, key) {
-        // 判断是否为文件夹
-        const isFolder = this.tableData.find(file => file.name === key).isFolder;
-
-        this.$confirm(isFolder ? this.$t('dashboard.deleteFolderConfirm') : this.$t('dashboard.deleteFileConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-        confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-        cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-        type: 'warning'
-        }).then(() => {
-        fetchWithAuth(`/api/manage/delete/${key}?folder=${isFolder}`, { method: 'GET' })
-            .then(response => {
-                if (response.ok) {
-                    const fileIndex = this.tableData.findIndex(file => file.name === key);
-                    if (fileIndex !== -1) {
-                        this.tableData.splice(fileIndex, 1);
-                    }
-                } else {
-                    return Promise.reject('Request failed');
-                }
-            })
-            .then(() => {
-                this.updateStats(-1, false);
-                fileManager.removeFile(key);
-                this.$message.success(this.$t('dashboard.deleteSuccess'));
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.deleteFailed')));
-        }).catch(() => console.log('Delete cancelled'));
+    handleDelete(item) {
+        return this.confirmDelete([item]);
     },
     handleBatchDelete() {
-        this.$confirm(this.$t('dashboard.batchDeleteConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
-        confirmButtonText: this.$t('dashboard.deleteConfirmOk'),
-        cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
-        type: 'warning'
-        }).then(() => {
-        const promises = this.selectedFiles.map(file => {
-            const isFolder = file.isFolder;
-            return fetchWithAuth(`/api/manage/delete/${file.name}?folder=${isFolder}`, { method: 'GET' });
-        });
-
-        Promise.all(promises)
-            .then(results => {
-                let successNum = 0;
-                results.forEach((response, index) => {
-                    if (response.ok) {
-                        successNum++;
-                        const fileIndex = this.tableData.findIndex(file => file.name === this.selectedFiles[index].name);
-                        if (fileIndex !== -1) {
-                            this.tableData.splice(fileIndex, 1);
-                        }
-                        fileManager.removeFile(this.selectedFiles[index].name);
-                    }
-                });
-                this.selectedFiles = [];
-                this.updateStats(-successNum, false);
-                this.$message.success(this.$t('dashboard.batchDeleteSuccess'));
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.batchDeleteFailed')));
-        }).catch(() => console.log('Batch delete cancelled'));
+        return this.confirmDelete([...this.selectedFiles]);
     },
-    async handleBatchCopy() {
-        // 分离文件和文件夹
-        const files = this.selectedFiles.filter(item => !item.isFolder);
-        const folders = this.selectedFiles.filter(item => item.isFolder);
-        
-        // 如果有文件夹，显示加载状态
-        let loading = null;
-        if (folders.length > 0) {
-            loading = this.$loading({
-                lock: true,
-                text: this.$t('dashboard.fetchingFileList')
-            });
-        }
-        
+    operationInProgress() {
+        if (!this.operationController) return false;
+        this.$message.warning(this.$t('dashboard.operationInProgress'));
+        return true;
+    },
+    async confirmDelete(items) {
+        if (!items.length || this.operationInProgress()) return;
+        const [first] = items;
+        const message = items.length === 1
+            ? this.$t(first.isFolder ? 'dashboard.deleteFolderConfirm' : 'dashboard.deleteFileConfirm', { name: first.name })
+            : this.$t(items.some(item => item.isFolder) ? 'dashboard.batchDeleteConfirm' : 'dashboard.deleteFilesConfirm', { count: items.length });
         try {
-            // 收集所有文件（包括文件夹内的文件）
-            let allFiles = [...files];
-            
-            // 递归获取所有文件夹内的文件
-            for (const folder of folders) {
-                try {
-                    const response = await fetchWithAuth(
-                        `/api/manage/list?dir=${encodeURIComponent(folder.name)}&recursive=true&count=-1`,
-                        { method: 'GET' }
-                    );
-                    const data = await response.json();
-                    if (data.files && data.files.length > 0) {
-                        allFiles = allFiles.concat(data.files);
-                    }
-                } catch (error) {
-                    console.error(`获取文件夹 ${folder.name} 内容失败:`, error);
-                }
-            }
-            
-            if (loading) loading.close();
-            
-            if (allFiles.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
-                return;
-            }
-            
-            // 生成所有链接
-            const links = allFiles.map(file => {
-                return this.generateFileLink(file.name, file.metadata);
-            }).filter(link => link);
-            
-            if (links.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
-                return;
-            }
-            
-            // 复制到剪贴板
-            const text = links.join('\n');
-            if (navigator.clipboard) {
-                await navigator.clipboard.writeText(text);
-                this.$message.success(this.$t('dashboard.batchCopySuccess', { count: links.length }));
-            } else {
-                this.copyToClipboardFallback(text);
-            }
-        } catch (error) {
-            if (loading) loading.close();
-            console.error('Batch copy failed:', error);
-            this.$message.error(this.$t('dashboard.batchCopyFailed'));
+            await this.$confirm(message, this.$t('dashboard.deleteConfirm'), {
+                confirmButtonText: this.$t('common.delete'),
+                cancelButtonText: this.$t('dashboard.deleteConfirmCancel'),
+                type: 'warning'
+            });
+        } catch {
+            return;
+        }
+        return this.performFileOperation('delete', items);
+    },
+    async performFileOperation(action, items, dist) {
+        if (!items.length || this.pageController.signal.aborted || this.operationInProgress()) return;
+        const controller = new AbortController();
+        this.operationController = controller;
+        const moving = action === 'move';
+        const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
+        const label = this.$t(moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles');
+        const task = startTask(this.$message, label, this.pageController.signal);
+        const result = await runFileOperation(action, items, dist, task.progress, controller);
+        this.operationController = null;
+        if (result.interrupted?.code === 'AUTH_FAILED' || this.pageController.signal.aborted) {
+            task.close();
+            return;
+        }
+        if (!moving && result.completed + result.missing && items.some(item => item.name === this.detailFile?.name)) {
+            this.showdetailDialog = false;
+        }
+        const summary = result.completed ? this.$t(summaryKey, { count: result.completed }) : '';
+        if (result.failed.length || result.interrupted || result.indexPending || result.cleanupPending) {
+            const report = this.fileOperationReport(action, result, summary);
+            const type = result.completed || result.cleanupPending ? 'warning' : 'error';
+            task.finish(type, report.title, report);
+        } else if (result.missing) {
+            const missing = this.$t('dashboard.alreadyMissing', { count: result.missing });
+            task.finish('info', [summary, missing].filter(Boolean).join(' · '));
+        } else if (summary) {
+            task.finish('success', summary);
+        } else {
+            task.finish('warning', this.$t('dashboard.fileError.EMPTY'));
+        }
+        // 操作期间用户可能已选中其他文件。
+        items.forEach(item => { item.selected = false; });
+        if (await this.refreshFileList({ preserveSelection: true })) {
+            this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
         }
     },
-    copyToClipboardFallback(text) {
-        const textarea = document.createElement('textarea');
-        document.body.appendChild(textarea);
-        textarea.style.position = 'fixed';
-        textarea.style.clip = 'rect(0 0 0 0)';
-        textarea.style.top = '10px';
-        textarea.value = text;
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-        this.$message.success(this.$t('dashboard.batchCopyLinksSuccess'));
+    fileOperationReport(action, result, summary) {
+        const { failed, interrupted, missing, indexPending, cleanupPending } = result;
+        const notes = [];
+        if (summary) notes.push(summary);
+        if (interrupted) {
+            notes.push(interrupted.name === 'TimeoutError'
+                ? this.$t('dashboard.operationTimeout')
+                : requestErrorMessage(interrupted, this.$t('dashboard.operationInterrupted')));
+        }
+        if (indexPending) notes.push(this.$t('dashboard.indexWriteFailed'));
+        if (cleanupPending) notes.push(this.$t('dashboard.sourceCleanupFailed'));
+        if (missing) notes.push(this.$t('dashboard.alreadyMissing', { count: missing }));
+
+        let title = this.$t(`dashboard.${action}Result`);
+        if (interrupted || indexPending) {
+            title = this.$t(`dashboard.${action}Interrupted`);
+        } else if (failed.length) {
+            title = this.$t(`dashboard.${action}Partial`, { count: failed.length });
+        }
+        const retry = failed.filter(item => item.retryable).map(item => ({
+            name: item.fileId,
+            dist: item.newFileId?.slice(0, item.newFileId.lastIndexOf('/') + 1),
+            separate: item.code === 'BATCH_LIMIT',
+        }));
+        return {
+            title,
+            notes,
+            items: failed.map(item => ({ name: item.fileId, reason: this.fileOperationError(item.code || item.error) })),
+            viewLabel: this.$t('dashboard.viewReport'),
+            closeLabel: this.$t('common.close'),
+            retryLabel: retry.length ? this.$t('dashboard.retryFiles', { count: retry.length }) : '',
+            retry: () => {
+                if (this.pageController.signal.aborted || this.operationInProgress()) return false;
+                return this.performFileOperation(action, retry);
+            },
+        };
     },
-    handleCopy(index, key) {
+    fileOperationError(code) {
+        const reasons = ['CONFLICT', 'SAME_PATH', 'MISSING', 'UNSUPPORTED', 'INVALID_FILE', 'EMPTY',
+            'STORAGE', 'FILE_CHANGED', 'VERIFY_MOVE', 'BATCH_LIMIT', 'TOO_MANY_PARTS'];
+        return this.$t('dashboard.fileError.' + (reasons.includes(code) ? code : 'FAILED'));
+    },
+    handleFolderCopy(folderName) {
+        return this.handleBatchCopy([{ name: folderName, isFolder: true }]);
+    },
+    async handleBatchCopy(items = this.selectedFiles) {
+        const { signal } = this.pageController;
+        const task = startTask(this.$message, this.$t('dashboard.preparingLinks'), signal);
+        const files = items.filter(item => !item.isFolder);
+        const folders = items.filter(item => item.isFolder);
+        try {
+            for (const folder of folders) {
+                const response = await fetchWithAuth(
+                    `/api/manage/list?dir=${encodeURIComponent(folder.name)}&recursive=true&count=-1`,
+                    { method: 'GET', signal }
+                );
+                const data = await requireOk(response).json();
+                for (const file of data.files ?? []) files.push(file);
+            }
+            if (signal.aborted) return;
+            const links = files.map(file => this.generateFileLink(file.name, file.metadata)).filter(Boolean);
+            if (!links.length) {
+                task.finish('warning', this.$t(files.length ? 'dashboard.noLinksAvailable' : 'dashboard.folderEmptyNoLinks'));
+                return;
+            }
+            await this.writeLinks(links.join('\n'));
+            if (!signal.aborted) task.finish('success', this.$t('dashboard.copiedFileLinks', { count: links.length }));
+        } catch (error) {
+            if (signal.aborted || error.code === 'AUTH_FAILED') {
+                task.close();
+                return;
+            }
+            task.finish('error', requestErrorMessage(error, this.$t('dashboard.batchCopyFailed')));
+        }
+    },
+    async writeLinks(text) {
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch {
+                // 部分浏览器限制异步剪贴板访问，尝试复制选中的文本。
+            }
+        }
+        const textarea = document.createElement('textarea');
+        textarea.style.cssText = 'position:fixed;clip:rect(0 0 0 0);top:10px';
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        try {
+            textarea.select();
+            if (!document.execCommand?.('copy')) throw new Error('Copy failed');
+        } finally {
+            textarea.remove();
+        }
+    },
+    async handleCopy(index, key) {
         const text = this.generateFileLink(key, this.paginatedTableData[index]?.metadata);
         if (!text) {
             this.$message.warning(this.$t('dashboard.noLinksAvailable'));
             return;
         }
-        navigator.clipboard ? navigator.clipboard.writeText(text).then(() => this.$message.success(this.$t('dashboard.copyFileLinkSuccess'))) :
-        this.copyToClipboardFallback(text);
+        try {
+            await this.writeLinks(text);
+            this.$message.success(this.$t('dashboard.copyFileLinkSuccess'));
+        } catch {
+            this.$message.error(this.$t('dashboard.copyFailed'));
+        }
     },
     async loadMoreData() {
         this.loading = true;
@@ -1369,7 +1369,7 @@ methods: {
             // 获取新的文件列表后
             await this.fetchFileList({ preserveSelection: true });
         } catch (error) {
-            this.$message.error(this.$t('dashboard.loadMoreFailed'));
+            showRequestError(this.$message, error, this.$t('dashboard.loadMoreFailed'));
         } finally {
             this.loading = false;
         }
@@ -1491,123 +1491,37 @@ methods: {
             this.handleBatchWhite();
         }
     },
-    handleMove(index, key) {
-        // 打开自定义移动对话框
-        this.moveFileKey = key;
-        this.moveFileIndex = index;
+    handleMove(item) {
+        if (this.operationInProgress()) return;
+        this.moveItems = [item];
         this.isBatchMove = false;
         this.moveTargetPath = '/';
         this.showMoveDialog = true;
     },
     handleBatchMove() {
-        // 打开自定义移动对话框（批量模式）
+        if (this.operationInProgress()) return;
+        this.moveItems = [...this.selectedFiles];
         this.isBatchMove = true;
         this.moveTargetPath = '/';
         this.showMoveDialog = true;
     },
-    // 确认移动操作
     confirmMove(targetPath) {
-        const value = targetPath;
-        // 使用共享验证器验证路径
-        const validation = validateFolderPath(value);
+        const validation = validateFolderPath(targetPath);
         if (!validation.valid) {
             this.$message.error(validation.error);
             return;
         }
-        // 去掉开头的 /，结尾若没有 /，则加上
-        const newPath = value.replace(/^\/+/, '') + (value.endsWith('/') ? '' : value === '' ? '' : '/');
-        // 判断目标文件夹是否是当前文件夹
-        if (newPath === this.currentPath) {
+        const dist = targetPath.replace(/^\/+|\/+$/g, '');
+        if (this.moveItems.some(item => item.isFolder && (dist === item.name || dist.startsWith(item.name + '/')))) {
+            this.$message.warning(this.$t('dashboard.moveIntoSelf'));
+            return;
+        }
+        if (this.moveItems.every(item => item.name.slice(0, item.name.lastIndexOf('/') + 1) === (dist ? dist + '/' : ''))) {
             this.$message.warning(this.$t('dashboard.moveTargetSameAsCurrent'));
             return;
         }
-        
-        // 关闭对话框
         this.showMoveDialog = false;
-        
-        if (this.isBatchMove) {
-            // 批量移动
-            this.executeBatchMove(newPath);
-        } else {
-            // 单个文件移动
-            this.executeSingleMove(newPath);
-        }
-    },
-    // 执行单个文件移动
-    executeSingleMove(newPath) {
-        const key = this.moveFileKey;
-        const isFolder = this.tableData.find(file => file.name === key)?.isFolder;
-        
-        fetchWithAuth(`/api/manage/move/${key}?folder=${isFolder}&dist=${encodeURIComponent(newPath)}`, { method: 'GET' })
-            .then(response => {
-                if (response.ok) {
-                    const fileIndex = this.tableData.findIndex(file => file.name === key);
-                    if (fileIndex !== -1) {
-                        // 更新本地文件管理器
-                        const newKey = newPath + key.split('/').pop();
-                        fileManager.moveFile(key, newKey, isFolder, this.currentPath);
-                        // 移除文件
-                        this.tableData.splice(fileIndex, 1);
-                        // 强制重新渲染内容
-                        this.$nextTick(() => {
-                            const tempData = [...this.tableData];
-                            this.tableData = [];
-                            this.$nextTick(() => {
-                                this.tableData = tempData;
-                            });
-                        });
-                    }
-                    this.updateStats(-1, false);
-                    this.$message.success(this.$t('dashboard.moveSuccess'));
-                } else {
-                    return Promise.reject('Request failed');
-                }
-            })
-            .then(() => {
-                this.refreshLocalFileList();
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.moveFailed')));
-    },
-    // 执行批量移动
-    executeBatchMove(newPath) {
-        const promises = this.selectedFiles.map(file => {
-            const isFolder = file.isFolder;
-            return fetchWithAuth(`/api/manage/move/${file.name}?folder=${isFolder}&dist=${encodeURIComponent(newPath)}`, { method: 'GET' });
-        });
-
-        Promise.all(promises)
-            .then(results => {
-                let successNum = 0;
-                results.forEach((response, index) => {
-                    if (response.ok) {
-                        successNum++;
-                        const file = this.selectedFiles[index];
-                        file.selected = false;
-                        const fileIndex = this.tableData.findIndex(f => f.name === file.name);
-                        if (fileIndex !== -1) {
-                            // 更新本地文件管理器
-                            const newKey = newPath + file.name.split('/').pop();
-                            fileManager.moveFile(file.name, newKey, file.isFolder, this.currentPath);
-                            // 移除文件
-                            this.tableData.splice(fileIndex, 1);
-                        }
-                    }
-                });
-                // 强制重新渲染内容
-                this.$nextTick(() => {
-                    const tempData = [...this.tableData];
-                    this.tableData = [];
-                    this.$nextTick(() => {
-                        this.tableData = tempData;
-                    });
-                });
-                this.updateStats(-successNum, false);
-                this.$message.success(this.$t('dashboard.moveSuccess'));
-            })
-            .then(() => {
-                this.refreshLocalFileList();
-            })
-            .catch(() => this.$message.error(this.$t('dashboard.moveFailed')));
+        return this.performFileOperation('move', this.moveItems, dist);
     },
     handleBatchBlock(){
         this.$confirm(this.$t('dashboard.batchBlockConfirm'), this.$t('dashboard.deleteConfirmTitle'), {
@@ -1618,7 +1532,7 @@ methods: {
             // 跳过文件夹
             const promises = this.selectedFiles.map(file => {
                 if (file.isFolder) {
-                    return Promise.resolve({ ok: false });
+                    return null;
                 }
                 return fetchWithAuth(`/api/manage/block/${file.name}`, { method: 'GET' });
             });
@@ -1626,16 +1540,17 @@ methods: {
             Promise.all(promises)
                 .then(results => {
                     results.forEach((response, index) => {
-                        if (response.ok) {
+                        if (response?.ok) {
                             const fileIndex = this.tableData.findIndex(file => file.name === this.selectedFiles[index].name);
                             if (fileIndex !== -1) {
                                 this.tableData[fileIndex].metadata.ListType = 'Block';
                             }
                         }
                     });
+                    results.filter(Boolean).forEach(response => requireOk(response));
                     this.$message.success(this.$t('dashboard.batchBlockSuccess'));
                 })
-                .catch(() => this.$message.error(this.$t('dashboard.batchBlockFailed')));
+                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.batchBlockFailed')));
         }).catch(() => console.log('Batch block cancelled'));
     },
     handleBatchWhite(){
@@ -1647,7 +1562,7 @@ methods: {
             // 跳过文件夹
             const promises = this.selectedFiles.map(file => {
                 if (file.isFolder) {
-                    return Promise.resolve({ ok: false });
+                    return null;
                 }
                 return fetchWithAuth(`/api/manage/white/${file.name}`, { method: 'GET' });
             });
@@ -1655,56 +1570,58 @@ methods: {
             Promise.all(promises)
                 .then(results => {
                     results.forEach((response, index) => {
-                        if (response.ok) {
+                        if (response?.ok) {
                             const fileIndex = this.tableData.findIndex(file => file.name === this.selectedFiles[index].name);
                             if (fileIndex !== -1) {
                                 this.tableData[fileIndex].metadata.ListType = 'White';
                             }
                         }
                     });
+                    results.filter(Boolean).forEach(response => requireOk(response));
                     this.$message.success(this.$t('dashboard.batchWhiteSuccess'));
                 })
-                .catch(() => this.$message.error(this.$t('dashboard.batchWhiteFailed')));
+                .catch(error => showRequestError(this.$message, error, this.$t('dashboard.batchWhiteFailed')));
         }).catch(() => console.log('Batch white cancelled'));
     },
-    handleBatchDownload() {
-        // 将选中文件打包成 zip 文件下载
+    async handleBatchDownload() {
+        const files = this.selectedFiles.filter(file => !file.isFolder);
+        if (!files.length) {
+            this.$message.warning(this.$t('dashboard.downloadFilesOnly'));
+            return;
+        }
+        const { signal } = this.pageController;
+        const task = startTask(this.$message, this.$t('dashboard.downloadingFiles'), signal);
         const zip = new JSZip();
         const folder = zip.folder('files');
-        // 构造Promise数组，等待所有文件下载完成后再打包
-        const fileNameCount = {}; // 用于跟踪文件名出现的次数
-
-        const downloadPromises = this.selectedFiles.map(async file => {
-            // 跳过文件夹
-            if (file.isFolder) {
-                return;
-            }
-            const response = await fetch(this.getFileLink(file.name));
-            const blob = await response.blob();
-            // 检查文件名是否已经存在
-            let fileName = file.metadata?.FileName || file.name;
-            if (fileNameCount[fileName]) {
-                // 如果已经存在，则在文件名后加上编号
-                const extension = fileName.substring(fileName.lastIndexOf('.'));
-                const baseName = fileName.substring(0, fileName.lastIndexOf('.'));
-                fileName = `${baseName}(${fileNameCount[fileName]})${extension}`;
-                fileNameCount[file.name]++;
-            } else {
-                // 如果不存在，则初始化为1
-                fileNameCount[fileName] = 1;
-            }
-            // 将文件添加到 zip 文件夹中
-            folder.file(fileName, blob);
-        });
-
-        Promise.all(downloadPromises)
-            .then(() => zip.generateAsync({ type: 'blob' }))
-            .then(blob => {
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = 'files.zip';
-                link.click();
-            });
+        let completed = 0;
+        try {
+            await Promise.all(files.map(async file => {
+                const response = await fetch(this.getFileLink(file.name), { signal });
+                if (!response.ok || response.headers.get('cf-mitigated') === 'challenge') requireOk(response);
+                const blob = await response.blob();
+                const original = file.metadata?.FileName || file.name;
+                const dot = original.lastIndexOf('.');
+                const base = dot > 0 ? original.slice(0, dot) : original;
+                const extension = dot > 0 ? original.slice(dot) : '';
+                let name = original;
+                let suffix = 1;
+                while (folder.file(name)) name = `${base}(${suffix++})${extension}`;
+                folder.file(name, blob);
+                task.progress(++completed, files.length);
+            }));
+            if (signal.aborted) return;
+            task.progress(0, null, this.$t('dashboard.packingFiles'));
+            const blob = await zip.generateAsync({ type: 'blob' });
+            if (signal.aborted) return;
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'files.zip';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+            task.finish('success', this.$t('dashboard.downloadStarted'));
+        } catch (error) {
+            if (!signal.aborted) task.finish('error', requestErrorMessage(error, this.$t('dashboard.downloadFailed')));
+        }
     },
     isVideo: isVideoFile,
     isAudio: isAudioFile,
@@ -1828,7 +1745,7 @@ methods: {
 
             this.currentPage = Math.min(targetPage, this.totalPages);
         } catch (error) {
-            this.$message.error(this.$t('dashboard.loadDataFailed'));
+            showRequestError(this.$message, error, this.$t('dashboard.loadDataFailed'));
         } finally {
             this.loading = false;
         }
@@ -2009,7 +1926,11 @@ methods: {
         }
     },
     // 刷新文件列表
-    async refreshFileList() {
+    async refreshFileList({ preserveSelection = false } = {}) {
+        this.refreshController?.abort();
+        const controller = new AbortController();
+        this.refreshController = controller;
+        const timer = setTimeout(() => controller.abort(), 60_000);
         this.refreshLoading = true;
         this.loading = true;
         try {
@@ -2020,22 +1941,26 @@ methods: {
                 this.searchIncludeTags,
                 this.searchExcludeTags,
                 this.filters,
-                this.recursiveSearchResults
+                this.recursiveSearchResults,
+                controller.signal
             );
-            if (success) {
-                await this.fetchFileList();
-            } else {
-                throw new Error('Refresh failed');
-            }
-        } catch (error) {
-            // 认证失败由 fetchWithAuth 统一处理跳转，不重复提示
-            if (!error.message?.includes('Unauthorized') && this.$store.state.adminLoggedIn) {
-                console.error('Error refreshing file list:', error);
+            if (this.refreshController !== controller) return false;
+            if (!success) {
                 this.$message.error(this.$t('dashboard.refreshFailed'));
+                return false;
             }
+            await this.fetchFileList({ preserveSelection });
+            return true;
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('dashboard.refreshFailed'));
+            return false;
         } finally {
-            this.refreshLoading = false;
-            this.loading = false;
+            clearTimeout(timer);
+            if (this.refreshController === controller) {
+                this.refreshController = null;
+                this.refreshLoading = false;
+                this.loading = false;
+            }
         }
     },
     // 刷新本地文件列表
@@ -2120,54 +2045,6 @@ methods: {
     generateFileLink(key, metadata) {
         return getManagementCopyLink({ name: key, metadata }, this.rootUrl, this.defaultUrlFormat, this.defaultUrlContents);
     },
-    // 复制文件夹中所有文件的链接
-    async handleFolderCopy(folderName) {
-        // 显示加载状态
-        const loading = this.$loading({
-            lock: true,
-            text: this.$t('dashboard.fetchingFileList')
-        });
-        
-        try {
-            // 调用 list API 递归获取文件夹内所有文件
-            const response = await fetchWithAuth(
-                `/api/manage/list?dir=${encodeURIComponent(folderName)}&recursive=true&count=-1`,
-                { method: 'GET' }
-            );
-            
-            const data = await response.json();
-            loading.close();
-            
-            if (!data.files || data.files.length === 0) {
-                this.$message.warning(this.$t('dashboard.folderEmptyNoLinks'));
-                return;
-            }
-            
-            // 根据当前链接格式生成所有文件链接
-            const links = data.files.map(file => {
-                return this.generateFileLink(file.name, file.metadata);
-            }).filter(link => link);
-            
-            if (links.length === 0) {
-                this.$message.warning(this.$t('dashboard.noLinksAvailable'));
-                return;
-            }
-            
-            // 复制到剪贴板
-            const text = links.join('\n');
-            if (navigator.clipboard) {
-                await navigator.clipboard.writeText(text);
-                this.$message.success(this.$t('dashboard.copiedFileLinks', { count: links.length }));
-            } else {
-                this.copyToClipboardFallback(text);
-                this.$message.success(this.$t('dashboard.copiedFileLinks', { count: links.length }));
-            }
-        } catch (error) {
-            loading.close();
-            console.error('Copy folder links failed:', error);
-            this.$message.error(this.$t('dashboard.copyFolderLinksFailed'));
-        }
-    },
 },
 mounted() {
     // 初始化背景图
@@ -2179,20 +2056,10 @@ mounted() {
     // 路由守卫已通过 /api/auth/sessionCheck 验证认证状态
     this.showLogoutButton = this.$store.state.adminLoggedIn;
     // 首次加载时刷新文件列表
-    this.refreshFileList()
-        .then(() => {
-            // 获取所有渠道名称
-            return this.extractChannelNames();
-        })
-        .catch((err) => {
-            if (err.message !== 'Unauthorized') {
-                this.$message.error(this.$t('dashboard.syncDataError'));
-            }
-        })
-        .finally(() => {
-            this.loading = false;
-        });
-    
+    this.refreshFileList().then(success => {
+        if (success) this.extractChannelNames();
+    });
+
     // 读取自定义链接设置项
     this.customUrlPrefix = this.adminUrlSettings.customUrlPrefix;
     this.useCustomUrl = this.adminUrlSettings.useCustomUrl;
@@ -2204,6 +2071,13 @@ mounted() {
     }
 },
 beforeUnmount() {
+    this.pageController.abort();
+    this.refreshController?.abort();
+    this.refreshController = null;
+    if (this.operationController) {
+        this.operationController.abort();
+        this.$message.warning(this.$t('dashboard.operationInterrupted'));
+    }
     this.cancelSearchIconPress();
     window.removeEventListener('resize', this.updateResponsivePageSize);
 }

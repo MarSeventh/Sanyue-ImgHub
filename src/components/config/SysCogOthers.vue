@@ -110,11 +110,12 @@
 
     
         <!-- 悬浮保存按钮 -->
-        <FloatingSaveButton :show="!loading" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
+        <FloatingSaveButton :show="!loading && savedSettingsSnapshot !== null" :loading="saving" :dirty="hasUnsavedChanges" @click="saveSettings" />
     </div>
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import unsavedSettings from '@/mixins/unsavedSettings';
@@ -167,11 +168,11 @@ methods: {
                 },
                 body: JSON.stringify(submitted)
             });
-            if (!response.ok) throw new Error(this.$t('floatingSave.failed'));
+            requireOk(response);
             this.markSettingsSaved(submitted);
             this.$message.success(this.$t('sysOthers.settingsSaved'));
-        } catch {
-            this.$message.error(this.$t('floatingSave.failed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
         } finally {
             this.saving = false;
         }
@@ -191,12 +192,13 @@ mounted() {
     this.loading = true;
     // 获取其他设置
     fetchWithAuth('/api/manage/sysConfig/others')
-    .then((response) => response.json())
+    .then(response => requireOk(response).json())
     .then(async (data) => {
         this.settings = data;
         await this.$nextTick();
         this.markSettingsSaved();
     })
+    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
     .finally(() => {
         this.loading = false;
     });
@@ -206,91 +208,10 @@ mounted() {
 };
 </script>
 
+<style scoped src="./settingsForm.css"></style>
 <style scoped>
 .others-settings {
     min-height: 500px;
 }
 
-.first-settings {
-    margin-bottom: 40px;
-}
-
-.first-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid var(--el-color-primary-light-7);
-}
-
-.second-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: start;
-    margin-left: 0;
-    margin-bottom: 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-/* 表单样式 - 上下排列左对齐(对齐系统状态卡片风格,无 hover 动效) */
-.first-settings :deep(.el-form) {
-    padding: 20px 24px;
-    background-color: var(--glass-bg) !important;
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    border-radius: 16px;
-    border: 1px solid var(--glass-border);
-    margin-bottom: 20px;
-    box-shadow: var(--glass-shadow);
-}
-
-.first-settings :deep(.el-form-item) {
-    margin-bottom: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-}
-
-.first-settings :deep(.el-form-item:last-child) {
-    margin-bottom: 0;
-}
-
-.first-settings :deep(.el-form-item__label) {
-    text-align: left;
-    padding-bottom: 8px;
-    font-weight: 500;
-    color: var(--el-text-color-primary);
-    width: auto !important;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.first-settings :deep(.el-form-item__content) {
-    width: 100%;
-    max-width: 400px;
-    margin-left: 0 !important;
-}
-
-.first-settings :deep(.el-input) {
-    width: 100%;
-}
-
-.first-settings :deep(.el-switch) {
-    --el-switch-on-color: var(--el-color-primary);
-}
-
-/* 移动端适配 */
-@media (max-width: 768px) {
-    .first-settings :deep(.el-form) {
-        padding: 12px 15px;
-    }
-    
-    .first-settings :deep(.el-form-item__content) {
-        max-width: 100%;
-    }
-}
 </style>

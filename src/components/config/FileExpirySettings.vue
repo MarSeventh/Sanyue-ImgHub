@@ -94,6 +94,7 @@
 </template>
 
 <script>
+import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import unsavedSettings from '@/mixins/unsavedSettings';
@@ -171,7 +172,7 @@ export default {
         },
         async fetchExpiryPending(method = 'GET') {
             const response = await fetchWithAuth('/api/manage/expiry', { method });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            requireOk(response);
             const data = await response.json();
             this.expiryPending = { count: data.pending, capped: data.pendingCapped };
             return data;
@@ -183,8 +184,8 @@ export default {
                 const data = await this.fetchExpiryPending('POST');
                 const { type, message } = describeCleanupResult(data.cleanup, this.$t);
                 this.$message[type](message);
-            } catch {
-                this.$message.error(this.$t('fileExpiry.cleanFailed'));
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('fileExpiry.cleanFailed'));
             } finally {
                 this.cleaningExpired = false;
             }
@@ -196,19 +197,19 @@ export default {
             try {
                 // 保存有效期时保留最新的渠道配置
                 const current = await fetchWithAuth('/api/manage/sysConfig/upload');
-                if (!current.ok) throw new Error(`HTTP ${current.status}`);
+                requireOk(current);
                 const settings = await current.json();
                 const response = await fetchWithAuth('/api/manage/sysConfig/upload', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ...settings, fileExpiry: submitted })
                 });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                requireOk(response);
                 this.markSettingsSaved(submitted);
                 if (notify) this.$message.success(this.$t('sysOthers.settingsSaved'));
                 return true;
-            } catch {
-                this.$message.error(this.$t('floatingSave.failed'));
+            } catch (error) {
+                showRequestError(this.$message, error, this.$t('floatingSave.failed'));
                 return false;
             } finally {
                 this.saving = false;
@@ -218,13 +219,13 @@ export default {
     async mounted() {
         try {
             const response = await fetchWithAuth('/api/manage/sysConfig/upload');
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            requireOk(response);
             const data = await response.json();
             this.settings.fileExpiry = data.fileExpiry || null;
             this.markSettingsSaved();
             if (data.fileExpiry) this.fetchExpiryPending().catch(() => {});
-        } catch {
-            this.$message.error(this.$t('fileExpiry.loadFailed'));
+        } catch (error) {
+            showRequestError(this.$message, error, this.$t('fileExpiry.loadFailed'));
         } finally {
             this.loading = false;
         }

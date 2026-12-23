@@ -5,7 +5,7 @@
  */
 
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import { BatchOperationError } from '@/utils/batchProcessor';
+import { BatchOperationError, batchAccessError } from '@/utils/batchProcessor';
 
 /**
  * RestoreProcessor 类
@@ -179,12 +179,8 @@ class RestoreProcessor {
       } catch (error) {
         lastError = error;
 
-        if (error instanceof BatchOperationError) {
-          if (error.code === 'AUTH_FAILED' ||
-              error.code === 'FORBIDDEN' ||
-              error.code === 'ABORTED') {
-            throw error;
-          }
+        if (error instanceof BatchOperationError && !error.recoverable) {
+          throw error;
         }
 
         if (attempt < this.maxRetries) {
@@ -216,7 +212,7 @@ class RestoreProcessor {
         } catch {
           // 忽略 JSON 解析错误
         }
-        throw this.createHttpError(response.status, errorDetails);
+        throw batchAccessError(response) || this.createHttpError(response.status, errorDetails);
       }
 
       const result = await response.json();
@@ -257,20 +253,6 @@ class RestoreProcessor {
    */
   createHttpError(status, details = '') {
     switch (status) {
-      case 401:
-        return new BatchOperationError(
-          '认证失败，请重新登录',
-          'AUTH_FAILED',
-          false,
-          '请刷新页面并重新登录'
-        );
-      case 403:
-        return new BatchOperationError(
-          '权限不足或请求被拒绝',
-          'FORBIDDEN',
-          false,
-          '请确认您有管理员权限'
-        );
       case 400:
         return new BatchOperationError(
           `请求数据无效: ${details}`,
