@@ -696,9 +696,18 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
 .el-message--error .el-message__icon { color: var(--toast-red); }
 .el-message .el-message__badge {
     position: static;
+    display: flex;
+    flex: none;
     order: 1;
 }
 .el-message__badge .el-badge__content {
+    box-sizing: border-box;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    font: 600 12px/1 Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
     background: var(--el-fill-color);
     color: var(--el-text-color-regular);
     border: none;

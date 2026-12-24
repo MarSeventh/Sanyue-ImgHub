@@ -45,7 +45,7 @@
                 <div
                     v-for="(channel, index) in getChannelList(channelType.value)"
                     :key="channel.name || index"
-                    class="channel-card"
+                    class="channel-card settings-card"
                     :class="[channelType.value, { 'disabled': !channel.enabled, 'fixed': channel.fixed }]"
                     @mousemove="handleCardMouseMove($event, channelType.value, index)"
                     @mouseleave="handleCardMouseLeave(channelType.value, index)"
@@ -53,7 +53,7 @@
                     <div class="card-glow" :ref="`glow-${channelType.value}-${index}`"></div>
                     <div class="card-header">
                         <div class="card-title">
-                            <span class="channel-name">{{ channel.name || $t('sysUpload.unnamedChannel') }}</span>
+                            <span class="card-name">{{ channel.name || $t('sysUpload.unnamedChannel') }}</span>
                             <el-tag v-if="channel.fixed" size="small" type="warning">{{ $t('sysUpload.envVariable') }}</el-tag>
                         </div>
                         <el-switch :model-value="channel.enabled" size="small" @click.stop
@@ -128,13 +128,13 @@
                     </div>
                     <div class="card-actions">
                         <el-button text type="primary" size="small" @click="openDetailDialog(channelType.value, index)">
-                            <font-awesome-icon icon="eye" style="margin-right: 4px;"/>{{ $t('sysUpload.detail') }}
+                            <font-awesome-icon icon="eye"/>{{ $t('sysUpload.detail') }}
                         </el-button>
                         <el-button text type="primary" size="small" @click="openEditDialog(channelType.value, index)">
-                            <font-awesome-icon icon="edit" style="margin-right: 4px;"/>{{ $t('sysUpload.editBtn') }}
+                            <font-awesome-icon icon="edit"/>{{ $t('sysUpload.editBtn') }}
                         </el-button>
                         <el-button text type="danger" size="small" @click="deleteChannel(channelType.value, index)" :disabled="channel.fixed || savingChannels">
-                            <font-awesome-icon icon="trash-alt" style="margin-right: 4px;"/>{{ $t('sysUpload.deleteBtn') }}
+                            <font-awesome-icon icon="trash-alt"/>{{ $t('sysUpload.deleteBtn') }}
                         </el-button>
                     </div>
                 </div>
@@ -1314,6 +1314,7 @@ mounted() {
 };
 </script>
 
+<style scoped src="./settingsCard.css"></style>
 <style scoped>
 .upload-settings {
     min-height: 500px;
@@ -1421,20 +1422,7 @@ mounted() {
     padding: 20px;
 }
 
-/* 单个渠道卡片 */
-.channel-card {
-    background: var(--glass-bg);
-    border-radius: 10px;
-    border: 1px solid var(--glass-border);
-    overflow: hidden;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    box-shadow: var(--glass-shadow);
-}
-
-.channel-group,
-.channel-card {
+.channel-group {
     backdrop-filter: blur(20px) saturate(1.4);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
 }
@@ -1482,78 +1470,6 @@ mounted() {
     box-shadow: var(--glass-shadow);
 }
 
-.channel-card.disabled {
-    opacity: 0.6;
-    background: var(--el-fill-color-lighter);
-}
-
-/* 渠道卡片：扁平化,移除左侧品牌色装饰条 */
-.channel-card.fixed {
-    /* 固定渠道不再用虚线区分,保持统一样式 */
-}
-
-.card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 16px;
-    background: var(--glass-header-bg);
-    border-bottom: 1px solid var(--glass-header-border);
-}
-
-.card-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.channel-name {
-    font-weight: 600;
-    font-size: 14px;
-    color: var(--el-text-color-primary);
-}
-
-.card-body {
-    padding: 14px 16px;
-    min-height: 60px;
-    text-align: left;
-}
-
-.card-info {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    align-items: flex-start;
-    width: 100%;
-    overflow: hidden;
-}
-
-.info-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-}
-
-.info-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-}
-
-.info-icon {
-    width: 14px;
-    flex-shrink: 0;
-    color: var(--el-text-color-placeholder);
-}
-
 /* 容量迷你进度条 */
 .quota-mini {
     margin-top: 12px;
@@ -1568,16 +1484,6 @@ mounted() {
 .quota-text {
     font-size: 11px;
     color: var(--el-text-color-secondary);
-}
-
-.card-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
-    padding: 10px 16px;
-    border-top: 1px solid var(--glass-header-border);
-    background: var(--glass-header-bg);
-    margin-top: auto;
 }
 
 /* 空状态提示 */

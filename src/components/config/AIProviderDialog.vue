@@ -10,9 +10,7 @@
             </el-form-item>
             <el-form-item :label="$t('sysAI.protocol')">
                 <el-select v-model="draft.protocol">
-                    <el-option value="openai-compatible" label="OpenAI Chat Completions" />
-                    <el-option value="openai-responses" label="OpenAI Responses" />
-                    <el-option value="anthropic" label="Anthropic Messages" />
+                    <el-option v-for="(label, id) in providerProtocols" :key="id" :value="id" :label="label" />
                 </el-select>
             </el-form-item>
             <el-form-item prop="baseUrl">
@@ -112,7 +110,7 @@
 <script>
 import { useMediaQuery } from '@vueuse/core';
 import { apiJSON, aiErrorText } from '@/utils/aiTags';
-import { newId, testConnection } from './aiProvider';
+import { newId, providerProtocols, testConnection } from './aiProvider';
 import AIModelPicker from './AIModelPicker.vue';
 
 export default {
@@ -125,7 +123,7 @@ export default {
     },
     emits: ['close'],
     setup() {
-        return { compact: useMediaQuery('(max-width: 520px)') };
+        return { compact: useMediaQuery('(max-width: 520px)'), providerProtocols };
     },
     data() {
         const draft = this.provider ? { ...this.provider } : {

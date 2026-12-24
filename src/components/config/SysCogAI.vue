@@ -6,27 +6,53 @@
                 <el-form-item :label="$t('sysAI.enable')">
                     <el-switch v-model="settings.enabled" />
                 </el-form-item>
-                <el-form-item class="with-actions" :label="$t('sysAI.provider')">
-                    <div class="controls">
-                        <el-select v-model="providerId" :placeholder="$t('sysAI.noProviders')" :disabled="!provider">
-                            <el-option v-for="item in settings.providers" :key="item.id"
-                                :label="item.name" :value="item.id">
-                                {{ item.name }} · {{ item.enabled ? $t('sysAI.modelCount', { count: countModels(item.id) }) : $t('sysAI.disabled') }}
-                            </el-option>
-                        </el-select>
-                        <el-tooltip :content="$t('sysAI.editProvider')" placement="top">
-                            <el-button plain circle :aria-label="$t('sysAI.editProvider')"
-                                :disabled="testing || !provider" @click="editProvider(provider)">
-                                <font-awesome-icon icon="edit" />
-                            </el-button>
-                        </el-tooltip>
-                        <el-tooltip :content="$t('sysAI.addProvider')" placement="top">
-                            <el-button plain circle :aria-label="$t('sysAI.addProvider')"
-                                :disabled="testing || settings.providers.length >= settings.limits.providers" @click="editProvider()">
-                                <font-awesome-icon icon="plus" />
-                            </el-button>
-                        </el-tooltip>
+                <div class="provider-section">
+                    <div class="provider-toolbar">
+                        <span>{{ $t('sysAI.providers') }}</span>
+                        <el-button type="primary" plain size="small" :disabled="busy || settings.providers.length >= settings.limits.providers"
+                            @click="editProvider()">
+                            <font-awesome-icon icon="plus" />{{ $t('sysAI.addProvider') }}
+                        </el-button>
                     </div>
+                    <div v-if="settings.providers.length" class="provider-grid">
+                        <article v-for="item in settings.providers" :key="item.id" class="provider-card settings-card"
+                            :class="{ disabled: !item.enabled }" @click="editProvider(item)">
+                            <div class="card-header">
+                                <span class="card-name" :title="item.name">{{ item.name }}</span>
+                                <el-switch :model-value="item.enabled" size="small" :disabled="busy" @click.stop
+                                    :aria-label="$t('sysAI.enabled') + ' · ' + item.name"
+                                    @change="toggleProvider(item, $event)" />
+                                <span class="provider-protocol">{{ providerProtocols[item.protocol] }}</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="card-info">
+                                    <div class="info-item">
+                                        <font-awesome-icon icon="link" class="info-icon" />
+                                        <span class="info-text" :title="providerHost(item)">{{ providerHost(item) }}</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <font-awesome-icon icon="robot" class="info-icon" />
+                                        <span class="info-text">{{ $t('sysAI.modelCount', { count: countModels(item.id) }) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-actions" @click.stop>
+                                <el-button text type="primary" size="small" :disabled="busy"
+                                    :aria-label="$t('sysAI.editProvider') + ' · ' + item.name" @click="editProvider(item)">
+                                    <font-awesome-icon icon="edit" />{{ $t('common.edit') }}
+                                </el-button>
+                                <el-button text type="danger" size="small" :disabled="busy"
+                                    :aria-label="$t('sysAI.remove') + ' · ' + item.name" @click="saveProvider(null, [], item.id)">
+                                    <font-awesome-icon icon="trash-alt" />{{ $t('common.delete') }}
+                                </el-button>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+                <el-form-item class="with-actions" :label="$t('sysAI.defaultModel')">
+                    <AIModelSelect v-model="settings.defaultModelId" :groups="groups" :empty-text="$t('sysAI.addModelsFirst')"
+                        :busy="busy" :testing="testing === 'default'" :testable="!!defaultModel"
+                        @test="testModel('default', defaultModel)" />
                 </el-form-item>
                 <el-collapse>
                     <el-collapse-item :title="$t('sysAI.advanced')">
@@ -77,20 +103,11 @@
                             <font-awesome-icon icon="question-circle" class="help-icon" />
                         </el-tooltip>
                     </template>
-                    <div class="controls">
-                        <el-select v-model="tagging.modelId" filterable clearable :value-on-clear="''"
-                            :disabled="testing" :placeholder="$t('sysAI.chooseModel')" :no-data-text="$t('sysAI.noVision')">
-                            <el-option-group v-for="group in groups" :key="group.id" :label="group.name">
-                                <el-option v-for="model in group.models" :key="model.id" :value="model.id"
-                                    :label="group.name + ' · ' + model.model">{{ model.model }}</el-option>
-                            </el-option-group>
-                        </el-select>
-                        <el-tooltip :content="$t('sysAI.test')" placement="top">
-                            <el-button plain circle :aria-label="$t('sysAI.test')"
-                                :disabled="!tagging.modelId" :loading="testing" @click="testModel">
-                                <template #icon><font-awesome-icon icon="link" /></template>
-                            </el-button>
-                        </el-tooltip>
+                    <AIModelSelect v-model="tagging.modelId" :groups="visionGroups" :follow-label="followLabel"
+                        :empty-text="$t('sysAI.noVision')" :busy="busy" :testing="testing === 'tagging'"
+                        :testable="!!taggingModel" @test="testModel('tagging', taggingModel)" />
+                    <div v-if="settings.enabled && tagging.enabled && !taggingModel" class="model-warning">
+                        {{ taggingWarning }}
                     </div>
                 </el-form-item>
                 <el-form-item>
@@ -157,7 +174,8 @@
 
 <script>
 import AIProviderDialog from './AIProviderDialog.vue';
-import { testConnection } from './aiProvider';
+import AIModelSelect from './AIModelSelect.vue';
+import { applyProviderImpact, providerImpact, providerProtocols, testConnection } from './aiProvider';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import { apiJSON, aiErrorText } from '@/utils/aiTags';
 import unsavedSettings from '@/mixins/unsavedSettings';
@@ -166,24 +184,44 @@ const PROMPT_ID = 'builtin.image-tags.v1';
 export default {
     mixins: [unsavedSettings],
     name: 'SysCogAI',
-    components: { FloatingSaveButton, AIProviderDialog },
+    components: { FloatingSaveButton, AIProviderDialog, AIModelSelect },
     data() {
         return {
-            settings: null, loading: true, saving: false, testing: false, loadError: '',
-            prompt: '', defaultPrompt: '', vocabulary: '', providerId: '', editing: null, dialogOpen: false
+            settings: null, loading: true, saving: false, testing: '', loadError: '',
+            prompt: '', defaultPrompt: '', vocabulary: '', providerProtocols, editing: null, dialogOpen: false
         };
     },
     computed: {
         editableSettings() { return this.settings ? this.payload() : null; },
         tagging() { return this.settings.capabilities['image.tags']; },
-        provider() { return this.settings.providers.find(item => item.id === this.providerId); },
+        busy() { return this.saving || !!this.testing; },
         groups() {
             return this.settings.providers
                 .filter(provider => provider.enabled && !provider.clearApiKey && (provider.apiKey || provider.credential.configured))
                 .map(({ id, name }) => ({
-                    id, name, models: this.settings.models.filter(model => model.providerId === id && model.vision)
+                    id, name, models: this.settings.models.filter(model => model.providerId === id)
                 }))
                 .filter(group => group.models.length);
+        },
+        visionGroups() {
+            return this.groups.map(group => ({ ...group, models: group.models.filter(model => model.vision) }))
+                .filter(group => group.models.length);
+        },
+        defaultModel() {
+            return this.settings.models.find(model => model.id === this.settings.defaultModelId);
+        },
+        taggingModel() {
+            const id = this.tagging.modelId || this.settings.defaultModelId;
+            return this.visionGroups.flatMap(group => group.models).find(model => model.id === id);
+        },
+        followLabel() {
+            const label = this.$t('sysAI.followDefault');
+            const provider = this.groups.find(group => group.id === this.defaultModel?.providerId);
+            return provider ? `${label} · ${provider.name} · ${this.defaultModel.model}` : label;
+        },
+        taggingWarning() {
+            if (!this.tagging.modelId && this.defaultModel && !this.defaultModel.vision) return this.$t('sysAI.defaultNoVision');
+            return this.$t(this.visionGroups.length ? 'sysAI.chooseTaggingModel' : 'sysAI.noVision');
         }
     },
     async mounted() {
@@ -195,10 +233,7 @@ export default {
         errorText(error) { return aiErrorText(error, this.$t, this.$te); },
         setConfig(config) {
             config.limits ??= { providers: 8, models: 16 };
-            if (!config.providers.some(item => item.id === this.providerId)) {
-                const selected = config.models.find(model => model.id === config.capabilities['image.tags'].modelId);
-                this.providerId = selected?.providerId || config.providers[0]?.id || '';
-            }
+            config.defaultModelId ??= '';
             this.defaultPrompt = config.defaults.tagPrompt;
             this.prompt = config.promptOverrides[PROMPT_ID]?.template || this.defaultPrompt;
             this.vocabulary = config.capabilities['image.tags'].preferredTags.join(', ');
@@ -207,10 +242,10 @@ export default {
             this.markSettingsSaved();
         },
         payload() {
-            const { revision, enabled, providers, models, execution, capabilities } = this.settings;
+            const { revision, enabled, providers, models, defaultModelId, execution, capabilities } = this.settings;
             const preferredTags = this.vocabulary.split(/[,，\n]/).map(tag => tag.trim()).filter(Boolean);
             return {
-                revision, enabled, providers, models, execution,
+                revision, enabled, providers, models, defaultModelId, execution,
                 capabilities: { ...capabilities, 'image.tags': { ...capabilities['image.tags'], preferredTags } },
                 promptOverrides: this.prompt === this.defaultPrompt ? {} : { [PROMPT_ID]: { template: this.prompt } }
             };
@@ -219,16 +254,44 @@ export default {
         countModels(id) {
             return this.settings.models.filter(model => model.providerId === id).length;
         },
+        providerHost(provider) {
+            return new URL(provider.baseUrl).host;
+        },
         editProvider(provider = null) {
+            if (this.busy) return;
             this.editing = provider;
             this.dialogOpen = true;
         },
-        async saveProvider(provider, models) {
+        toggleProvider(provider, enabled) {
+            const models = this.settings.models.filter(model => model.providerId === provider.id);
+            return this.saveProvider({ ...provider, enabled }, models);
+        },
+        async saveProvider(provider, models, providerId = provider?.id ?? this.editing.id) {
             if (this.saving) return false;
             // 接口保存整份配置，弹窗只提交当前供应商，外层尚未保存的修改留在页面上。
             const config = JSON.parse(this.savedSettingsSnapshot);
-            const providerId = provider?.id ?? this.editing.id;
             const index = config.providers.findIndex(item => item.id === providerId);
+            const available = provider?.enabled && !provider.clearApiKey ? models : [];
+            const savedImpact = providerImpact(config, providerId, available);
+            const draftImpact = providerImpact(this.settings, providerId, available);
+            const clearDefault = savedImpact.clearDefault || draftImpact.clearDefault;
+            const disableTagging = (savedImpact.loseVision && config.capabilities['image.tags'].enabled)
+                || (draftImpact.loseVision && this.tagging.enabled);
+            if (!provider || clearDefault || disableTagging) {
+                const message = [
+                    !provider && this.$t('sysAI.removeProviderConfirm', { name: config.providers[index].name }),
+                    clearDefault && this.$t('sysAI.clearDefaultNotice'),
+                    disableTagging && this.$t('sysAI.disableTaggingNotice')
+                ].filter(Boolean).join(' ');
+                try {
+                    await this.$confirm(message, this.$t('common.warning'), {
+                        confirmButtonText: this.$t(provider ? 'sysAI.confirm' : 'sysAI.remove'),
+                        cancelButtonText: this.$t('sysAI.cancel'),
+                        type: 'warning'
+                    });
+                } catch { return false; }
+            }
+            applyProviderImpact(config, savedImpact);
             if (!provider) config.providers.splice(index, 1);
             else if (index < 0) config.providers.push(provider);
             else config.providers[index] = provider;
@@ -242,39 +305,12 @@ export default {
             });
             config.models.push(...updates.values());
 
-            const tagging = config.capabilities['image.tags'];
-            const selected = this.settings.models.find(model => model.id === tagging.modelId);
-            const losesModel = selected?.providerId === providerId &&
-                (!provider?.enabled || provider.clearApiKey || !models.some(model => model.id === selected.id && model.vision));
-            const disableTagging = losesModel && config.enabled && tagging.enabled;
-            if (!provider || disableTagging) {
-                const message = provider ? 'disableTaggingConfirm'
-                    : disableTagging ? 'removeActiveProviderConfirm' : 'removeProviderConfirm';
-                try {
-                    await this.$confirm(this.$t('sysAI.' + message), this.$t('common.warning'), {
-                        confirmButtonText: this.$t(provider ? 'floatingSave.save' : 'sysAI.remove'),
-                        cancelButtonText: this.$t('sysAI.cancel'),
-                        type: 'warning'
-                    });
-                } catch { return false; }
-            }
-            if (losesModel) tagging.modelId = '';
-            if (disableTagging) tagging.enabled = false;
-
             const saved = await this.persist(config);
             if (!saved) return false;
             const { revision, providers, models: savedModels } = saved;
             Object.assign(this.settings, { revision, providers, models: savedModels });
-            this.providerId = provider?.id ?? providers[0]?.id ?? '';
+            applyProviderImpact(this.settings, draftImpact);
             this.markSettingsSaved({ ...config, revision, providers, models: savedModels });
-            if (disableTagging && this.tagging.modelId === selected.id) {
-                this.tagging.enabled = false;
-                this.tagging.modelId = '';
-            }
-            if (this.tagging.modelId && !this.groups.some(group => group.models.some(item => item.id === this.tagging.modelId))) {
-                this.tagging.modelId = '';
-                this.$message.warning(this.$t('sysAI.modelRemoved'));
-            }
             this.$message.success(this.$t(provider ? 'sysAI.providerSaved' : 'sysAI.providerRemoved'));
             return true;
         },
@@ -294,8 +330,8 @@ export default {
                 this.$message.info(this.$t('sysAI.noChanges'));
                 return;
             }
-            if (this.settings.enabled && this.tagging.enabled && !this.tagging.modelId) {
-                this.$message.warning(this.$t('sysAI.chooseModel'));
+            if (this.settings.enabled && this.tagging.enabled && !this.taggingModel) {
+                this.$message.warning(this.taggingWarning);
                 return;
             }
             const saved = await this.persist(this.payload());
@@ -305,32 +341,67 @@ export default {
             }
         },
 
-        async testModel() {
-            const model = this.settings.models.find(item => item.id === this.tagging.modelId);
+        async testModel(target, model) {
             const provider = this.settings.providers.find(item => item.id === model?.providerId);
-            if (!provider || this.testing) return;
-            this.testing = true;
+            if (!provider || this.busy) return;
+            this.testing = target;
             try {
                 const result = await testConnection(provider, model, this.settings.execution);
                 this.$message.success(this.$t('sysAI.testSuccess', { ms: result.elapsedMs }));
             } catch (error) { this.$message.error(this.errorText(error)); }
-            finally { this.testing = false; }
+            finally { this.testing = ''; }
         }
     }
 };
 </script>
 
 <style scoped src="./settingsForm.css"></style>
+<style scoped src="./settingsCard.css"></style>
 <style scoped>
 .ai-settings { min-height: 500px; }
 .help-icon { margin-left: 5px; }
-.controls { display: flex; align-items: center; gap: 4px; width: 100%; }
-.controls .el-select { flex: 1; min-width: 0; margin-right: 4px; }
-@media (min-width: 769px) {
-    .first-settings .with-actions :deep(.el-form-item__content) { max-width: 476px; }
-    .controls .el-select { max-width: 400px; }
+.provider-section { margin-bottom: 20px; text-align: left; font-size: 14px; }
+.provider-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    font-weight: 500;
+    color: var(--el-text-color-primary);
 }
-.controls .el-button + .el-button { margin-left: 0; }
+.provider-toolbar svg { margin-right: 6px; }
+.provider-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 14px;
+    margin-top: 10px;
+}
+.provider-card { cursor: pointer; transition: border-color .2s; }
+.provider-card:hover, .provider-card:focus-within { border-color: var(--glass-border-hover); }
+.provider-card .card-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    padding-block: 10px 12px;
+}
+.provider-card .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-protocol {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--el-text-color-secondary);
+}
+.provider-card .card-body { min-height: 0; }
+.provider-card .card-actions { cursor: default; }
+@media (max-width: 400px) {
+    .provider-card .card-actions { padding-inline: 8px; }
+    .provider-card .card-actions .el-button + .el-button { margin-left: 0; }
+}
+.model-warning { font-size: 13px; color: var(--el-color-warning); line-height: 1.5; margin-top: 6px; }
+@media (min-width: 769px) {
+    .first-settings .with-actions :deep(.el-form-item__content) { max-width: 440px; }
+}
 .el-collapse {
     --el-collapse-header-bg-color: transparent;
     --el-collapse-content-bg-color: transparent;

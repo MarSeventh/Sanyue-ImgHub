@@ -4,12 +4,35 @@ vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { apiJSON, applyTagSuggestions, generateTagSuggestions, makeImagePreview } from '@/utils/aiTags';
 import SysCogAI from '@/components/config/SysCogAI.vue';
+import { applyProviderImpact, providerImpact } from '@/components/config/aiProvider';
 
 beforeEach(() => {
     fetchWithAuth.mockReset();
 });
 
 describe('AI requests and suggestions', () => {
+    it('keeps a separate tagging model when the default provider is disabled and never silently switches providers', () => {
+        const config = {
+            defaultModelId: 'one',
+            models: [{ providerId: 'a', id: 'one', vision: true }, { providerId: 'b', id: 'two', vision: true }],
+            capabilities: { 'image.tags': { enabled: true, modelId: 'two' } },
+        };
+        const following = structuredClone(config);
+        following.capabilities['image.tags'].modelId = '';
+        applyProviderImpact(following, providerImpact(following, 'a', []));
+        expect(following.defaultModelId).toBe('');
+        expect(following.capabilities['image.tags'].enabled).toBe(false);
+
+        const independent = structuredClone(config);
+        applyProviderImpact(independent, providerImpact(independent, 'a', []));
+        expect(independent.defaultModelId).toBe('');
+        expect(independent.capabilities['image.tags']).toEqual({ enabled: true, modelId: 'two' });
+
+        applyProviderImpact(config, providerImpact(config, 'b', []));
+        expect(config.defaultModelId).toBe('one');
+        expect(config.capabilities['image.tags']).toEqual({ enabled: false, modelId: '' });
+    });
+
     it('loads and serializes the automatic upload-tagging setting', () => {
         const config = {
             canStoreCredentials: true, defaults: { tagPrompt: 'default' }, promptOverrides: {}, providers: [], models: [],
