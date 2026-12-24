@@ -1094,7 +1094,9 @@
   "aiTags": {
     "tab": "AI Tag Recognition",
     "hint": "Select the suggested tags to append. Existing tags are preserved.",
-    "disabled": "Image tagging is not configured",
+    "AI_DISABLED": "AI is disabled",
+    "TAGGING_DISABLED": "Image tagging is disabled",
+    "MODEL_UNAVAILABLE": "Choose an available vision model for image tagging",
     "generate": "Generate",
     "cancel": "Cancel generation",
     "retry": "Retry",

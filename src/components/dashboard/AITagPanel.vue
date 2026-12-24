@@ -14,7 +14,7 @@
         </div>
         <div v-if="!loadingConfig && !available" class="ai-empty">
             <span class="ai-empty-icon"><font-awesome-icon icon="cog" /></span>
-            <span class="ai-empty-title">{{ configError || $t('aiTags.disabled') }}</span>
+            <span class="ai-empty-title">{{ configError || $t('aiTags.' + disabledReason) }}</span>
             <el-button type="primary" plain @click="$router.push('/systemConfig#ai')">
                 <font-awesome-icon icon="cog" />{{ $t('aiTags.settings') }}
             </el-button>
@@ -65,7 +65,7 @@ export default {
     props: { files: { type: Array, required: true }, disabled: { type: Boolean, default: false } },
     emits: ['applied', 'busy'],
     data() {
-        return { available: false, configError: '', loadingConfig: true, batchSize: 3, generating: false, saving: false, rows: [], completed: 0, workTotal: 0 };
+        return { available: false, disabledReason: '', configError: '', loadingConfig: true, batchSize: 3, generating: false, saving: false, rows: [], completed: 0, workTotal: 0 };
     },
     computed: {
         fileSignature() { return JSON.stringify(this.files.map(file => file.name)); },
@@ -81,6 +81,7 @@ export default {
         try {
             const config = await apiJSON('/api/manage/ai/tags');
             this.available = config.enabled;
+            if (!config.enabled) this.disabledReason = config.disabledReason || 'TAGGING_DISABLED';
             this.batchSize = config.maxBatchSize;
         } catch (error) { this.configError = this.errorText(error); }
         finally { this.loadingConfig = false; }

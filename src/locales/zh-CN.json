@@ -1102,7 +1102,9 @@
   "aiTags": {
     "tab": "AI 标签识别",
     "hint": "选中建议标签后保存，已有标签会保留。",
-    "disabled": "尚未配置图片标签能力",
+    "AI_DISABLED": "尚未启用 AI 功能",
+    "TAGGING_DISABLED": "尚未启用图片标签识别",
+    "MODEL_UNAVAILABLE": "请为图片标签识别配置可用的模型",
     "generate": "生成",
     "cancel": "取消生成",
     "retry": "重试",

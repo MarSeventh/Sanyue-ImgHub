@@ -119,7 +119,7 @@
                             <AIModelSelect v-model="feature.options.modelId" :groups="visionGroups" :follow-label="followLabel"
                                 :empty-text="$t('sysAI.noVision')" :busy="busy" :testing="testing === feature.key"
                                 :testable="!!feature.model" @test="testModel(feature.key, feature.model)" />
-                            <div v-if="settings.enabled && !feature.model" class="model-warning">
+                            <div v-if="!feature.model" class="model-warning">
                                 {{ feature.warning }}
                             </div>
                         </el-form-item>
@@ -252,6 +252,7 @@ export default {
             return this.settings.models.find(model => model.id === this.settings.defaultModelId);
         },
         features() {
+            if (!this.settings.enabled) return [];
             const visionModels = this.visionGroups.flatMap(group => group.models);
             return imageFeatures.map(feature => {
                 const options = this.settings.capabilities[feature.key];
@@ -384,7 +385,7 @@ export default {
                 return;
             }
             const invalid = this.features.find(feature => feature.options.enabled && !feature.model);
-            if (this.settings.enabled && invalid) {
+            if (invalid) {
                 this.$message.warning(invalid.warning);
                 return;
             }
