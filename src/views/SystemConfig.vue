@@ -6,12 +6,13 @@
                 <SettingsSearch @select="locate" />
             </template>
         </AdminHeader>
-        <SysConfigTabs :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
+        <SysConfigTabs data-entry="left" :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
             @label-width="labelWidth = $event" @select="selectTab" />
         <main class="settings-panel" :aria-busy="loading" @animationend="clearHighlight">
-            <SettingsPlaceholder v-if="loading || panel.loadError" :error="panel?.loadError" @retry="retryKey++" />
+            <SettingsPlaceholder v-if="loading || panel.loadError" data-entry="up"
+                :error="panel?.loadError" @retry="retryKey++" />
             <component :is="currentComponent" :key="retryKey" ref="panel" :inert="loading || !!panel.loadError"
-                class="settings-content" />
+                :data-entry-children="loading || panel.loadError ? null : 'up'" class="settings-content" />
         </main>
     </div>
 </template>
@@ -188,13 +189,15 @@ html.dark .container {
 
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .container {
-        --tab-inset: calc(10px + env(safe-area-inset-bottom));
+        --tab-height: 52px;
+        --tab-inset: calc(8px + env(safe-area-inset-bottom));
+        --tab-space: calc(var(--tab-height) + var(--tab-inset));
     }
 
     .settings-panel {
         margin-left: 0;
         transition: none;
-        padding: 12px max(12px, env(safe-area-inset-right)) calc(152px + var(--tab-inset)) max(12px, env(safe-area-inset-left));
+        padding: 12px max(12px, env(safe-area-inset-right)) calc(var(--tab-space) + 68px) max(12px, env(safe-area-inset-left));
     }
 
     .container :deep(.page-switcher-title:lang(en)) {
@@ -202,11 +205,11 @@ html.dark .container {
     }
 
     .settings-panel :deep([data-setting]) {
-        scroll-margin-bottom: calc(66px + var(--tab-inset));
+        scroll-margin-bottom: var(--tab-space);
     }
 
     .settings-panel :deep(.floating-save-btn) {
-        bottom: calc(78px + var(--tab-inset));
+        bottom: calc(var(--tab-space) + 12px);
     }
 }
 @media (max-width: 360px) {

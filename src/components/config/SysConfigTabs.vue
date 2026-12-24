@@ -145,8 +145,9 @@ button[aria-current] {
         bottom: var(--tab-inset);
         transform: translateX(-50%);
         box-sizing: border-box;
-        width: min(464px, 100% - 24px);
-        padding: 5px;
+        width: min(368px, 100% - 32px);
+        height: var(--tab-height);
+        padding: 3px;
         max-height: none;
         border-radius: 40px;
         border: 1px solid var(--rim-color);
@@ -171,6 +172,7 @@ button[aria-current] {
     .tab-list {
         position: relative;
         display: grid;
+        height: 100%;
         padding: 0;
         grid-auto-flow: column;
         grid-auto-columns: 1fr;
@@ -195,9 +197,9 @@ button[aria-current] {
         flex-direction: column;
         justify-content: center;
         min-width: 0;
-        height: 54px;
+        height: auto;
         padding: 0;
-        gap: 4px;
+        gap: 2px;
         color: var(--el-text-color-primary);
         background: transparent;
         font: 500 11px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -206,7 +208,7 @@ button[aria-current] {
         transition: none;
     }
 
-    .tab-list button svg { width: 22px; height: 22px; }
+    .tab-list button svg { width: 20px; height: 20px; }
     .tab-list button.selected { color: var(--tab-accent); font-weight: 600; }
     .tab-list button:lang(en) { font-size: clamp(10px, 2.8vw, 11px); }
     .tab-list button:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -2px; }
