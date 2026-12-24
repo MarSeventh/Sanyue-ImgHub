@@ -424,7 +424,7 @@ export default {
 }
 
 .submit:not(.is-loading):hover,
-.submit:not(.is-loading):focus {
+.submit:not(.is-loading):focus-visible {
     transform: scale(1.05);
     box-shadow: none;
 }

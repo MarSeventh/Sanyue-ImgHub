@@ -378,7 +378,7 @@ export default {
     margin-top: 10px;
 }
 .provider-card { cursor: pointer; transition: border-color .2s; }
-.provider-card:hover, .provider-card:focus-within { border-color: var(--glass-border-hover); }
+.provider-card:hover, .provider-card:has(:focus-visible) { border-color: var(--glass-border-hover); }
 .provider-card .card-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

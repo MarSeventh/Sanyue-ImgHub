@@ -325,7 +325,7 @@ export default {
 }
 
 .calendar-nav:hover,
-.calendar-nav:focus {
+.calendar-nav:focus-visible {
   color: var(--el-color-primary);
   border-color: var(--el-color-primary);
   background: color-mix(in srgb, var(--primary-color) 8%, transparent);
@@ -376,7 +376,7 @@ export default {
 }
 
 .calendar-day:hover,
-.calendar-day:focus {
+.calendar-day:focus-visible {
   border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
   background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   color: var(--el-color-primary);
@@ -410,9 +410,9 @@ html.dark .calendar-day.is-muted {
 }
 
 html.dark .calendar-nav:hover,
-html.dark .calendar-nav:focus,
+html.dark .calendar-nav:focus-visible,
 html.dark .calendar-day:not(.is-range-start):not(.is-range-end):hover,
-html.dark .calendar-day:not(.is-range-start):not(.is-range-end):focus,
+html.dark .calendar-day:not(.is-range-start):not(.is-range-end):focus-visible,
 html.dark .calendar-day.is-in-range {
   color: var(--primary-color-accent);
 }
