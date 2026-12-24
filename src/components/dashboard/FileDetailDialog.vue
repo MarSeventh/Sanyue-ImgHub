@@ -4,8 +4,8 @@
             <template v-if="!isEditing">
                 <el-dropdown :key="file?.name" trigger="click" placement="bottom-start" :show-arrow="false"
                     :max-height="340" @command="runTool">
-                    <el-button class="toolbox-trigger">
-                        <font-awesome-icon icon="th-large" />{{ $t('fileDetail.toolbox') }}
+                    <el-button class="toolbox-trigger" :aria-label="$t('fileDetail.toolbox')">
+                        <font-awesome-icon icon="th-large" />
                         <font-awesome-icon icon="chevron-down" class="toolbox-arrow" />
                     </el-button>
                     <template #dropdown>
@@ -49,13 +49,26 @@
                     <el-input :model-value="entry.value" :aria-label="entry.label" readonly @click="handleUrlClick"></el-input>
                 </el-tab-pane>
             </el-tabs>
-            <div class="link-content-picker">
-                <span class="link-label">{{ $t('settings.linkContent') }}</span>
-                <el-radio-group v-model="selectedContent" :aria-label="$t('settings.linkContent')">
-                    <el-radio v-for="content in availableContents" :key="content" :label="content">
-                        {{ contentLabel(content) }}
-                    </el-radio>
-                </el-radio-group>
+            <div class="link-pickers">
+                <div class="link-content-picker">
+                    <span class="link-label">{{ $t('settings.linkContent') }}</span>
+                    <el-select v-if="viewportWidth <= 540 && availableContents.length > 1"
+                        v-model="selectedContent" :aria-label="$t('settings.linkContent')">
+                        <el-option v-for="content in availableContents" :key="content" :value="content" :label="contentLabel(content)" />
+                    </el-select>
+                    <el-radio-group v-else v-model="selectedContent" :aria-label="$t('settings.linkContent')">
+                        <el-radio v-for="content in availableContents" :key="content" :label="content">
+                            {{ contentLabel(content) }}
+                        </el-radio>
+                    </el-radio-group>
+                </div>
+                <div v-if="selectedContent !== 'tgId'" class="link-content-picker">
+                    <span class="link-label">{{ $t('settings.descriptionContent') }}</span>
+                    <el-radio-group v-model="selectedDescription" :aria-label="$t('settings.descriptionContent')">
+                        <el-radio value="title">{{ $t('settings.linkTitle') }}</el-radio>
+                        <el-radio value="description" :disabled="!hasDescription">{{ $t('settings.linkDescription') }}</el-radio>
+                    </el-radio-group>
+                </div>
             </div>
             <p v-if="contentFallback" class="link-content-hint">{{ $t('settings.linkContentFallback') }}</p>
         </div>
@@ -200,7 +213,10 @@ import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFileId } from '@/utils/fileIdValidator';
 import { isImageFile, isVideoFile, isAudioFile } from '@/utils/mimeTypes';
-import { LINK_FORMATS, LINK_CONTENT_LABELS, getAvailableLinkContents, getLinkContentGroup, getPreferredLinkContent, buildManagementFileLinks } from '@/utils/dashboard/fileLinks';
+import {
+    LINK_FORMATS, LINK_CONTENT_LABELS, getAvailableLinkContents, getLinkContentGroup,
+    getPreferredLinkContent, getFileDescription, buildManagementFileLinks
+} from '@/utils/dashboard/fileLinks';
 import { createDetailPreviewMotion } from '@/utils/dashboard/detailPreviewMotion';
 import { formatExpiresAt, getExpiresAt, isExpired, isFileExpirySupported } from '@/utils/fileExpiry';
 
@@ -218,7 +234,8 @@ export default {
         fileLink: { type: String, default: '' },
         rootUrl: { type: String, default: '' },
         defaultFormat: { type: String, default: 'originUrl' },
-        contentPreferences: { type: Object, default: () => ({}) }
+        contentPreferences: { type: Object, default: () => ({}) },
+        descriptionPreference: { type: String, default: 'title' }
     },
     emits: ['update:modelValue', 'download', 'tagManagement', 'block', 'white', 'delete', 'metadataUpdated', 'fileRenamed'],
     watch: {
@@ -226,6 +243,7 @@ export default {
             this.dialogOpened = false;
             this.detailMotion.cancel();
             this.contentOverride = null;
+            this.descriptionOverride = null;
             if (val) {
                 this.activeFormat = this.defaultFormat;
                 // 同一媒体重开时保留已知尺寸；缓存图片不会保证再次触发 load。
@@ -247,6 +265,7 @@ export default {
             this.resetExpiryEdit();
             this.resetPreview();
             this.contentOverride = null;
+            this.descriptionOverride = null;
             this.activeFormat = this.defaultFormat;
             if (this.visible) this.resetDetailView();
         },
@@ -258,6 +277,7 @@ export default {
             this.$nextTick(() => { if (this.visible) this.detailMotion.play(layout, snapshot); });
         },
         defaultFormat(format) { this.activeFormat = format; },
+        descriptionPreference() { this.descriptionOverride = null; },
         contentPreferences: {
             handler() { this.contentOverride = null; },
             deep: true
@@ -266,6 +286,7 @@ export default {
     data() {
         return {
             contentOverride: null,
+            descriptionOverride: null,
             previewFailed: false,
             mediaReady: false,
             dialogOpened: false,
@@ -336,12 +357,22 @@ export default {
             },
             set(content) { this.contentOverride = content; }
         },
+        hasDescription() {
+            return Boolean(getFileDescription(this.file));
+        },
+        selectedDescription: {
+            get() {
+                if (!this.hasDescription) return 'title';
+                return this.descriptionOverride ?? this.descriptionPreference;
+            },
+            set(value) { this.descriptionOverride = value; }
+        },
         contentFallback() {
             const preferred = this.contentPreferences[getLinkContentGroup(this.file?.metadata)];
             return this.contentOverride === null && preferred && !this.availableContents.includes(preferred);
         },
         linkEntries() {
-            const { urls, content } = buildManagementFileLinks(this.file, this.rootUrl, this.selectedContent);
+            const { urls, content } = buildManagementFileLinks(this.file, this.rootUrl, this.selectedContent, this.selectedDescription);
             if (content === 'tgId') return [{ key: 'tgId', label: this.contentLabel('tgId'), value: urls.tgId }];
             const labels = { originUrl: this.$t('settings.rawLink'), mdUrl: 'Markdown', htmlUrl: 'HTML', bbUrl: 'BBCode' };
             return LINK_FORMATS.map(key => ({ key, label: labels[key], value: urls[key] || '' }));
@@ -717,12 +748,17 @@ export default {
 .link-section {
     margin-bottom: 16px;
 }
-.link-content-picker {
+.link-pickers {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
+    gap: 4px 32px;
     margin-top: 12px;
+}
+.link-content-picker {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
 }
 .link-content-picker :deep(.el-radio-group) {
     display: flex;
@@ -736,9 +772,9 @@ export default {
     white-space: normal;
 }
 .link-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-shrink: 0;
+    text-align: left;
+    line-height: 32px;
     font-size: 13px;
     color: var(--el-text-color-regular);
 }
@@ -757,10 +793,9 @@ export default {
 .detail-actions { margin-bottom: 8px; }
 .detail-actions .el-dropdown { margin-right: auto; }
 .detail-actions .el-button { margin-left: 0; border-radius: 8px; }
-.toolbox-trigger { padding-inline: 12px; }
-.toolbox-trigger svg { margin-right: 7px; }
+.toolbox-trigger { padding-inline: 10px; }
 .toolbox-trigger .toolbox-arrow {
-    margin: 0 0 0 9px;
+    margin-left: 8px;
     font-size: 10px;
     transition: transform 180ms ease;
 }
@@ -1035,6 +1070,22 @@ export default {
     .detail-shortcuts { gap: 2px; }
     .file-detail-metadata :deep(.el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell) {
         padding: 10px 12px;
+    }
+}
+@media (max-width: 540px) {
+    .link-pickers {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 8px 10px;
+    }
+    .link-content-picker {
+        display: contents;
+    }
+    .link-content-picker :deep(.el-radio-group) {
+        column-gap: 8px;
+    }
+    .link-content-picker :deep(.el-radio__label) {
+        padding-left: 5px;
     }
 }
 @media (max-width: 480px) {

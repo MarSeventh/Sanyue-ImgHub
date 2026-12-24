@@ -4,7 +4,7 @@ import Dashboard from '@/views/AdminDashBoard.vue';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 
 const files = [
-    { name: 's3.png', metadata: { Channel: 'S3', S3CdnFileUrl: 'https://cdn.example/s3.png' } },
+    { name: 's3.png', metadata: { Channel: 'S3', Description: 'A sunset', S3CdnFileUrl: 'https://cdn.example/s3.png' } },
     { name: 'tg.png', metadata: { Channel: 'TelegramNew', TgFileId: 'telegram-id' } },
     { name: 'dav.png', metadata: { Channel: 'WebDAV', WebDAVPublicUrl: 'https://dav.example/dav.png' } },
     { name: 'missing.png', metadata: { Channel: 'S3' } },
@@ -13,7 +13,7 @@ const files = [
 
 function context() {
     const vm = {
-        rootUrl: 'https://custom.example/file/', defaultUrlFormat: 'mdUrl',
+        rootUrl: 'https://custom.example/file/', defaultUrlFormat: 'mdUrl', defaultUrlDescription: 'title',
         defaultUrlContents: { telegram: 'tgId', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' },
         paginatedTableData: files, selectedFiles: [],
         $t: key => key,
@@ -44,6 +44,9 @@ beforeEach(() => {
 describe('file management copy actions', () => {
     it('persists format and channel preferences independently and restores them on page load', () => {
         Dashboard.watch.defaultUrlFormat('htmlUrl');
+        expect(Dashboard.data().defaultUrlDescription).toBe('title');
+        Dashboard.watch.defaultUrlDescription('description');
+        expect(Dashboard.data().defaultUrlDescription).toBe('description');
         Dashboard.watch.defaultUrlContents.handler({ telegram: 'tgId', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' });
         expect(Dashboard.data().defaultUrlFormat).toBe('htmlUrl');
         expect(Dashboard.data().defaultUrlContents).toEqual({ telegram: 'tgId', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' });

@@ -363,6 +363,7 @@
             :root-url="rootUrl"
             :default-format="defaultUrlFormat"
             :content-preferences="defaultUrlContents"
+            :description-preference="defaultUrlDescription"
             @download="handleDownload(detailFile?.name)"
             @tagManagement="handleTagManagement(detailFile?.name)"
             @block="handleBlock(detailFile?.name)"
@@ -452,6 +453,26 @@
                             <el-input v-model="customUrlPrefix" :placeholder="$t('settings.customPrefixPlaceholder')" class="setting-input"/>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div class="dialog-section">
+                <div class="section-header">
+                    <span class="section-title">{{ $t('settings.descriptionPreference') }}</span>
+                    <el-tooltip placement="top" effect="light">
+                        <template #content>
+                            <ul class="tooltip-help-list">
+                                <li v-for="point in $t('settings.descriptionPreferenceTooltip').split('\n')" :key="point">{{ point }}</li>
+                            </ul>
+                        </template>
+                        <font-awesome-icon icon="question-circle" class="section-help-icon"/>
+                    </el-tooltip>
+                </div>
+                <div class="section-content">
+                    <el-radio-group v-model="defaultUrlDescription" class="link-content-options" :aria-label="$t('settings.descriptionPreference')">
+                        <el-radio value="title">{{ $t('settings.linkTitle') }}</el-radio>
+                        <el-radio value="description">{{ $t('settings.linkDescription') }}</el-radio>
+                    </el-radio-group>
                 </div>
             </div>
 
@@ -577,6 +598,7 @@ data() {
         detailFile: null,
         defaultUrlFormat: linkPreferences.format,
         defaultUrlContents: linkPreferences.contents,
+        defaultUrlDescription: linkPreferences.description,
         linkContentGroups: LINK_CONTENT_GROUPS,
         linkContentLabels: LINK_CONTENT_LABELS,
         showUrlDialog: false,
@@ -815,6 +837,9 @@ watch: {
     },
     defaultUrlFormat(newFormat) {
         localStorage.setItem('defaultUrlFormat', newFormat);
+    },
+    defaultUrlDescription(value) {
+        localStorage.setItem('defaultUrlDescription', value);
     },
     defaultUrlContents: {
         handler(contents) {
@@ -2032,7 +2057,9 @@ methods: {
     },
     // 生成单个文件链接
     generateFileLink(key, metadata) {
-        return getManagementCopyLink({ name: key, metadata }, this.rootUrl, this.defaultUrlFormat, this.defaultUrlContents);
+        return getManagementCopyLink(
+            { name: key, metadata }, this.rootUrl, this.defaultUrlFormat, this.defaultUrlContents, this.defaultUrlDescription
+        );
     },
 },
 mounted() {

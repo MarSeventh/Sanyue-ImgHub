@@ -94,7 +94,12 @@
                     <el-form-item>
                         <template #label>
                             {{ $t(feature.enable) }}
-                            <el-tooltip v-if="feature.hint" :content="$t(feature.hint)" placement="top">
+                            <el-tooltip v-if="feature.hint" placement="top">
+                                <template #content>
+                                    <ul class="tooltip-help-list">
+                                        <li v-for="point in $t(feature.hint).split('\n')" :key="point">{{ point }}</li>
+                                    </ul>
+                                </template>
                                 <font-awesome-icon icon="question-circle" class="help-icon" />
                             </el-tooltip>
                         </template>
@@ -137,7 +142,12 @@
                         </el-form-item>
                         <el-form-item v-if="feature.key === 'image.description'">
                             <template #label>{{ $t('sysAI.maxDescriptionLength') }}
-                                <el-tooltip :content="$t('sysAI.descriptionLimitHint')" placement="top">
+                                <el-tooltip placement="top">
+                                    <template #content>
+                                        <ul class="tooltip-help-list">
+                                            <li v-for="point in $t('sysAI.descriptionLimitHint', settings.limits.descriptionLength).split('\n')" :key="point">{{ point }}</li>
+                                        </ul>
+                                    </template>
                                     <font-awesome-icon icon="question-circle" class="help-icon" />
                                 </el-tooltip>
                             </template>

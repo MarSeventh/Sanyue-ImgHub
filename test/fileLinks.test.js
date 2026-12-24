@@ -29,8 +29,10 @@ describe('file management link preferences', () => {
         const url = file.metadata.S3CdnFileUrl;
         const prefs = { s3: 's3CdnFileUrl' };
         expect(getManagementCopyLink(file, root, 'originUrl', prefs)).toBe(url);
-        expect(getManagementCopyLink(file, root, 'mdUrl', prefs)).toBe('![A \\[cat\\] "Tom" & \\<dog\\>](' + url + ')');
-        expect(getManagementCopyLink(file, root, 'htmlUrl', prefs)).toBe('<img src="' + url + '" alt="A [cat] &quot;Tom&quot; &amp; &lt;dog&gt;" width=100%>');
+        expect(getManagementCopyLink(file, root, 'mdUrl', prefs, 'description')).toBe('![A \\[cat\\] "Tom" & \\<dog\\>](' + url + ')');
+        expect(getManagementCopyLink(file, root, 'htmlUrl', prefs, 'description')).toBe('<img src="' + url + '" alt="A [cat] &quot;Tom&quot; &amp; &lt;dog&gt;" width=100%>');
+        expect(getManagementCopyLink(file, root, 'mdUrl', prefs)).toBe('![照片.png](' + url + ')');
+        expect(getManagementCopyLink(file, root, 'htmlUrl', prefs)).toContain('alt="照片.png"');
         expect(getManagementCopyLink(file, root, 'bbUrl', prefs)).toBe('[img]' + url + '[/img]');
     });
 
@@ -38,7 +40,7 @@ describe('file management link preferences', () => {
         localStorage.setItem('defaultUrlFormat', 'mdUrl');
         localStorage.setItem('defaultUrlContents', JSON.stringify({ telegram: 's3Location', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' }));
         expect(loadLinkPreferences(localStorage)).toEqual({
-            format: 'mdUrl', contents: { telegram: 'originUrl', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' }
+            format: 'mdUrl', description: 'title', contents: { telegram: 'originUrl', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' }
         });
         localStorage.setItem('defaultUrlContents', '{');
         expect(loadLinkPreferences(localStorage).format).toBe('mdUrl');
@@ -122,6 +124,30 @@ describe('file detail content changes', () => {
         await nextTick();
         expect(vm.selectedContent).toBe('s3CdnFileUrl');
         expect(vm.activeTab).toBe('mdUrl');
+    });
+
+    it('uses the title until a description is available and keeps overrides local to the current file', async () => {
+        const { vm, props } = mount();
+        expect(vm.selectedDescription).toBe('title');
+        props.file.metadata.Description = 'A sunset';
+        expect(vm.selectedDescription).toBe('title');
+        props.descriptionPreference = 'description';
+        await nextTick();
+        expect(vm.selectedDescription).toBe('description');
+        expect(vm.linkEntries[1].value).toContain('![A sunset]');
+        vm.selectedDescription = 'title';
+        expect(vm.linkEntries[2].value).toContain('alt="照片.png"');
+        props.modelValue = false;
+        await nextTick();
+        props.modelValue = true;
+        await nextTick();
+        expect(vm.selectedDescription).toBe('description');
+        props.descriptionPreference = 'title';
+        await nextTick();
+        vm.selectedDescription = 'description';
+        props.file = { name: 'new.jpg', metadata: { Description: 'New photo' } };
+        await nextTick();
+        expect(vm.linkEntries[1].value).toContain('![new.jpg]');
     });
 
     it('shows one field for Telegram IDs and resets temporary choices when moving to another file', async () => {

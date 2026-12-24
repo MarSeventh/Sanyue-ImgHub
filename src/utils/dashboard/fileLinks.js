@@ -32,7 +32,7 @@ export function getLinkContentGroup(metadata) {
     }
 }
 
-export function normalizeLinkPreferences(format, contents) {
+export function normalizeLinkPreferences(format, contents, description) {
     const preferences = {};
     for (const group of LINK_CONTENT_GROUPS) {
         const value = contents?.[group.key];
@@ -40,16 +40,19 @@ export function normalizeLinkPreferences(format, contents) {
     }
     return {
         format: LINK_FORMATS.includes(format) ? format : 'originUrl',
-        contents: preferences
+        contents: preferences,
+        description: description === 'description' ? 'description' : 'title'
     };
 }
 
 export function loadLinkPreferences(storage) {
     let format;
     let contents;
+    let description;
     try { format = storage.getItem('defaultUrlFormat'); } catch { /* Use defaults. */ }
     try { contents = JSON.parse(storage.getItem('defaultUrlContents')); } catch { /* Recover corrupt preferences. */ }
-    return normalizeLinkPreferences(format, contents);
+    try { description = storage.getItem('defaultUrlDescription'); } catch { /* Use defaults. */ }
+    return normalizeLinkPreferences(format, contents, description);
 }
 
 export function getAvailableLinkContents(file) {
@@ -65,7 +68,12 @@ export function getPreferredLinkContent(file, preferences) {
     return getAvailableLinkContents(file).includes(preferred) ? preferred : 'originUrl';
 }
 
-export function buildManagementFileLinks(file, rootUrl, content = 'originUrl') {
+export function getFileDescription(file) {
+    const description = file?.metadata?.Description;
+    return typeof description === 'string' ? description.trim() : '';
+}
+
+export function buildManagementFileLinks(file, rootUrl, content = 'originUrl', descriptionPreference = 'title') {
     if (!file?.name) return { content: 'originUrl', urls: {} };
     const metadata = file.metadata || {};
     const selected = getAvailableLinkContents(file).includes(content) ? content : 'originUrl';
@@ -74,7 +82,7 @@ export function buildManagementFileLinks(file, rootUrl, content = 'originUrl') {
         : metadata[CONTENT_FIELDS[selected]];
     if (selected === 'tgId') return { content: selected, urls: { tgId: url } };
     const name = metadata.FileName || file.name;
-    const alt = typeof metadata.Description === 'string' && metadata.Description.trim() || name;
+    const alt = descriptionPreference === 'description' ? getFileDescription(file) || name : name;
     const htmlAlt = alt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const markdownAlt = alt === name ? name : alt.replace(/([\\\[\]\x60*_<>])/g, '\\$1');
     return {
@@ -88,8 +96,8 @@ export function buildManagementFileLinks(file, rootUrl, content = 'originUrl') {
     };
 }
 
-export function getManagementCopyLink(file, rootUrl, format, preferences) {
+export function getManagementCopyLink(file, rootUrl, format, preferences, descriptionPreference) {
     const content = getPreferredLinkContent(file, preferences);
-    const { urls } = buildManagementFileLinks(file, rootUrl, content);
+    const { urls } = buildManagementFileLinks(file, rootUrl, content, descriptionPreference);
     return urls.tgId || urls[format] || urls.originUrl || '';
 }
