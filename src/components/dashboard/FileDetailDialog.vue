@@ -1,58 +1,47 @@
 <template>
     <el-dialog :title="$t('fileDetail.title')" v-model="visible" :width="dialogWidth" class="file-detail-dialog" @open="resetDetailView" @opened="handleDetailOpened">
         <div ref="detailStart" class="detail-actions">
-            <div v-if="!isEditing" class="detail-toolbar" @mouseleave="actionsHovered = false">
-                <div
-                    id="file-detail-extra-actions"
-                    class="detail-secondary-actions"
-                    :class="{ 'is-expanded': actionsExpanded }"
-                    :style="{ '--secondary-actions-width': `${secondaryWidth}px` }"
-                    :aria-hidden="!actionsExpanded"
-                    :inert="!actionsExpanded"
-                >
-                    <div ref="secondaryContent" class="detail-secondary-content">
-                        <el-button type="primary" @click="$emit('tagManagement')" round size="small" class="detail-action">
-                            <font-awesome-icon icon="tags" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.tags') }}
+            <template v-if="!isEditing">
+                <el-dropdown :key="file?.name" trigger="click" placement="bottom-start" :show-arrow="false"
+                    :max-height="340" @command="runTool">
+                    <el-button class="toolbox-trigger">
+                        <font-awesome-icon icon="th-large" />{{ $t('fileDetail.toolbox') }}
+                        <font-awesome-icon icon="chevron-down" class="toolbox-arrow" />
+                    </el-button>
+                    <template #dropdown>
+                        <el-dropdown-menu class="file-toolbox">
+                            <el-dropdown-item v-for="tool in tools" :key="tool.id" :command="tool.id"
+                                :divided="tool.divided" :disabled="tool.disabled">
+                                <font-awesome-icon :icon="tool.icon" class="tool-icon" />
+                                {{ $t('fileDetail.' + tool.label) }}
+                            </el-dropdown-item>
+                        </el-dropdown-menu>
+                    </template>
+                </el-dropdown>
+                <div class="detail-shortcuts">
+                    <el-tooltip :content="$t('fileDetail.download')" placement="top">
+                        <el-button text :aria-label="$t('fileDetail.download')" @click="$emit('download')">
+                            <font-awesome-icon icon="download" />
                         </el-button>
-                        <el-button type="primary" @click="$emit('block')" round size="small" class="detail-action">
-                            <font-awesome-icon icon="ban" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.blacklist') }}
+                    </el-tooltip>
+                    <el-tooltip :content="$t('fileDetail.edit')" placement="top">
+                        <el-button text :aria-label="$t('fileDetail.edit')" @click="startEdit">
+                            <font-awesome-icon icon="edit" />
                         </el-button>
-                        <el-button type="primary" @click="$emit('white')" round size="small" class="detail-action">
-                            <font-awesome-icon icon="shield-alt" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.whitelist') }}
+                    </el-tooltip>
+                    <el-tooltip :content="$t('fileDetail.deleteBtn')" placement="top">
+                        <el-button text type="danger" :aria-label="$t('fileDetail.deleteBtn')" @click="$emit('delete')">
+                            <font-awesome-icon icon="trash-alt" />
                         </el-button>
-                        <el-button type="info" @click="openRenameDialog()" round size="small" class="detail-action">
-                            <font-awesome-icon icon="i-cursor" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.rename') }}
-                        </el-button>
-                    </div>
+                    </el-tooltip>
                 </div>
-                <el-button
-                    circle size="small" class="detail-action detail-actions-toggle"
-                    :type="actionsPinned ? 'primary' : 'default'"
-                    :aria-label="$t(actionsPinned ? 'fileDetail.collapseActions' : 'fileDetail.expandActions')"
-                    :aria-expanded="actionsExpanded"
-                    :aria-pressed="actionsPinned"
-                    aria-controls="file-detail-extra-actions"
-                    @mouseenter="actionsHovered = true"
-                    @click="toggleActions"
-                >
-                    <font-awesome-icon icon="chevron-left" :class="{ 'actions-arrow-expanded': actionsExpanded }"/>
+            </template>
+            <template v-else>
+                <el-button :disabled="editSaving" @click="cancelEdit">{{ $t('fileDetail.cancel') }}</el-button>
+                <el-button type="primary" :loading="editSaving" :disabled="metadataSaving && !editSaving" @click="saveMetadata()">
+                    {{ $t('fileDetail.save') }}
                 </el-button>
-                <el-button type="primary" @click="$emit('download')" round size="small" class="detail-action">
-                    <font-awesome-icon icon="download" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.download') }}
-                </el-button>
-                <el-button type="warning" @click="startEdit()" round size="small" class="detail-action">
-                    <font-awesome-icon icon="edit" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.edit') }}
-                </el-button>
-                <el-button type="danger" @click="$emit('delete')" round size="small" class="detail-action">
-                    <font-awesome-icon icon="trash-alt" style="margin-right: 3px;"></font-awesome-icon> {{ $t('fileDetail.deleteBtn') }}
-                </el-button>
-            </div>
-            <el-button type="success" @click="saveMetadata()" round size="small" class="detail-action" v-if="isEditing" :loading="editSaving" :disabled="metadataSaving && !editSaving">
-                <font-awesome-icon icon="save" style="margin-right: 3px;" v-if="!editSaving"></font-awesome-icon> {{ $t('fileDetail.save') }}
-            </el-button>
-            <el-button @click="cancelEdit()" round size="small" class="detail-action" v-if="isEditing">
-                {{ $t('fileDetail.cancel') }}
-            </el-button>
+            </template>
         </div>
         <div class="link-section">
             <el-tabs v-model="activeTab">
@@ -83,6 +72,7 @@
                         v-else-if="isImage && !previewFailed"
                         :key="`image:${fileLink}`"
                         :src="fileLink"
+                        :alt="file.metadata?.Description || file.metadata?.FileName || file.name"
                         :preview-src-list="[fileLink]"
                         :preview-teleported="true"
                         fit="contain"
@@ -164,8 +154,17 @@
                     </div>
                     <span v-else style="color: var(--el-text-color-secondary);">{{ $t('fileDetail.noTags') }}</span>
                 </el-descriptions-item>
+                <el-descriptions-item v-if="isImage && (isEditing || file.metadata?.Description)"
+                    :label="$t('sysAI.description')" :span="descColumn">
+                    <el-input v-if="isEditing" v-model="editForm.Description" type="textarea" :disabled="editSaving"
+                        :autosize="{ minRows: 2, maxRows: 5 }" :placeholder="$t('fileDetail.descriptionPlaceholder')"
+                        :aria-label="$t('sysAI.description')" :maxlength="descriptionLimit" show-word-limit />
+                    <span v-else>{{ file.metadata.Description }}</span>
+                </el-descriptions-item>
             </el-descriptions>
         </div>
+        <ImageTextDialog v-if="imageTask" :file="file" :feature="imageTask" :saving="editSaving" :description-limit="descriptionLimit"
+            @save="saveMetadata" @close="imageTask = ''" />
         <!-- 重命名弹窗 -->
         <el-dialog
             v-model="showRenameDialog"
@@ -192,10 +191,11 @@
 </template>
 
 <script>
+import ImageTextDialog from './ImageTextDialog.vue';
+import { apiJSON, aiErrorText, supportsImageAnalysis } from '@/utils/ai';
 import { useExpiryClock } from '@/utils/dashboard/useExpiryClock';
 import { toast } from '@/utils/toast';
-import { ref } from 'vue';
-import { useElementSize, useWindowSize } from '@vueuse/core';
+import { useWindowSize } from '@vueuse/core';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFileId } from '@/utils/fileIdValidator';
@@ -206,12 +206,11 @@ import { formatExpiresAt, getExpiresAt, isExpired, isFileExpirySupported } from 
 
 export default {
     name: 'FileDetailDialog',
+    components: { ImageTextDialog },
     setup() {
         const { width: viewportWidth } = useWindowSize();
-        const secondaryContent = ref(null);
-        const { width: secondaryWidth } = useElementSize(secondaryContent);
         const detailMotion = createDetailPreviewMotion();
-        return { viewportWidth, secondaryContent, secondaryWidth, detailMotion, expiryNow: useExpiryClock() };
+        return { viewportWidth, detailMotion, expiryNow: useExpiryClock() };
     },
     props: {
         modelValue: { type: Boolean, default: false },
@@ -227,8 +226,6 @@ export default {
             this.dialogOpened = false;
             this.detailMotion.cancel();
             this.contentOverride = null;
-            this.actionsHovered = false;
-            this.actionsPinned = false;
             if (val) {
                 this.activeFormat = this.defaultFormat;
                 // 同一媒体重开时保留已知尺寸；缓存图片不会保证再次触发 load。
@@ -237,18 +234,19 @@ export default {
                 this.resetDetailView();
             }
             if (!val) {
-                // 关闭弹窗时退出编辑状态
                 this.isEditing = false;
+                this.imageTask = '';
                 this.resetExpiryEdit();
             }
         },
         'file.name'() {
+            this.isEditing = false;
+            this.imageTask = '';
+            if (this.visible && this.dialogOpened) this.loadImageFeatures();
             // 切换文件时放弃上一个文件的有效期编辑，进行中的保存结果不再影响当前文件
             this.resetExpiryEdit();
             this.resetPreview();
             this.contentOverride = null;
-            this.actionsHovered = false;
-            this.actionsPinned = false;
             this.activeFormat = this.defaultFormat;
             if (this.visible) this.resetDetailView();
         },
@@ -272,11 +270,12 @@ export default {
             mediaReady: false,
             dialogOpened: false,
             loadedMediaSize: null,
-            actionsHovered: false,
-            actionsPinned: false,
             activeFormat: this.defaultFormat,
             isEditing: false,
+            imageFeatures: null,
+            imageTask: '',
             editForm: {
+                Description: '',
                 FileName: '',
                 FileType: ''
             },
@@ -299,8 +298,24 @@ export default {
         }
     },
     computed: {
-        actionsExpanded() {
-            return this.actionsHovered || this.actionsPinned;
+        descriptionLimit() {
+            return this.imageFeatures?.maxDescriptionLength ?? 50;
+        },
+        tools() {
+            const tools = [];
+            if (this.canAnalyze && this.imageFeatures?.description) {
+                tools.push({ id: 'description', label: 'generateDescription', icon: 'image', disabled: this.metadataSaving });
+            }
+            if (this.canAnalyze && this.imageFeatures?.ocr) {
+                tools.push({ id: 'ocr', label: 'ocr', icon: 'file-alt' });
+            }
+            tools.push(
+                { id: 'tagManagement', label: 'tags', icon: 'tags', divided: tools.length > 0 },
+                { id: 'rename', label: 'rename', icon: 'i-cursor' },
+                { id: 'block', label: 'blacklist', icon: 'ban', divided: true },
+                { id: 'white', label: 'whitelist', icon: 'shield-alt' }
+            );
+            return tools;
         },
         activeTab: {
             get() {
@@ -367,6 +382,9 @@ export default {
         },
         isImage() {
             return isImageFile(this.file);
+        },
+        canAnalyze() {
+            return !this.fileExpired && supportsImageAnalysis(this.file);
         },
         // 当前文件是否有进行中的 metadata 保存
         metadataSaving() {
@@ -453,6 +471,7 @@ export default {
     methods: {
         handleDetailOpened() {
             this.dialogOpened = true;
+            this.loadImageFeatures();
             return this.resetDetailView();
         },
         resetDetailView() {
@@ -492,9 +511,10 @@ export default {
             this.mediaReady = false;
             this.previewFailed = true;
         },
-        toggleActions() {
-            this.actionsPinned = !this.actionsPinned;
-            this.actionsHovered = false;
+        runTool(command) {
+            if (command === 'description' || command === 'ocr') this.imageTask = command;
+            else if (command === 'rename') this.openRenameDialog();
+            else this.$emit(command);
         },
         contentLabel(content) {
             if (content === 'originUrl' && this.file?.metadata?.Channel === 'External') return this.$t('settings.externalLink');
@@ -517,27 +537,39 @@ export default {
                 window.open(this.fileLink, '_blank');
             }
         },
+        async loadImageFeatures() {
+            if (this.imageFeatures || !this.isImage || this.fileExpired) return;
+            try {
+                this.imageFeatures = await apiJSON('/api/manage/ai/images');
+            } catch {
+                // 功能开关读取失败时仍可浏览和编辑文件，下次打开详情时重试。
+            }
+        },
         startEdit() {
+            this.editForm.Description = this.file?.metadata?.Description || '';
             this.editForm.FileName = this.file?.metadata?.FileName || '';
             this.editForm.FileType = this.file?.metadata?.FileType || '';
             this.isEditing = true;
         },
         cancelEdit() {
             this.isEditing = false;
-            this.editForm.FileName = this.file?.metadata?.FileName || '';
-            this.editForm.FileType = this.file?.metadata?.FileType || '';
         },
-        async saveMetadata() {
+        async saveMetadata(generated) {
             const fileId = this.file.name;
             if (this.metadataSavingIds[fileId]) return;
+            const fields = generated || { FileName: this.editForm.FileName, FileType: this.editForm.FileType };
+            if (!generated && this.isImage && this.editForm.Description !== (this.file.metadata?.Description || '')) {
+                fields.Description = this.editForm.Description;
+            }
             this.metadataSavingIds[fileId] = 'fields';
             try {
-                const response = await fetchWithAuth(`/api/manage/metadata/${fileId}`, {
+                const path = fileId.split('/').map(encodeURIComponent).join('/');
+                const response = await fetchWithAuth(`/api/manage/metadata/${path}`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ FileName: this.editForm.FileName, FileType: this.editForm.FileType })
+                    body: JSON.stringify(fields)
                 });
 
                 requireOk(response, { allowBusinessErrors: true });
@@ -546,10 +578,14 @@ export default {
                     // 返回时如果已切换到其他文件，只同步列表数据并在提示中注明文件，不改动当前文件的编辑状态
                     const isCurrent = this.file?.name === fileId;
                     toast.success(isCurrent ? this.$t('fileDetail.metadataSaved') : `${fileId}: ${this.$t('fileDetail.metadataSaved')}`);
-                    if (isCurrent) this.isEditing = false;
+                    if (isCurrent) {
+                        this.isEditing = false;
+                        this.imageTask = '';
+                    }
                     this.$emit('metadataUpdated', fileId, data.metadata);
                 } else {
                     const error = await response.json().catch(() => ({}));
+                    if (error.error?.code) throw new Error(aiErrorText(error.error, this.$t, this.$te));
                     throw new Error(error.message || this.$t('fileDetail.metadataSaveFailed'));
                 }
             } catch (error) {
@@ -711,55 +747,34 @@ export default {
     font-size: 12px;
     line-height: 1.6;
 }
-.detail-actions {
-    display: flex;
-    justify-content: right;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-.detail-toolbar,
-.detail-secondary-content {
+.detail-actions,
+.detail-shortcuts {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 8px;
-    max-width: 100%;
+    gap: 6px;
 }
-.detail-secondary-actions {
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    visibility: hidden;
-    overflow: hidden;
-    transition: max-width 260ms cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 180ms ease, visibility 0s 260ms;
+.detail-actions { margin-bottom: 8px; }
+.detail-actions .el-dropdown { margin-right: auto; }
+.detail-actions .el-button { margin-left: 0; border-radius: 8px; }
+.toolbox-trigger { padding-inline: 12px; }
+.toolbox-trigger svg { margin-right: 7px; }
+.toolbox-trigger .toolbox-arrow {
+    margin: 0 0 0 9px;
+    font-size: 10px;
+    transition: transform 180ms ease;
 }
-.detail-secondary-actions.is-expanded {
-    max-width: var(--secondary-actions-width);
-    opacity: 1;
-    visibility: visible;
-    transition-delay: 0s;
+.toolbox-trigger[aria-expanded="true"] .toolbox-arrow { transform: rotate(180deg); }
+.tool-icon {
+    width: 16px;
+    margin-right: 10px;
+    color: var(--el-text-color-secondary);
 }
-.detail-secondary-content {
-    /* Keep the content against the arrow while its container opens to the left. */
-    justify-self: end;
-    width: max-content;
-    max-width: none;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    flex-wrap: nowrap;
-}
-.detail-actions-toggle svg {
-    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.actions-arrow-expanded {
-    transform: scaleX(-1);
-}
-.detail-action {
-    margin-left: 0 !important;
+.detail-shortcuts .el-button {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 15px;
 }
 .detail-body-layout {
     --detail-content-radius: 12px;
@@ -1017,48 +1032,22 @@ export default {
     .video-preview {
         max-height: 300px;
     }
-    .detail-secondary-actions {
-        display: grid;
-        order: 1;
-        flex-basis: 100%;
-        max-width: 100%;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 0fr;
-        margin-top: 0;
-        transform: translateY(-4px);
-        transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
-            margin-top 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease,
-            transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 260ms;
-    }
-    .detail-secondary-actions.is-expanded {
-        max-width: 100%;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 1fr;
-        margin-top: 8px;
-        transform: translateY(0);
-        transition-delay: 0s;
-    }
-    .detail-secondary-content {
-        justify-self: stretch;
-        width: auto;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-    .detail-toolbar {
-        width: 100%;
-        justify-content: center;
-        row-gap: 0;
-    }
-    .detail-actions {
-        justify-content: center;
-    }
+    .detail-shortcuts { gap: 2px; }
     .file-detail-metadata :deep(.el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell) {
         padding: 10px 12px;
     }
 }
+@media (max-width: 480px) {
+    .link-section :deep(.el-tabs__item) {
+        padding-inline: clamp(4px, 5vw - 12px, 12px);
+        font-size: 13px;
+    }
+    .file-detail-metadata :deep(.el-descriptions__label) {
+        width: 100px !important;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
-    .detail-secondary-actions,
-    .detail-actions-toggle svg,
+    .toolbox-trigger .toolbox-arrow,
     .preview-content > .image-preview,
     .preview-content > .video-preview,
     .preview-content > .audio-preview,

@@ -109,7 +109,7 @@
 
 <script>
 import { useMediaQuery } from '@vueuse/core';
-import { apiJSON, aiErrorText } from '@/utils/aiTags';
+import { apiJSON, aiErrorText } from '@/utils/ai';
 import { newId, providerProtocols, testConnection } from './aiProvider';
 import AIModelPicker from './AIModelPicker.vue';
 

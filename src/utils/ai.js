@@ -3,6 +3,11 @@ import fetchWithAuth from '@/utils/fetchWithAuth';
 import { GENERIC_FILE_TYPES, getFileMimeType, normalizeMimeType } from '@/utils/mimeTypes';
 
 export const MAX_PREVIEW_BYTES = 256 * 1024;
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
+export function supportsImageAnalysis(file) {
+    return IMAGE_TYPES.has(normalizeMimeType(getFileMimeType(file)));
+}
+
 const MAX_ORIGINAL_BYTES = 20 * 1024 * 1024;
 function checkAbort(signal) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -59,12 +64,12 @@ export async function apiJSON(url, options = {}) {
     return data;
 }
 
-export async function makeImagePreview(file, signal) {
+export async function makeImagePreview(file, signal, { ocr = false } = {}) {
     checkAbort(signal);
     const resolvedType = normalizeMimeType(getFileMimeType(file));
     // Unknown historical names may still resolve to images when fetched/decoded.
     const type = GENERIC_FILE_TYPES.has(resolvedType) ? '' : resolvedType;
-    if (type && !['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'].includes(type)) throw new Error('UNSUPPORTED_IMAGE');
+    if (type && !IMAGE_TYPES.has(type)) throw new Error('UNSUPPORTED_IMAGE');
     if (Number(file.metadata?.FileSizeBytes) > MAX_ORIGINAL_BYTES) throw new Error('IMAGE_TOO_LARGE');
     const path = file.name.split('/').map(encodeURIComponent).join('/');
     const response = await fetchWithAuth(`/file/${path}`, { signal });
@@ -110,16 +115,18 @@ export async function makeImagePreview(file, signal) {
         const height = image.height || image.naturalHeight;
         if (!width || !height) throw new Error('UNSUPPORTED_IMAGE');
         const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 768 / Math.max(width, height));
+        // OCR 需要保留截图里的小字，标签和描述继续使用轻量预览。
+        const scale = Math.min(1, (ocr ? 2048 : 768) / Math.max(width, height));
         canvas.width = Math.max(1, Math.round(width * scale));
         canvas.height = Math.max(1, Math.round(height * scale));
         const context = canvas.getContext('2d');
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        for (const quality of [0.8, 0.6, 0.4]) {
+        for (const quality of ocr ? [0.92, 0.8, 0.65, 0.5] : [0.8, 0.6, 0.4]) {
             checkAbort(signal);
             const preview = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+            if (ocr && preview && preview.size <= 1024 * 1024) return preview;
             if (preview && preview.size <= MAX_PREVIEW_BYTES && (preview.size <= 128 * 1024 || quality === 0.4)) return preview;
         }
         throw new Error('PREVIEW_TOO_LARGE');
@@ -130,6 +137,35 @@ export async function makeImagePreview(file, signal) {
         image?.close?.();
         if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
+}
+
+async function requestImages(prepared, feature, signal) {
+    const form = new FormData();
+    form.append('items', JSON.stringify(prepared.map(item => ({ fileId: item.file.name }))));
+    prepared.forEach((item, index) => form.append(`image${index}`, item.image, 'preview.jpg'));
+    const url = feature === 'tags' ? '/api/manage/ai/tags' : `/api/manage/ai/images?feature=${feature}`;
+    const data = await apiJSON(url, { method: 'POST', body: form, signal });
+    checkAbort(signal);
+    if (!Array.isArray(data.results) || data.results.length !== prepared.length) throw new Error('INVALID_RESPONSE');
+    for (const [index, result] of data.results.entries()) {
+        if (!result || result.fileId !== prepared[index].file.name) throw new Error('INVALID_RESPONSE');
+        if (result.error) continue;
+        if (!/^[a-f0-9]{64}$/.test(result.sourceIdentity)) throw new Error('INVALID_RESPONSE');
+        if (feature === 'tags') {
+            if (!Array.isArray(result.tags) || result.tags.some(tag => typeof tag !== 'string')) throw new Error('INVALID_RESPONSE');
+        } else if (typeof result[feature === 'ocr' ? 'text' : 'description'] !== 'string') {
+            throw new Error('INVALID_RESPONSE');
+        }
+    }
+    return data;
+}
+
+export async function recognizeImage(file, feature, signal) {
+    const image = await makeImagePreview(file, signal, { ocr: feature === 'ocr' });
+    checkAbort(signal);
+    const { results } = await requestImages([{ file, image }], feature, signal);
+    if (results[0].error) throw results[0].error;
+    return results[0];
 }
 
 export async function generateTagSuggestions(files, { signal, batchSize = 3, onResult, prepare = makeImagePreview } = {}) {
@@ -149,17 +185,8 @@ export async function generateTagSuggestions(files, { signal, batchSize = 3, onR
         }
         checkAbort(signal);
         if (!prepared.length) continue;
-        const form = new FormData();
-        form.append('items', JSON.stringify(prepared.map(item => ({ fileId: item.file.name }))));
-        prepared.forEach((item, index) => form.append(`image${index}`, item.image, 'preview.jpg'));
         try {
-            const data = await apiJSON('/api/manage/ai/tags', { method: 'POST', body: form, signal });
-            checkAbort(signal);
-            if (!Array.isArray(data.results) || data.results.length !== prepared.length) throw new Error('INVALID_RESPONSE');
-            for (let index = 0; index < prepared.length; index++) {
-                const result = data.results[index];
-                if (!result || result.fileId !== prepared[index].file.name || (!result.error && (!Array.isArray(result.tags) || result.tags.some(tag => typeof tag !== 'string') || !/^[a-f0-9]{64}$/.test(result.sourceIdentity)))) throw new Error('INVALID_RESPONSE');
-            }
+            const data = await requestImages(prepared, 'tags', signal);
             for (const result of data.results) { results.push(result); onResult?.(result); }
         } catch (error) {
             if (signal?.aborted || error.name === 'AbortError') throw error;

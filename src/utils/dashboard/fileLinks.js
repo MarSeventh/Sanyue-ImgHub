@@ -74,12 +74,15 @@ export function buildManagementFileLinks(file, rootUrl, content = 'originUrl') {
         : metadata[CONTENT_FIELDS[selected]];
     if (selected === 'tgId') return { content: selected, urls: { tgId: url } };
     const name = metadata.FileName || file.name;
+    const alt = typeof metadata.Description === 'string' && metadata.Description.trim() || name;
+    const htmlAlt = alt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const markdownAlt = alt === name ? name : alt.replace(/([\\\[\]\x60*_<>])/g, '\\$1');
     return {
         content: selected,
         urls: {
             originUrl: url,
-            mdUrl: `![${name}](${url})`,
-            htmlUrl: `<img src="${url}" alt="${name}" width=100%>`,
+            mdUrl: `![${markdownAlt}](${url})`,
+            htmlUrl: `<img src="${url}" alt="${htmlAlt}" width=100%>`,
             bbUrl: `[img]${url}[/img]`
         }
     };

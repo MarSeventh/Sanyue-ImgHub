@@ -24,6 +24,16 @@ const webdav = { name: 'wd.png', metadata: { Channel: 'WebDAV', WebDAVPublicUrl:
 beforeEach(() => localStorage.clear());
 
 describe('file management link preferences', () => {
+    it('uses descriptions as escaped alt text without changing the link source or raw formats', () => {
+        const file = { ...s3, metadata: { ...s3.metadata, Description: 'A [cat] "Tom" & <dog>' } };
+        const url = file.metadata.S3CdnFileUrl;
+        const prefs = { s3: 's3CdnFileUrl' };
+        expect(getManagementCopyLink(file, root, 'originUrl', prefs)).toBe(url);
+        expect(getManagementCopyLink(file, root, 'mdUrl', prefs)).toBe('![A \\[cat\\] "Tom" & \\<dog\\>](' + url + ')');
+        expect(getManagementCopyLink(file, root, 'htmlUrl', prefs)).toBe('<img src="' + url + '" alt="A [cat] &quot;Tom&quot; &amp; &lt;dog&gt;" width=100%>');
+        expect(getManagementCopyLink(file, root, 'bbUrl', prefs)).toBe('[img]' + url + '[/img]');
+    });
+
     it('restores independent format and per-channel contents, rejecting invalid combinations', () => {
         localStorage.setItem('defaultUrlFormat', 'mdUrl');
         localStorage.setItem('defaultUrlContents', JSON.stringify({ telegram: 's3Location', s3: 's3CdnFileUrl', webdav: 'webdavPublicUrl' }));
@@ -142,22 +152,17 @@ describe('file detail content changes', () => {
         expect(vm.linkEntries[0].value).toBe(`${root}wd.png`);
     });
 
-    it('keeps hover expansion temporary, pins it on click, and resets when the dialog reopens', async () => {
+    it('shows only available image tools and discards the result when switching files', async () => {
         const { vm, props } = mount();
-        expect(vm.actionsExpanded).toBe(false);
-        vm.actionsHovered = true;
-        expect(vm.actionsExpanded).toBe(true);
-        vm.actionsHovered = false;
-        expect(vm.actionsExpanded).toBe(false);
-        vm.actionsHovered = true;
-        vm.toggleActions();
-        vm.actionsHovered = false;
-        expect(vm.actionsExpanded).toBe(true);
-        props.modelValue = false;
+        vm.imageFeatures = { description: true, ocr: false, maxDescriptionLength: 40 };
+        expect(vm.tools.map(tool => tool.id)).toEqual(['description', 'tagManagement', 'rename', 'block', 'white']);
+        expect(vm.descriptionLimit).toBe(40);
+        vm.runTool('description');
+        expect(vm.imageTask).toBe('description');
+        props.file = { name: 'note.txt', metadata: { FileType: 'text/plain' } };
         await nextTick();
-        props.modelValue = true;
-        await nextTick();
-        expect(vm.actionsExpanded).toBe(false);
+        expect(vm.imageTask).toBe('');
+        expect(vm.tools.map(tool => tool.id)).toEqual(['tagManagement', 'rename', 'block', 'white']);
     });
 
     it('updates dialog width and table columns when an open dialog crosses the mobile breakpoint', async () => {

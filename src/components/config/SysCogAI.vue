@@ -10,8 +10,8 @@
                     <div class="provider-toolbar">
                         <span>{{ $t('sysAI.providers') }}</span>
                         <el-button type="primary" plain size="small" :disabled="busy || settings.providers.length >= settings.limits.providers"
-                            @click="editProvider()">
-                            <font-awesome-icon icon="plus" />{{ $t('sysAI.addProvider') }}
+                            :aria-label="$t('sysAI.addProvider')" @click="editProvider()">
+                            <font-awesome-icon icon="plus" />{{ $t('common.add') }}
                         </el-button>
                     </div>
                     <div v-if="settings.providers.length" class="provider-grid">
@@ -88,82 +88,101 @@
                 </el-collapse>
             </el-form>
 
-            <h3 class="first-title">{{ $t('sysAI.tagging') }}</h3>
-            <el-form label-width="120px" :disabled="saving">
-                <el-form-item :label="$t('sysAI.enableTagging')">
-                    <el-switch v-model="tagging.enabled" />
-                </el-form-item>
-                <el-form-item class="with-actions">
-                    <template #label>
-                        {{ $t('sysAI.models') }}
-                        <el-tooltip placement="top">
-                            <template #content>
-                                <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.visionHint').split('\n')" :key="point">{{ point }}</li></ul>
-                            </template>
-                            <font-awesome-icon icon="question-circle" class="help-icon" />
-                        </el-tooltip>
-                    </template>
-                    <AIModelSelect v-model="tagging.modelId" :groups="visionGroups" :follow-label="followLabel"
-                        :empty-text="$t('sysAI.noVision')" :busy="busy" :testing="testing === 'tagging'"
-                        :testable="!!taggingModel" @test="testModel('tagging', taggingModel)" />
-                    <div v-if="settings.enabled && tagging.enabled && !taggingModel" class="model-warning">
-                        {{ taggingWarning }}
-                    </div>
-                </el-form-item>
-                <el-form-item>
-                    <template #label>{{ $t('sysAI.autoTagOnUpload') }}
-                        <el-tooltip placement="top">
-                            <template #content>
-                                <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.autoTagOnUploadHint').split('\n')" :key="point">{{ point }}</li></ul>
-                            </template>
-                            <font-awesome-icon icon="question-circle" class="help-icon" />
-                        </el-tooltip>
-                    </template>
-                    <el-switch v-model="tagging.autoTagOnUpload" :disabled="!tagging.enabled" />
-                </el-form-item>
-                <el-form-item :label="$t('sysAI.language')">
-                    <el-select v-model="tagging.language">
-                        <el-option label="简体中文" value="zh-CN" />
-                        <el-option label="English" value="en" />
-                    </el-select>
-                </el-form-item>
-                <el-form-item>
-                    <template #label>{{ $t('sysAI.maxTags') }}
-                        <el-tooltip :content="$t('sysAI.maxTagsHint')" placement="top">
-                            <font-awesome-icon icon="question-circle" class="help-icon" />
-                        </el-tooltip>
-                    </template>
-                    <el-input-number v-model="tagging.maxTags" :min="1" :max="10" />
-                </el-form-item>
-                <el-form-item>
-                    <template #label>{{ $t('sysAI.vocabulary') }}
-                        <el-tooltip :content="$t('sysAI.vocabularyHint')" placement="top">
-                            <font-awesome-icon icon="question-circle" class="help-icon" />
-                        </el-tooltip>
-                    </template>
-                    <el-input v-model="vocabulary" type="textarea" :autosize="{ minRows: 1, maxRows: 5 }" />
-                </el-form-item>
-                <el-collapse>
-                    <el-collapse-item>
-                        <template #title>
-                            {{ $t('sysAI.tagPrompt') }}
-                            <el-tooltip placement="top">
-                                <template #content>{{ $t('sysAI.promptHint') }} <code v-pre>{language} {maxTags} {preferredTags}</code></template>
-                                <font-awesome-icon icon="question-circle" class="help-icon" @click.stop />
+            <template v-for="feature in features" :key="feature.key">
+                <h3 class="first-title">{{ $t(feature.title) }}</h3>
+                <el-form label-width="120px" :disabled="saving">
+                    <el-form-item>
+                        <template #label>
+                            {{ $t(feature.enable) }}
+                            <el-tooltip v-if="feature.hint" :content="$t(feature.hint)" placement="top">
+                                <font-awesome-icon icon="question-circle" class="help-icon" />
                             </el-tooltip>
                         </template>
-                        <div class="prompt">
-                            <el-input v-model="prompt" type="textarea" :rows="7" maxlength="8000" show-word-limit :aria-label="$t('sysAI.tagPrompt')" />
-                            <el-tooltip :content="$t('sysAI.resetPrompt')" placement="top">
-                                <el-button plain circle :aria-label="$t('sysAI.resetPrompt')" :disabled="prompt === defaultPrompt"
-                                    @click="prompt = defaultPrompt">
-                                    <font-awesome-icon icon="redo" flip="horizontal" />
-                                </el-button>
-                            </el-tooltip>
-                        </div>
-                    </el-collapse-item>
-                </el-collapse>
-            </el-form>
+                        <el-switch v-model="feature.options.enabled" />
+                    </el-form-item>
+                    <template v-if="feature.options.enabled">
+                        <el-form-item class="with-actions">
+                            <template #label>
+                                {{ $t('sysAI.models') }}
+                                <el-tooltip placement="top">
+                                    <template #content>
+                                        <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.visionHint').split('\n')" :key="point">{{ point }}</li></ul>
+                                    </template>
+                                    <font-awesome-icon icon="question-circle" class="help-icon" />
+                                </el-tooltip>
+                            </template>
+                            <AIModelSelect v-model="feature.options.modelId" :groups="visionGroups" :follow-label="followLabel"
+                                :empty-text="$t('sysAI.noVision')" :busy="busy" :testing="testing === feature.key"
+                                :testable="!!feature.model" @test="testModel(feature.key, feature.model)" />
+                            <div v-if="settings.enabled && !feature.model" class="model-warning">
+                                {{ feature.warning }}
+                            </div>
+                        </el-form-item>
+                        <el-form-item v-if="feature.auto">
+                            <template #label>{{ $t('sysAI.' + feature.auto) }}
+                                <el-tooltip placement="top">
+                                    <template #content>
+                                        <ul class="tooltip-help-list"><li v-for="point in $t('sysAI.' + feature.auto + 'Hint').split('\n')" :key="point">{{ point }}</li></ul>
+                                    </template>
+                                    <font-awesome-icon icon="question-circle" class="help-icon" />
+                                </el-tooltip>
+                            </template>
+                            <el-switch v-model="feature.options[feature.auto]" />
+                        </el-form-item>
+                        <el-form-item v-if="feature.language" :label="$t(feature.language)">
+                            <el-select v-model="feature.options.language">
+                                <el-option label="简体中文" value="zh-CN" />
+                                <el-option label="English" value="en" />
+                            </el-select>
+                        </el-form-item>
+                        <el-form-item v-if="feature.key === 'image.description'">
+                            <template #label>{{ $t('sysAI.maxDescriptionLength') }}
+                                <el-tooltip :content="$t('sysAI.descriptionLimitHint')" placement="top">
+                                    <font-awesome-icon icon="question-circle" class="help-icon" />
+                                </el-tooltip>
+                            </template>
+                            <el-input-number v-model="feature.options.maxLength"
+                                :min="settings.limits.descriptionLength.min" :max="settings.limits.descriptionLength.max" />
+                        </el-form-item>
+                        <el-form-item v-if="feature.key === 'image.tags'">
+                            <template #label>{{ $t('sysAI.maxTags') }}
+                                <el-tooltip :content="$t('sysAI.maxTagsHint')" placement="top">
+                                    <font-awesome-icon icon="question-circle" class="help-icon" />
+                                </el-tooltip>
+                            </template>
+                            <el-input-number v-model="feature.options.maxTags" :min="1" :max="10" />
+                        </el-form-item>
+                        <el-form-item v-if="feature.key === 'image.tags'">
+                            <template #label>{{ $t('sysAI.vocabulary') }}
+                                <el-tooltip :content="$t('sysAI.vocabularyHint')" placement="top">
+                                    <font-awesome-icon icon="question-circle" class="help-icon" />
+                                </el-tooltip>
+                            </template>
+                            <el-input v-model="vocabulary" type="textarea" :autosize="{ minRows: 1, maxRows: 5 }" />
+                        </el-form-item>
+                        <el-collapse>
+                            <el-collapse-item>
+                                <template #title>
+                                    {{ $t(feature.promptTitle) }}
+                                    <el-tooltip v-if="feature.variables" placement="top">
+                                        <template #content>{{ $t('sysAI.promptHint') }} <code>{{ feature.variables }}</code></template>
+                                        <font-awesome-icon icon="question-circle" class="help-icon" @click.stop />
+                                    </el-tooltip>
+                                </template>
+                                <div class="prompt">
+                                    <el-input v-model="prompts[feature.key]" type="textarea" :rows="7" maxlength="8000" show-word-limit :aria-label="$t(feature.promptTitle)" />
+                                    <el-tooltip :content="$t('sysAI.resetPrompt')" placement="top">
+                                        <el-button plain circle :aria-label="$t('sysAI.resetPrompt')" :disabled="prompts[feature.key] === feature.defaultPrompt"
+                                            @click="prompts[feature.key] = feature.defaultPrompt">
+                                            <font-awesome-icon icon="redo" flip="horizontal" />
+                                        </el-button>
+                                    </el-tooltip>
+                                </div>
+                            </el-collapse-item>
+                        </el-collapse>
+                    </template>
+                </el-form>
+            </template>
             <FloatingSaveButton :show="!dialogOpen" :loading="saving" :dirty="hasUnsavedChanges" @click="save" />
         </div>
         <el-alert v-else-if="loadError" :title="loadError" type="error" :closable="false" />
@@ -177,9 +196,22 @@ import AIProviderDialog from './AIProviderDialog.vue';
 import AIModelSelect from './AIModelSelect.vue';
 import { applyProviderImpact, providerImpact, providerProtocols, testConnection } from './aiProvider';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
-import { apiJSON, aiErrorText } from '@/utils/aiTags';
+import { apiJSON, aiErrorText } from '@/utils/ai';
 import unsavedSettings from '@/mixins/unsavedSettings';
-const PROMPT_ID = 'builtin.image-tags.v1';
+
+const imageFeatures = [
+    {
+        key: 'image.tags', title: 'sysAI.tagging', enable: 'sysAI.enableTagging',
+        auto: 'autoTagOnUpload', language: 'sysAI.language',
+        promptTitle: 'sysAI.tagPrompt', variables: '{language} {maxTags} {preferredTags}'
+    },
+    {
+        key: 'image.description', title: 'sysAI.description', enable: 'sysAI.enableDescription', hint: 'sysAI.descriptionHint',
+        auto: 'autoDescribeOnUpload', language: 'sysAI.descriptionLanguage',
+        promptTitle: 'sysAI.descriptionPrompt', variables: '{language}'
+    },
+    { key: 'image.ocr', title: 'sysAI.ocr', enable: 'sysAI.enableOCR', hint: 'sysAI.ocrHint', promptTitle: 'sysAI.ocrPrompt' }
+];
 
 export default {
     mixins: [unsavedSettings],
@@ -188,12 +220,11 @@ export default {
     data() {
         return {
             settings: null, loading: true, saving: false, testing: '', loadError: '',
-            prompt: '', defaultPrompt: '', vocabulary: '', providerProtocols, editing: null, dialogOpen: false
+            prompts: {}, vocabulary: '', providerProtocols, editing: null, dialogOpen: false
         };
     },
     computed: {
         editableSettings() { return this.settings ? this.payload() : null; },
-        tagging() { return this.settings.capabilities['image.tags']; },
         busy() { return this.saving || !!this.testing; },
         groups() {
             return this.settings.providers
@@ -210,18 +241,21 @@ export default {
         defaultModel() {
             return this.settings.models.find(model => model.id === this.settings.defaultModelId);
         },
-        taggingModel() {
-            const id = this.tagging.modelId || this.settings.defaultModelId;
-            return this.visionGroups.flatMap(group => group.models).find(model => model.id === id);
+        features() {
+            const visionModels = this.visionGroups.flatMap(group => group.models);
+            return imageFeatures.map(feature => {
+                const options = this.settings.capabilities[feature.key];
+                const model = visionModels.find(item => item.id === (options.modelId || this.settings.defaultModelId));
+                const defaultUnsupported = !options.modelId && this.defaultModel && !this.defaultModel.vision;
+                const warning = defaultUnsupported ? 'sysAI.defaultNoVision' : visionModels.length ? 'sysAI.chooseFeatureModel' : 'sysAI.noVision';
+                return { ...feature, options, model, defaultPrompt: this.settings.defaults.prompts[options.promptId],
+                    warning: this.$t(warning, { feature: this.$t(feature.title) }) };
+            });
         },
         followLabel() {
             const label = this.$t('sysAI.followDefault');
             const provider = this.groups.find(group => group.id === this.defaultModel?.providerId);
             return provider ? `${label} · ${provider.name} · ${this.defaultModel.model}` : label;
-        },
-        taggingWarning() {
-            if (!this.tagging.modelId && this.defaultModel && !this.defaultModel.vision) return this.$t('sysAI.defaultNoVision');
-            return this.$t(this.visionGroups.length ? 'sysAI.chooseTaggingModel' : 'sysAI.noVision');
         }
     },
     async mounted() {
@@ -234,8 +268,10 @@ export default {
         setConfig(config) {
             config.limits ??= { providers: 8, models: 16 };
             config.defaultModelId ??= '';
-            this.defaultPrompt = config.defaults.tagPrompt;
-            this.prompt = config.promptOverrides[PROMPT_ID]?.template || this.defaultPrompt;
+            this.prompts = {};
+            for (const [key, { promptId }] of Object.entries(config.capabilities)) {
+                this.prompts[key] = config.promptOverrides[promptId]?.template ?? config.defaults.prompts?.[promptId];
+            }
             this.vocabulary = config.capabilities['image.tags'].preferredTags.join(', ');
             config.capabilities['image.tags'].autoTagOnUpload = config.capabilities['image.tags'].autoTagOnUpload === true;
             this.settings = config;
@@ -243,11 +279,16 @@ export default {
         },
         payload() {
             const { revision, enabled, providers, models, defaultModelId, execution, capabilities } = this.settings;
+            const promptOverrides = {};
+            for (const [key, { promptId }] of Object.entries(capabilities)) {
+                const template = this.prompts[key];
+                if (template !== this.settings.defaults.prompts?.[promptId]) promptOverrides[promptId] = { template };
+            }
             const preferredTags = this.vocabulary.split(/[,，\n]/).map(tag => tag.trim()).filter(Boolean);
             return {
                 revision, enabled, providers, models, defaultModelId, execution,
                 capabilities: { ...capabilities, 'image.tags': { ...capabilities['image.tags'], preferredTags } },
-                promptOverrides: this.prompt === this.defaultPrompt ? {} : { [PROMPT_ID]: { template: this.prompt } }
+                promptOverrides
             };
         },
 
@@ -275,13 +316,15 @@ export default {
             const savedImpact = providerImpact(config, providerId, available);
             const draftImpact = providerImpact(this.settings, providerId, available);
             const clearDefault = savedImpact.clearDefault || draftImpact.clearDefault;
-            const disableTagging = (savedImpact.loseVision && config.capabilities['image.tags'].enabled)
-                || (draftImpact.loseVision && this.tagging.enabled);
-            if (!provider || clearDefault || disableTagging) {
+            const disabledFeatures = imageFeatures.filter(({ key }) =>
+                (savedImpact.affected.includes(key) && config.capabilities[key].enabled) ||
+                (draftImpact.affected.includes(key) && this.settings.capabilities[key].enabled)
+            );
+            if (!provider || clearDefault || disabledFeatures.length) {
                 const message = [
                     !provider && this.$t('sysAI.removeProviderConfirm', { name: config.providers[index].name }),
                     clearDefault && this.$t('sysAI.clearDefaultNotice'),
-                    disableTagging && this.$t('sysAI.disableTaggingNotice')
+                    ...disabledFeatures.map(feature => this.$t('sysAI.disableFeatureNotice', { feature: this.$t(feature.title) }))
                 ].filter(Boolean).join(' ');
                 try {
                     await this.$confirm(message, this.$t('common.warning'), {
@@ -330,8 +373,9 @@ export default {
                 this.$message.info(this.$t('sysAI.noChanges'));
                 return;
             }
-            if (this.settings.enabled && this.tagging.enabled && !this.taggingModel) {
-                this.$message.warning(this.taggingWarning);
+            const invalid = this.features.find(feature => feature.options.enabled && !feature.model);
+            if (this.settings.enabled && invalid) {
+                this.$message.warning(invalid.warning);
                 return;
             }
             const saved = await this.persist(this.payload());

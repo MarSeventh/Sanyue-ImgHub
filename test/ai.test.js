@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import { apiJSON, applyTagSuggestions, generateTagSuggestions, makeImagePreview } from '@/utils/aiTags';
+import { apiJSON, applyTagSuggestions, generateTagSuggestions, makeImagePreview } from '@/utils/ai';
 import SysCogAI from '@/components/config/SysCogAI.vue';
 import { applyProviderImpact, providerImpact } from '@/components/config/aiProvider';
 
@@ -15,7 +15,11 @@ describe('AI requests and suggestions', () => {
         const config = {
             defaultModelId: 'one',
             models: [{ providerId: 'a', id: 'one', vision: true }, { providerId: 'b', id: 'two', vision: true }],
-            capabilities: { 'image.tags': { enabled: true, modelId: 'two' } },
+            capabilities: {
+                'image.tags': { enabled: true, modelId: 'two' },
+                'image.description': { enabled: true, modelId: '' },
+                'image.ocr': { enabled: true, modelId: 'two' }
+            },
         };
         const following = structuredClone(config);
         following.capabilities['image.tags'].modelId = '';
@@ -26,6 +30,8 @@ describe('AI requests and suggestions', () => {
         const independent = structuredClone(config);
         applyProviderImpact(independent, providerImpact(independent, 'a', []));
         expect(independent.defaultModelId).toBe('');
+        expect(independent.capabilities['image.description'].enabled).toBe(false);
+        expect(independent.capabilities['image.ocr'].enabled).toBe(true);
         expect(independent.capabilities['image.tags']).toEqual({ enabled: true, modelId: 'two' });
 
         applyProviderImpact(config, providerImpact(config, 'b', []));

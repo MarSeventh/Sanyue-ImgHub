@@ -72,7 +72,7 @@ import { Loading } from '@element-plus/icons-vue';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import AITagPanel from './AITagPanel.vue';
-import { apiJSON, aiErrorText } from '@/utils/aiTags';
+import { apiJSON, aiErrorText } from '@/utils/ai';
 
 export default {
     name: 'TagManagementDialog',

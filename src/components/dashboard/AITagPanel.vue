@@ -57,7 +57,7 @@
 
 <script>
 import AIIcon from '@/components/icons/AIIcon.vue';
-import { apiJSON, aiErrorText, generateTagSuggestions, applyTagSuggestions } from '@/utils/aiTags';
+import { apiJSON, aiErrorText, generateTagSuggestions, applyTagSuggestions } from '@/utils/ai';
 
 export default {
     name: 'AITagPanel',

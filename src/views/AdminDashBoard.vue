@@ -519,6 +519,7 @@ import MobileDirectoryDrawer from '@/components/dashboard/MobileDirectoryDrawer.
 import DashboardCheckbox from '@/components/dashboard/DashboardCheckbox.vue';
 import FilterDropdown from '@/components/dashboard/FilterDropdown.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { copyText } from '@/utils/copyText';
 import { fileManager } from '@/utils/fileManager';
 import { runFileOperation } from '@/utils/dashboard/fileOperations';
 import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
@@ -1319,26 +1320,7 @@ methods: {
             task.finish('error', requestErrorMessage(error, this.$t('dashboard.batchCopyFailed')));
         }
     },
-    async writeLinks(text) {
-        if (navigator.clipboard?.writeText) {
-            try {
-                await navigator.clipboard.writeText(text);
-                return;
-            } catch {
-                // 部分浏览器限制异步剪贴板访问，尝试复制选中的文本。
-            }
-        }
-        const textarea = document.createElement('textarea');
-        textarea.style.cssText = 'position:fixed;clip:rect(0 0 0 0);top:10px';
-        textarea.value = text;
-        document.body.appendChild(textarea);
-        try {
-            textarea.select();
-            if (!document.execCommand?.('copy')) throw new Error('Copy failed');
-        } finally {
-            textarea.remove();
-        }
-    },
+    writeLinks: copyText,
     async handleCopy(index, key) {
         const text = this.generateFileLink(key, this.paginatedTableData[index]?.metadata);
         if (!text) {
@@ -2011,12 +1993,19 @@ methods: {
         const merge = (metadata) => {
             const merged = { ...metadata, ...updatedMetadata };
             if (!('ExpiresAt' in updatedMetadata)) delete merged.ExpiresAt;
+            if (!('Description' in updatedMetadata)) delete merged.Description;
             return merged;
         };
         // 更新 tableData 中对应文件的 metadata
         const fileIndex = this.tableData.findIndex(f => f.name === fileId);
         if (fileIndex !== -1) {
             this.tableData[fileIndex].metadata = merge(this.tableData[fileIndex].metadata);
+        }
+        const cached = fileManager.getLocalFileList();
+        const entry = cached.files?.find(file => file.name === fileId);
+        if (entry) {
+            entry.metadata = merge(entry.metadata);
+            fileManager.updateFileListCache(cached);
         }
         // 如果 detailFile 正在显示该文件，同步更新 detailFile
         if (this.detailFile && this.detailFile.name === fileId) {
