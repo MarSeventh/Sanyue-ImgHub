@@ -44,7 +44,10 @@
         </div>
         <div class="card-content">
           <div class="card-title">{{ $t('sysStatus.totalFiles') }}</div>
-          <div class="card-value">{{ indexInfo.totalFiles?.toLocaleString() || '0' }}</div>
+          <div class="card-value">
+            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <template v-else>{{ indexInfo.totalFiles?.toLocaleString() || '0' }}</template>
+          </div>
           <div class="card-subtitle">{{ $t('sysStatus.clickToRefresh') }}</div>
         </div>
       </div>
@@ -55,8 +58,14 @@
         </div>
         <div class="card-content">
           <div class="card-title">{{ $t('sysStatus.indexUpdateTime') }}</div>
-          <div class="card-value">{{ formatTime(indexInfo.lastUpdated) }}</div>
-          <div class="card-subtitle">{{ getTimeAgo(indexInfo.lastUpdated) }}</div>
+          <div class="card-value">
+            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <template v-else>{{ formatTime(indexInfo.lastUpdated) }}</template>
+          </div>
+          <div class="card-subtitle">
+            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <template v-else>{{ getTimeAgo(indexInfo.lastUpdated) }}</template>
+          </div>
         </div>
       </div>
 
@@ -117,7 +126,8 @@
           </div>
         </el-dialog>
         <div class="chart-content trend-chart-content">
-          <div v-if="!hasTrendData" class="empty-state trend-empty-state">
+          <div v-if="loading" class="settings-skeleton line-chart-wrapper trend-placeholder"></div>
+          <div v-else-if="!hasTrendData" class="empty-state trend-empty-state">
             <font-awesome-icon icon="inbox" />
             <span>{{ $t('sysStatus.noData') }}</span>
           </div>
@@ -134,7 +144,11 @@
           <span>{{ $t('sysStatus.channelDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="Object.keys(indexInfo.channelStats || {}).length === 0" class="empty-state">
+          <div v-if="loading" class="pie-chart-container">
+            <div class="settings-skeleton ring-placeholder"></div>
+            <div class="settings-skeleton chart-legend"></div>
+          </div>
+          <div v-else-if="Object.keys(indexInfo.channelStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
             <span>{{ $t('sysStatus.noData') }}</span>
           </div>
@@ -171,7 +185,11 @@
           <span>{{ $t('sysStatus.fileStatusDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="Object.keys(indexInfo.typeStats || {}).length === 0" class="empty-state">
+          <div v-if="loading" class="pie-chart-container">
+            <div class="settings-skeleton ring-placeholder"></div>
+            <div class="settings-skeleton chart-legend"></div>
+          </div>
+          <div v-else-if="Object.keys(indexInfo.typeStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
             <span>{{ $t('sysStatus.noData') }}</span>
           </div>
@@ -1838,6 +1856,32 @@ export default {
   opacity: 0.8;
 }
 
+.stat-placeholder {
+  display: block;
+  height: 1em;
+  width: min(100%, 5em);
+  margin-inline: auto;
+}
+
+.card-subtitle .stat-placeholder {
+  height: 1lh;
+}
+
+.trend-placeholder {
+  mask: repeating-linear-gradient(transparent 0 17%, black 17% 18%);
+}
+
+.ring-placeholder {
+  width: 180px;
+  height: 180px;
+  margin: 15px;
+  mask: radial-gradient(circle, transparent 44%, black 45% 70%, transparent 71%);
+}
+
+.settings-skeleton.chart-legend {
+  height: 36px;
+}
+
 /* 图表区域 */
 .charts-section {
   display: grid;
@@ -2575,6 +2619,10 @@ html.dark .legend-item:hover {
     grid-template-columns: 1fr;
     gap: 18px;
     padding: 0 8px 30px;
+  }
+
+  .status-hero-summary {
+    min-height: 2lh;
   }
 
   .status-hero-time-card {

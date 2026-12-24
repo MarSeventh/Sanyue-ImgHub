@@ -64,7 +64,7 @@
                 <el-table 
                     :data="apiTokens" 
                     class="settings-table"
-                    :empty-text="tokenLoading ? $t('common.loading') : undefined"
+                    :empty-text="loading || tokenLoading ? $t('common.loading') : undefined"
                 >
                     <el-table-column prop="name" :label="$t('sysSecurity.tokenName')" header-align="center">
                         <template #default="scope">
@@ -478,7 +478,7 @@ data() {
             admin: {}
         },
         uploadSettings: {
-            moderate: {},
+            moderate: { channel: 'moderatecontent.com' },
             recordUploadIp: true,
             ipQuery: {
                 enabled: false,

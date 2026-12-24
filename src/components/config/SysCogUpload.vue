@@ -28,20 +28,22 @@
                 <div class="group-title">
                     <ChannelIcon :type="channelType.value" class="group-icon"/>
                     <span>{{ channelType.label }}</span>
-                    <el-tag size="small" type="info" class="channel-count">
+                    <el-tag v-if="!loading" size="small" type="info" class="channel-count">
                         {{ getChannelList(channelType.value).length }}
                     </el-tag>
                 </div>
                 <!-- 负载均衡开关 -->
                 <div v-if="hasLoadBalance(channelType.value)" class="load-balance-switch">
                     <span class="switch-label">{{ $t('sysUpload.loadBalance') }}</span>
-                    <el-switch :model-value="getSettings(channelType.value).loadBalance.enabled" size="small"
+                    <span v-if="loading" class="settings-skeleton switch-placeholder"></span>
+                    <el-switch v-else :model-value="getSettings(channelType.value).loadBalance.enabled" size="small"
                         :disabled="!channelsLoaded || savingChannels" @change="toggleEnabled(getSettings(channelType.value).loadBalance, $event)"/>
                 </div>
             </div>
 
             <!-- 渠道卡片网格 -->
-            <div class="channel-cards" v-if="getChannelList(channelType.value).length > 0">
+            <SettingsCardGrid class="channel-cards" reserve-empty :name="channelType.value"
+                :count="channelsLoaded ? getChannelList(channelType.value).length : undefined">
                 <div
                     v-for="(channel, index) in getChannelList(channelType.value)"
                     :key="channel.name || index"
@@ -138,8 +140,8 @@
                         </el-button>
                     </div>
                 </div>
-            </div>
-            <div v-else class="empty-tip">
+            </SettingsCardGrid>
+            <div v-if="channelsLoaded && !getChannelList(channelType.value).length" class="empty-tip">
                 <font-awesome-icon icon="inbox" class="empty-icon"/>
                 <span>{{ $t('sysUpload.noChannels', { type: channelType.label }) }}</span>
             </div>
@@ -621,6 +623,7 @@
 </template>
 
 <script>
+import SettingsCardGrid from './SettingsCardGrid.vue';
 import settingsLoader from '@/mixins/settingsLoader';
 import { uploadChannels } from './settingsOptions';
 import { requireOk, showRequestError } from '@/utils/requestError';
@@ -634,6 +637,7 @@ import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 export default {
 mixins: [settingsLoader],
 components: {
+    SettingsCardGrid,
     ChannelIcon,
     CustomSelect,
     FileExpirySettings,
@@ -1384,6 +1388,12 @@ mounted() {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.switch-placeholder {
+    width: 30px;
+    height: 16px;
+    margin-block: 4px;
 }
 
 .switch-label {

@@ -1,4 +1,4 @@
-import { settingsTabs, uploadChannels, imageFeatures } from './settingsOptions';
+import { settingsTabs, uploadChannels, imageFeatures, pageSettingGroups } from './settingsOptions';
 
 // 只索引名称和同义词，不读取配置值。id 对应页面的 data-setting，控制显示的父项排在子项之前。
 const entries = [];
@@ -63,24 +63,9 @@ group('security', 'sysSecurity.sessionSecurityPolicy', [
     'sysSecurity.sessionSecurityPolicy', 'sysSecurity.secureMode', 'sysSecurity.userSessionMaxAge', 'sysSecurity.adminSessionMaxAge'
 ]);
 
-// 网页设置的标签随该页接口返回，搜索时只用本地翻译，按接口字段 ID 定位。
-function pageGroup(section, ids) {
-    group('page', 'settingsSearch.page.' + section, ids.map(id => ({ id, label: 'settingsSearch.page.' + id })));
+for (const [section, fields] of Object.entries(pageSettingGroups)) {
+    group('page', 'settingsSearch.page.' + section, fields);
 }
-pageGroup('global', [
-    'siteTitle', 'siteIcon', 'defaultLanguage', 'ownerName', 'logoUrl', 'logoLink',
-    'wallpaperEnabled', 'bkInterval', 'bkOpacity', 'urlPrefix'
-]);
-group('page', 'settingsSearch.page.global', [
-    { id: 'assetCdn', label: 'settingsSearch.page.assetCdn', aliases: '资源加速 CDN加速 jsdelivr' },
-    { id: 'assetCdnProvider', label: 'settingsSearch.page.assetCdnProvider', parent: 'assetCdn' }
-]);
-pageGroup('client', [
-    'announcement', 'showDirectorySuggestions', 'defaultUploadChannel', 'defaultChannelName', 'defaultUploadFolder',
-    'defaultUploadNameType', 'defaultConvertToWebp', 'defaultCustomerCompress', 'defaultCompressBar',
-    'defaultCompressQuality', 'loginBkImg', 'uploadBkImg', 'footerLink', 'disableFooter'
-]);
-pageGroup('admin', ['adminLoginBkImg', 'adminBkImg']);
 
 group('ai', 'sysAI.general', [
     'sysAI.general', { id: 'sysAI.enable', name: 'AI', aliases: '启用 AI 开启AI Enable AI' }, { id: 'sysAI.providers', aliases: '供应商 模型 API Key Base URL OpenAI Anthropic Responses' },

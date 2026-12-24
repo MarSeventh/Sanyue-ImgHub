@@ -23,7 +23,6 @@
                                 <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                             </el-tooltip>
                         </template>
-                        <!-- 如果是select类型则使用下拉选择器 -->
                         <el-select v-if="setting.type === 'select'" v-model="setting.value" :disabled="setting.fixed" :placeholder="localized(setting, 'placeholder')" style="width: 100%">
                             <el-option
                                 v-for="option in setting.options"
@@ -55,7 +54,7 @@
                             @mousedown="handleAnnouncementResizeStart($event, setting)">
                         </el-input>
                         <!-- 否则使用输入框 -->
-                        <el-input v-else v-model="setting.value" :disabled="setting.fixed" :placeholder="localized(setting, 'placeholder')"></el-input>
+                        <el-input v-else-if="!loading" v-model="setting.value" :disabled="setting.fixed" :placeholder="localized(setting, 'placeholder')"></el-input>
                         <div v-if="setting.id === 'announcement'" class="announcement-refresh-option">
                             <el-checkbox v-model="refreshAnnouncement">
                                 {{ $t('sysPage.refreshAnnouncement') }}
@@ -73,6 +72,7 @@
 </template>
 
 <script>
+import { pageSettingGroups } from './settingsOptions';
 import settingsLoader from '@/mixins/settingsLoader';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
@@ -139,6 +139,14 @@ computed: {
     // 根据category将配置项分组
     groupedSettings() {
         const grouped = {};
+        if (this.loading && !this.settings.config.length) {
+            for (const [section, fields] of Object.entries(pageSettingGroups)) {
+                grouped[this.$t('settingsSearch.page.' + section)] = fields
+                    .filter(field => !field.parent)
+                    .map(({ id, type, label }) => ({ id, type, label: this.$t(label) }));
+            }
+            return grouped;
+        }
         if (this.settings.config) {
             const cdnEnabled = this.settings.config.some(setting => setting.id === 'assetCdn' && setting.value === true);
             this.settings.config.forEach(setting => {

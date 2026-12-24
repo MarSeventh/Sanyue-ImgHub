@@ -8,17 +8,19 @@
         </AdminHeader>
         <SysConfigTabs data-entry="left" :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
             @label-width="labelWidth = $event" @select="selectTab" />
-        <main class="settings-panel" :aria-busy="loading" @animationend="clearHighlight">
-            <SettingsPlaceholder v-if="loading || panel.loadError" data-entry="up"
-                :error="panel?.loadError" @retry="retryKey++" />
-            <component :is="currentComponent" :key="retryKey" ref="panel" :inert="loading || !!panel.loadError"
-                :data-entry-children="loading || panel.loadError ? null : 'up'" class="settings-content" />
+        <main class="settings-panel" :aria-busy="loading" :aria-label="loading ? $t('common.loading') : undefined"
+            @animationend="clearHighlight">
+            <div v-if="panel?.loadError" class="load-error" data-entry="up" role="alert">
+                <span>{{ panel.loadError }}</span>
+                <el-button plain @click="retryKey++">{{ $t('common.retry') }}</el-button>
+            </div>
+            <component :is="currentComponent" :key="retryKey" ref="panel" class="settings-content"
+                :inert="loading" :hidden="!!panel?.loadError" data-entry-children="up" />
         </main>
     </div>
 </template>
 <script>
 import { useTemplateRef } from 'vue';
-import SettingsPlaceholder from '@/components/config/SettingsPlaceholder.vue';
 import AdminHeader from '@/components/dashboard/AdminHeader.vue';
 import SettingsSearch from '@/components/config/SettingsSearch.vue';
 import SysConfigTabs from '@/components/config/SysConfigTabs.vue';
@@ -41,8 +43,12 @@ const panels = {
 
 export default {
     name: 'SystemConfig',
-    components: { AdminHeader, SysConfigTabs, SettingsSearch, SettingsPlaceholder },
+    components: { AdminHeader, SysConfigTabs, SettingsSearch },
     mixins: [backgroundManager],
+    // 切换标签时只保留各组卡片的数量，离开设置页后释放。
+    provide() {
+        return { settingsCardCounts: {} };
+    },
     setup() {
         return { panel: useTemplateRef('panel') };
     },
@@ -167,20 +173,21 @@ html.dark .container {
     margin-inline: auto;
 }
 
-/* 加载时保留实际宽度，让图表和自适应输入框能在首次绘制前测量容器。 */
-.settings-panel .settings-content[inert] {
-    visibility: hidden;
-    min-height: 0;
-    height: 0;
-    overflow: hidden;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .settings-content:not([inert]) { animation: settings-in 180ms ease-out; }
-}
-
-@keyframes settings-in {
-    from { opacity: 0; }
+.load-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 20px 24px;
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: var(--glass-shadow);
+    font-size: 14px;
+    color: var(--el-text-color-regular);
 }
 
 @media (prefers-reduced-motion: reduce) {

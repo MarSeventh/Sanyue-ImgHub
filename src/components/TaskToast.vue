@@ -63,13 +63,13 @@ function retry() {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     min-width: 0;
 }
 .indicator {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     fill: none;
     stroke: var(--toast-blue);
     stroke-width: 2;
@@ -91,10 +91,7 @@ function retry() {
     color: var(--el-text-color-regular);
     font-variant-numeric: tabular-nums;
 }
-.count {
-    white-space: nowrap;
-    margin-left: 3px;
-}
+.count { white-space: nowrap; }
 button {
     display: inline-flex;
     align-items: center;
@@ -111,12 +108,17 @@ button {
 button:hover { opacity: .78; }
 :focus-visible { outline: 2px solid var(--toast-blue); }
 .dismiss { color: var(--el-text-color-regular); }
+.toast-surface > .dismiss {
+    justify-content: center;
+    min-width: 32px;
+    min-height: 34px;
+    margin-right: -6px;
+}
 .task .report {
     width: min(344px, 100vw - 32px);
     flex-direction: column;
     align-items: stretch;
-    border-radius: 18px;
-    padding: 14px 16px;
+    padding: 12px 14px;
 }
 .details {
     max-height: min(38vh, 320px);
@@ -145,7 +147,7 @@ footer {
     background: #0969d5;
     color: white;
     padding: 6px 12px;
-    border-radius: 10px;
+    border-radius: var(--el-border-radius-base);
     margin: 0;
 }
 </style>

@@ -1,22 +1,22 @@
 <template>
     <div class="ai-settings">
-        <div v-if="settings" class="first-settings">
+        <div v-if="loading || settings" class="first-settings">
             <h3 data-setting="sysAI.general" class="first-title">{{ $t('sysAI.general') }}</h3>
             <el-form label-width="120px" :disabled="saving">
-                <el-form-item data-setting="sysAI.enable" :label="$t('sysAI.enable')">
-                    <el-switch v-model="settings.enabled" />
+                <el-form-item class="switch-field" data-setting="sysAI.enable" :label="$t('sysAI.enable')">
+                    <el-switch v-if="settings" v-model="settings.enabled" />
                 </el-form-item>
                 <hr>
                 <div class="provider-section" data-setting="sysAI.providers">
                     <div class="provider-toolbar">
                         <span>{{ $t('sysAI.providers') }}</span>
-                        <el-button type="primary" plain :disabled="busy || settings.providers.length >= settings.limits.providers"
+                        <el-button type="primary" plain :disabled="loading || busy || settings.providers.length >= settings.limits.providers"
                             :aria-label="$t('sysAI.addProvider')" @click="editProvider()">
                             <font-awesome-icon icon="plus" />{{ $t('common.add') }}
                         </el-button>
                     </div>
-                    <div v-if="settings.providers.length" class="provider-grid">
-                        <article v-for="item in settings.providers" :key="item.id" class="provider-card settings-card"
+                    <SettingsCardGrid name="providers" class="provider-grid" :count="settings?.providers.length">
+                        <article v-for="item in settings?.providers" :key="item.id" class="provider-card settings-card"
                             :class="{ disabled: !item.enabled }" @click="editProvider(item)">
                             <div class="card-header">
                                 <span class="card-name" :title="item.name">{{ item.name }}</span>
@@ -48,16 +48,16 @@
                                 </el-button>
                             </div>
                         </article>
-                    </div>
+                    </SettingsCardGrid>
                 </div>
                 <el-form-item data-setting="sysAI.defaultModel" :label="$t('sysAI.defaultModel')">
-                    <AIModelSelect v-model="settings.defaultModelId" :groups="groups" :empty-text="$t('sysAI.addModelsFirst')"
+                    <AIModelSelect v-if="settings" v-model="settings.defaultModelId" :groups="groups" :empty-text="$t('sysAI.addModelsFirst')"
                         :busy="busy" :testing="testing === 'default'" :testable="!!defaultModel"
                         @test="testModel('default', defaultModel)" />
                 </el-form-item>
                 <el-collapse v-model="expanded">
                     <el-collapse-item name="sysAI.advanced" data-setting="sysAI.advanced" :title="$t('sysAI.advanced')">
-                        <div class="settings-grid">
+                        <div v-if="settings" class="settings-grid">
                             <el-form-item class="pair-start" data-setting="sysAI.outputTokens" :label="$t('sysAI.outputTokens')">
                                 <el-input-number v-model="settings.execution.maxOutputTokens" :min="64" :max="settings.limits.maxOutputTokens" :step="64" />
                             </el-form-item>
@@ -203,6 +203,7 @@
 </template>
 
 <script>
+import SettingsCardGrid from './SettingsCardGrid.vue';
 import AIProviderDialog from './AIProviderDialog.vue';
 import AIModelSelect from './AIModelSelect.vue';
 import { applyProviderImpact, providerImpact, providerProtocols, testConnection } from './aiProvider';
@@ -215,7 +216,7 @@ import { imageFeatures } from './settingsOptions';
 export default {
     mixins: [settingsLoader, unsavedSettings],
     name: 'SysCogAI',
-    components: { FloatingSaveButton, AIProviderDialog, AIModelSelect },
+    components: { SettingsCardGrid, FloatingSaveButton, AIProviderDialog, AIModelSelect },
     data() {
         return {
             settings: null, saving: false, testing: '',
@@ -241,7 +242,7 @@ export default {
             return this.settings.models.find(model => model.id === this.settings.defaultModelId);
         },
         features() {
-            if (!this.settings.enabled) return [];
+            if (!this.settings?.enabled) return [];
             const visionModels = this.visionGroups.flatMap(group => group.models);
             return imageFeatures.map(feature => {
                 const options = this.settings.capabilities[feature.key];

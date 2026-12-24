@@ -137,9 +137,6 @@ button[aria-current] {
 
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .settings-tabs {
-        --lens-color: rgb(255 255 255 / 72%);
-        --rim-color: rgb(255 255 255 / 88%);
-        --tab-accent: var(--primary-color);
         left: 50%;
         top: auto;
         bottom: var(--tab-inset);
@@ -149,21 +146,11 @@ button[aria-current] {
         height: var(--tab-height);
         padding: 3px;
         max-height: none;
-        border-radius: 40px;
-        border: 1px solid var(--rim-color);
-        background: linear-gradient(165deg, rgb(255 255 255 / 42%), transparent 65%),
-            color-mix(in srgb, var(--glass-bg) 70%, var(--el-bg-color));
-        backdrop-filter: blur(28px) saturate(1.8);
-        -webkit-backdrop-filter: blur(28px) saturate(1.8);
-        box-shadow: inset 0 1px 1px var(--rim-color), 0 2px 5px rgb(0 0 0 / 5%), 0 8px 28px rgb(0 0 0 / 13%);
+        /* 底栏会覆盖正文，沿用侧栏的边框和圆角，增加底色以保证文字清晰。 */
+        background: color-mix(in srgb, var(--glass-bg) 48%, var(--el-bg-color));
+        backdrop-filter: blur(var(--glass-backdrop-blur)) saturate(1.4);
+        -webkit-backdrop-filter: blur(var(--glass-backdrop-blur)) saturate(1.4);
         transition: none;
-    }
-
-    html.dark .settings-tabs {
-        --lens-color: rgb(255 255 255 / 10%);
-        --rim-color: rgb(255 255 255 / 14%);
-        --tab-accent: color-mix(in srgb, var(--primary-color-accent) 32%, #bbd9ff);
-        background: linear-gradient(160deg, rgb(255 255 255 / 8%), transparent 65%), rgb(32 32 36 / 70%);
     }
 
     .toggle, .full-label { display: none; }
@@ -184,11 +171,9 @@ button[aria-current] {
         position: absolute;
         inset: 0;
         width: calc(100% / v-bind('settingsTabs.length'));
-        transform: translateX(calc(100% * var(--active-tab))) scale(var(--lens-scale, 1));
-        background: linear-gradient(155deg, var(--lens-color), transparent 90%),
-            color-mix(in srgb, var(--tab-accent) 12%, var(--lens-color));
-        border-radius: 32px;
-        box-shadow: inset 0 1px 1px var(--rim-color), 0 1px 4px rgb(0 0 0 / 8%);
+        transform: translateX(calc(100% * var(--active-tab)));
+        background: var(--selected-bg);
+        border-radius: 12px;
         pointer-events: none;
     }
 
@@ -200,25 +185,24 @@ button[aria-current] {
         height: auto;
         padding: 0;
         gap: 2px;
-        color: var(--el-text-color-primary);
+        color: var(--el-text-color-regular);
         background: transparent;
         font: 500 11px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        border-radius: 30px;
+        border-radius: 12px;
         user-select: none;
         transition: none;
     }
 
     .tab-list button svg { width: 20px; height: 20px; }
-    .tab-list button.selected { color: var(--tab-accent); font-weight: 600; }
+    .tab-list button.selected { color: var(--settings-accent); font-weight: 600; }
     .tab-list button:lang(en) { font-size: clamp(10px, 2.8vw, 11px); }
-    .tab-list button:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -2px; }
+    .tab-list button:focus-visible { outline: 2px solid var(--settings-accent); outline-offset: -2px; }
 
     @media (prefers-reduced-motion: no-preference) {
-        .tab-list::before { transition: transform .36s cubic-bezier(.22, 1.12, .36, 1); }
-        .tab-list.sliding::before { --lens-scale: 1.06; transition-duration: .13s; }
+        .tab-list::before { transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
+        .tab-list.sliding::before { transition-duration: .1s; }
         .tab-list button { transition: color .16s ease; }
-        .tab-list button svg { transition: transform .24s cubic-bezier(.2, .85, .3, 1.45); }
-        .tab-list button.selected svg { transform: scale(1.07); }
+        .tab-list button svg { transition: transform .16s ease; }
         .tab-list button:active svg { transform: scale(.91); }
     }
 }
