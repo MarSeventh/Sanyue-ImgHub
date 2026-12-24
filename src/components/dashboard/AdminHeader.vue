@@ -147,9 +147,19 @@ export default {
         height: var(--admin-header-reserved-space, 114px);
     }
 
+    /* 顶栏收窄时保持两行，避免工具按钮换行后反复改变占位高度。 */
+    .has-search .admin-header-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .has-search .admin-header-content > :deep(.tabs) {
+        justify-self: start;
+    }
+
     .admin-header-search {
         order: 3;
-        flex: 1 0 100%;
+        grid-column: 1 / -1;
     }
 
     .admin-header-tools {

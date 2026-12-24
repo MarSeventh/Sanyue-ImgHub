@@ -1,8 +1,8 @@
 <template>
-  <div class="status-panel" v-loading="loading">
+  <div class="status-panel">
     <!-- 动态问候与系统运行摘要 -->
     <section
-      class="status-hero"
+      class="status-hero" data-setting="sysStatus.systemOverview"
       :class="`is-${systemHealthState}`"
       :aria-label="$t('sysStatus.systemOverview')"
     >
@@ -16,7 +16,12 @@
         </div>
 
         <h1 class="status-hero-title">{{ greetingTitle }}</h1>
-        <p class="status-hero-summary" aria-live="polite">{{ systemStatusSummary }}</p>
+        <p class="status-hero-summary" aria-live="polite">
+          {{ systemStatusSummary }}
+          <el-button v-if="indexInfoError" link type="primary" :loading="refreshing" @click="fetchIndexInfo">
+            {{ $t('common.retry') }}
+          </el-button>
+        </p>
       </div>
 
       <div class="status-hero-time-card">
@@ -32,9 +37,10 @@
 
     <!-- 顶部概览卡片 -->
     <div class="overview-cards">
-      <div class="overview-card total-files" @click="fetchIndexInfo">
+      <div class="overview-card total-files" data-setting="sysStatus.totalFiles" :aria-busy="refreshing" @click="!refreshing && fetchIndexInfo()">
         <div class="card-icon">
-          <font-awesome-icon icon="database" />
+          <font-awesome-icon v-if="refreshing" icon="spinner" spin />
+          <font-awesome-icon v-else icon="database" />
         </div>
         <div class="card-content">
           <div class="card-title">{{ $t('sysStatus.totalFiles') }}</div>
@@ -43,7 +49,7 @@
         </div>
       </div>
 
-      <div class="overview-card index-status">
+      <div class="overview-card index-status" data-setting="sysStatus.indexUpdateTime">
         <div class="card-icon">
           <font-awesome-icon icon="clock" />
         </div>
@@ -54,7 +60,7 @@
         </div>
       </div>
 
-      <div class="overview-card system-version" @click="openReleases">
+      <div class="overview-card system-version" data-setting="sysStatus.systemVersion" @click="openReleases">
         <div class="card-icon">
           <font-awesome-icon icon="code-branch" />
         </div>
@@ -69,13 +75,13 @@
     <!-- 统计图表区域 -->
     <div class="charts-section">
       <!-- 上传趋势 - 折线图 -->
-      <div class="chart-card trend-chart-card">
+      <div class="chart-card trend-chart-card" data-setting="sysStatus.uploadTrend">
         <div class="chart-header trend-chart-header">
           <div class="chart-title">
             <font-awesome-icon icon="chart-line" />
             <span>{{ $t('sysStatus.uploadTrend') }}</span>
             <el-button
-              class="trend-calendar-btn"
+              class="trend-calendar-btn" :disabled="refreshing"
               circle
               :aria-label="$t('sysStatus.selectDateRange')"
               @click="openTrendDateDialog"
@@ -122,7 +128,7 @@
       </div>
 
       <!-- 渠道统计 - 饼状图 -->
-      <div class="chart-card">
+      <div class="chart-card" data-setting="sysStatus.channelDistribution">
         <div class="chart-header">
           <font-awesome-icon icon="share-alt" />
           <span>{{ $t('sysStatus.channelDistribution') }}</span>
@@ -159,7 +165,7 @@
       </div>
 
       <!-- 文件类型统计 - 饼状图 -->
-      <div class="chart-card">
+      <div class="chart-card" data-setting="sysStatus.fileStatusDistribution">
         <div class="chart-header">
           <font-awesome-icon icon="file-alt" />
           <span>{{ $t('sysStatus.fileStatusDistribution') }}</span>
@@ -198,7 +204,7 @@
 
     <!-- 操作区域 -->
     <div class="actions-section">
-      <div class="action-card">
+      <div class="action-card" data-setting="sysStatus.systemMaintenance">
         <div class="action-header">
           <font-awesome-icon icon="tools" />
           <span>{{ $t('sysStatus.systemMaintenance') }}</span>
@@ -282,7 +288,7 @@
           <!-- 操作按钮 -->
           <div v-else class="action-buttons">
             <el-tooltip :content="$t('sysStatus.rebuildTooltip')" placement="top">
-              <el-button 
+              <el-button data-setting="sysStatus.rebuildIndex"
                 type="primary" 
                 :loading="rebuilding"
                 :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
@@ -295,7 +301,7 @@
             </el-tooltip>
 
             <el-tooltip :content="$t('sysStatus.backupTooltip')" placement="top">
-              <el-button 
+              <el-button data-setting="sysStatus.backupData"
                 type="success" 
                 :loading="backing"
                 :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
@@ -316,7 +322,7 @@
                   @change="handleFileSelect"
                   style="display: none"
                 />
-                <el-button 
+                <el-button data-setting="sysStatus.restoreData"
                   type="warning" 
                   :loading="restoring"
                   :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
@@ -331,7 +337,7 @@
 
             <el-tooltip :content="dupScanSupported ? $t('sysStatus.dupScanTooltip') : $t('sysStatus.dupScanUnsupportedTooltip')" placement="top">
               <span class="dup-scan-trigger">
-                <el-button
+                <el-button data-setting="sysStatus.dupScan"
                   type="primary"
                   :loading="dupScanLoading"
                   :disabled="isProcessing || !dupScanSupported || dupScanDeletingId !== null"
@@ -535,7 +541,8 @@ export default {
   },
   data() {
     return {
-      loading: false,
+      loading: true,
+      refreshing: false,
       rebuilding: false,
       dupScanLoading: false,
       dupScanSupported: true,
@@ -915,6 +922,7 @@ export default {
     }, 1000)
   },
   beforeUnmount() {
+    this.indexRequest?.abort()
     this.cancelClockFontWait?.()
     if (this.clockTimer) {
       window.clearInterval(this.clockTimer)
@@ -1140,8 +1148,11 @@ export default {
     },
     // 获取索引信息
     async fetchIndexInfo() {
-      this.loading = true
-      this.indexInfoError = false
+      // 切换日期或重建索引时，保留当前图表，取消上一次请求，避免旧数据覆盖新选择。
+      const request = new AbortController()
+      this.indexRequest?.abort()
+      this.indexRequest = request
+      this.refreshing = !this.loading
       try {
         const { startDate, endDate } = this.getTrendDateRangeParams()
         const params = new URLSearchParams({
@@ -1153,17 +1164,23 @@ export default {
           trendEndDate: endDate
         })
         const response = await fetchWithAuth(`/api/manage/list?${params.toString()}`, {
-          method: 'GET'
+          signal: request.signal
         })
         
-        this.indexInfo = await requireOk(response).json()
+        const data = await requireOk(response).json()
+        if (request.signal.aborted) return
+        this.indexInfo = data
         this.indexInfoLoaded = true
+        this.indexInfoError = false
       } catch (error) {
-        console.error('获取索引信息失败:', error)
+        if (request.signal.aborted) return
         this.indexInfoError = true
         showRequestError(this.$message, error, this.$t('sysStatus.fetchIndexFailed'))
       } finally {
-        this.loading = false
+        if (!request.signal.aborted) {
+          this.loading = false
+          this.refreshing = false
+        }
       }
     },
 

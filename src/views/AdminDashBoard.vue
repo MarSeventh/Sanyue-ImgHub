@@ -4,60 +4,59 @@
             <AdminHeader active-tab="dashboard" show-link-format @link-format="showUrlDialog = true">
                 <template #search>
                     <div class="search-area">
-                        <div class="search-card" :class="{ 'is-settings-open': searchSettingsOpen }">
-                            <el-input ref="searchInput" v-model="tempSearch" size="small" :placeholder="$t('dashboard.searchPlaceholder')" @keyup.enter="handleSearch">
-                                <template #suffix>
-                                    <el-tooltip
-                                        ref="searchSettingsPopup"
-                                        :trigger="isMobileViewport() ? [] : 'hover'"
-                                        placement="bottom-start"
-                                        effect="light"
-                                        popper-class="el-dropdown__popper search-settings-popper"
-                                        :popper-style="{ padding: '0' }"
-                                        :focus-on-target="false"
-                                        :focus-on-show="false"
-                                        persistent
-                                        :show-after="150"
-                                        :hide-after="150"
-                                        @before-show="searchSettingsOpen = true"
-                                        @hide="searchSettingsOpen = false"
+                        <AdminSearchInput ref="searchInput" v-model="tempSearch" :expanded="searchSettingsOpen"
+                            :placeholder="$t('dashboard.searchPlaceholder')" @keyup.enter="handleSearch">
+                            <el-tooltip
+                                ref="searchSettingsPopup"
+                                :trigger="viewportWidth <= 768 ? [] : 'hover'"
+                                :placement="viewportWidth <= 768 ? 'bottom-end' : 'bottom-start'"
+                                effect="light"
+                                popper-class="el-dropdown__popper search-settings-popper"
+                                :popper-style="{ padding: '0' }"
+                                :focus-on-target="false"
+                                :focus-on-show="false"
+                                persistent
+                                :show-after="150"
+                                :hide-after="150"
+                                @before-show="searchSettingsOpen = true"
+                                @show="$refs.searchSettingsPopup.updatePopper()"
+                                @hide="searchSettingsOpen = false"
+                            >
+                                <template #default>
+                                    <button
+                                        type="button"
+                                        class="search-icon-trigger"
+                                        :aria-label="$t('dashboard.searchPlaceholder')"
+                                        @mousedown.prevent
+                                        @pointerdown="handleSearchIconPointerDown"
+                                        @pointermove="handleSearchIconPointerMove"
+                                        @pointerup="cancelSearchIconPress"
+                                        @touchend="handleSearchIconTouchEnd"
+                                        @pointercancel="cancelSearchIconPress"
+                                        @pointerleave="cancelSearchIconPress"
+                                        @contextmenu.prevent
+                                        @click="handleSearchIconClick"
                                     >
-                                        <template #default>
-                                            <button
-                                                type="button"
-                                                class="search-icon-trigger"
-                                                :aria-label="$t('dashboard.searchPlaceholder')"
-                                                @mousedown.prevent
-                                                @pointerdown="handleSearchIconPointerDown"
-                                                @pointermove="handleSearchIconPointerMove"
-                                                @pointerup="cancelSearchIconPress"
-                                                @pointercancel="cancelSearchIconPress"
-                                                @pointerleave="cancelSearchIconPress"
-                                                @contextmenu.prevent
-                                                @click="handleSearchIconClick"
-                                            >
-                                                <font-awesome-icon icon="search" class="search-icon" />
-                                            </button>
-                                        </template>
-                                        <template #content>
-                                            <div class="el-dropdown-menu modern-dropdown-menu search-result-menu" role="group" :aria-label="$t('dashboard.searchResultDisplay')" @mousedown.prevent>
-                                                <div class="search-result-settings-title">{{ $t('dashboard.searchResultDisplay') }}</div>
-                                                <button type="button" class="el-dropdown-menu__item search-result-option" :aria-pressed="searchResultDisplay === 'folders'" @click="selectSearchResultDisplay('folders')">
-                                                    <font-awesome-icon icon="folder-open" class="search-result-option-icon" />
-                                                    <span>{{ $t('dashboard.searchResultFolders') }}</span>
-                                                    <font-awesome-icon v-if="searchResultDisplay === 'folders'" icon="check" class="search-result-option-check" />
-                                                </button>
-                                                <button type="button" class="el-dropdown-menu__item search-result-option" :aria-pressed="searchResultDisplay === 'expanded'" @click="selectSearchResultDisplay('expanded')">
-                                                    <font-awesome-icon icon="list" class="search-result-option-icon" />
-                                                    <span>{{ $t('dashboard.searchResultExpanded') }}</span>
-                                                    <font-awesome-icon v-if="searchResultDisplay === 'expanded'" icon="check" class="search-result-option-check" />
-                                                </button>
-                                            </div>
-                                        </template>
-                                    </el-tooltip>
+                                        <font-awesome-icon icon="search" class="search-icon" />
+                                    </button>
                                 </template>
-                            </el-input>
-                        </div>
+                                <template #content>
+                                    <div class="el-dropdown-menu modern-dropdown-menu search-result-menu" role="group" :aria-label="$t('dashboard.searchResultDisplay')" @mousedown.prevent>
+                                        <div class="search-result-settings-title">{{ $t('dashboard.searchResultDisplay') }}</div>
+                                        <button type="button" class="el-dropdown-menu__item search-result-option" :aria-pressed="searchResultDisplay === 'folders'" @click="selectSearchResultDisplay('folders')">
+                                            <font-awesome-icon icon="folder-open" class="search-result-option-icon" />
+                                            <span>{{ $t('dashboard.searchResultFolders') }}</span>
+                                            <font-awesome-icon v-if="searchResultDisplay === 'folders'" icon="check" class="search-result-option-check" />
+                                        </button>
+                                        <button type="button" class="el-dropdown-menu__item search-result-option" :aria-pressed="searchResultDisplay === 'expanded'" @click="selectSearchResultDisplay('expanded')">
+                                            <font-awesome-icon icon="list" class="search-result-option-icon" />
+                                            <span>{{ $t('dashboard.searchResultExpanded') }}</span>
+                                            <font-awesome-icon v-if="searchResultDisplay === 'expanded'" icon="check" class="search-result-option-check" />
+                                        </button>
+                                    </div>
+                                </template>
+                            </el-tooltip>
+                        </AdminSearchInput>
                         <FilterDropdown
                             v-model:filters="filters"
                             :channelNameOptions="channelNameOptions"
@@ -524,6 +523,7 @@
 import { mapGetters } from 'vuex';
 import JSZip from 'jszip';
 import AdminHeader from '@/components/dashboard/AdminHeader.vue';
+import AdminSearchInput from '@/components/dashboard/AdminSearchInput.vue';
 import TagManagementDialog from '@/components/dashboard/TagManagementDialog.vue';
 import BatchTagDialog from '@/components/dashboard/BatchTagDialog.vue';
 import SkeletonLoader from '@/components/dashboard/SkeletonLoader.vue';
@@ -643,6 +643,7 @@ data() {
 },
 components: {
     AdminHeader,
+    AdminSearchInput,
     TagManagementDialog,
     BatchTagDialog,
     SkeletonLoader,
@@ -995,6 +996,10 @@ methods: {
         clearTimeout(this.searchIconPressTimer);
         this.searchIconPressTimer = null;
         this.searchIconPressStart = null;
+    },
+    handleSearchIconTouchEnd(event) {
+        // 长按后松手会合成一次点击，触发菜单的外部点击关闭。
+        if (this.searchIconLongPressed) event.preventDefault();
     },
     handleSearchIconClick(event) {
         if (this.searchIconLongPressed) {
@@ -2416,37 +2421,6 @@ beforeUnmount() {
     }
 }
 
-/* 搜索卡片样式 */
-.search-icon-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    touch-action: manipulation;
-    user-select: none;
-    -webkit-touch-callout: none;
-    outline: none;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-.search-icon-trigger:focus-visible {
-    outline: 2px solid var(--primary-color-accent);
-    outline-offset: 3px;
-    border-radius: 3px;
-}
-
-.search-card:focus-within .search-icon-trigger,
-.search-card.is-settings-open .search-icon-trigger {
-    visibility: visible;
-    pointer-events: auto;
-}
-
 .search-result-menu {
     min-width: 200px;
 }
@@ -2475,107 +2449,6 @@ beforeUnmount() {
     margin-left: auto;
     padding-left: 12px;
     color: var(--primary-color-accent);
-}
-
-.search-card {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-}
-.search-card :deep(.el-input) {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-}
-.search-card :deep(.el-input__wrapper) {
-    min-width: 0;
-    padding: 0 14px;
-    border-radius: 20px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-}
-
-.search-card :deep(.el-input__inner) {
-    width: 280px;
-    height: 40px;
-    font-size: 1.2em;
-    min-width: 0;
-    border: none;
-    transition: width 0.25s ease;
-    background: none;
-}
-
-.search-card :deep(.el-input__inner::placeholder) {
-    color: var(--el-text-color-placeholder);
-    font-style: italic;
-    font-weight: 400;
-    font-size: 14px;
-    opacity: 0.6;
-    letter-spacing: 0.5px;
-    transition: all 0.3s ease;
-}
-
-.search-card :deep(.el-input__inner:focus::placeholder) {
-    opacity: 0.4;
-    transform: translateX(5px);
-}
-@media (max-width: 768px) {
-    .search-card :deep(.el-input__wrapper) {
-        padding: 0 12px;
-    }
-
-    .search-card {
-        flex: 1;
-    }
-
-    .search-card :deep(.el-input__inner) {
-        width: 100%;
-        height: 32px;
-        font-size: 1em;
-    }
-}
-.search-card:focus-within :deep(.el-input__inner),
-.search-card.is-settings-open :deep(.el-input__inner) {
-    width: 350px;
-}
-@media (max-width: 768px) {
-    .search-card:focus-within :deep(.el-input__inner),
-    .search-card.is-settings-open :deep(.el-input__inner) {
-        width: 100%;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .search-card :deep(.el-input__inner),
-    .search-card :deep(.el-input__inner::placeholder) {
-        transition: none;
-    }
-}
-.search-icon {
-    cursor: pointer;
-    color: var(--admin-container-color);
-    transition: all 0.3s ease;
-    font-size: 1.3em;
-    opacity: 0;
-    transform: scale(0.8);
-    pointer-events: none;
-}
-.search-card:focus-within .search-icon,
-.search-card.is-settings-open .search-icon {
-    opacity: 1;
-    transform: scale(1);
-    pointer-events: auto;
-}
-.search-icon-trigger:hover .search-icon {
-    color: var(--primary-color-accent);
-    transform: scale(1.2);
-}
-.search-card :deep(.el-input__suffix) {
-    display: flex;
-    align-items: center;
-    right: 10px;
 }
 
 /* 主容器样式 */

@@ -1,7 +1,7 @@
 <template>
-    <div class="upload-settings" v-loading="loading">
+    <div class="upload-settings">
         <!-- 页面标题和操作 -->
-        <h3 class="first-title">
+        <h3 class="first-title" data-setting="sysUpload.title">
             {{ $t('sysUpload.title') }}
             <el-tooltip :content="$t('sysUpload.titleTooltip')" placement="right">
                 <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
@@ -23,7 +23,7 @@
         </div>
 
         <!-- 渠道卡片列表 - 按类型分组 -->
-        <div v-for="channelType in filteredChannels" :key="channelType.value" class="channel-group">
+        <div v-for="channelType in filteredChannels" :key="channelType.value" class="channel-group" :data-setting="channelType.value">
             <div class="group-header">
                 <div class="group-title">
                     <ChannelIcon :type="channelType.value" class="group-icon"/>
@@ -145,16 +145,20 @@
             </div>
         </div>
 
-        <FileFormatSettings ref="fileFormatSettings" @state-change="uploadRuleStates.fileFormat = $event" />
-        <FileExpirySettings ref="fileExpirySettings" embedded @state-change="uploadRuleStates.fileExpiry = $event" />
-        <FloatingSaveButton :show="uploadRulesReady" :loading="savingUploadRules" :dirty="uploadRulesDirty" @click="saveUploadRules" />
+        <template v-if="channelsLoaded">
+            <FileFormatSettings ref="fileFormatSettings" :initial-settings="initialRules.fileFormat"
+                @state-change="uploadRuleStates.fileFormat = $event" />
+            <FileExpirySettings ref="fileExpirySettings" embedded :initial-settings="initialRules.fileExpiry"
+                @state-change="uploadRuleStates.fileExpiry = $event" />
+        </template>
+        <FloatingSaveButton :show="uploadRulesReady" :loading="savingUploadRules" :dirty="hasUnsavedChanges" @click="saveUploadRules" />
 
         <!-- 添加渠道弹窗 -->
         <el-dialog v-model="showAddDialog" :title="$t('sysUpload.addDialogTitle')" class="channel-dialog" destroy-on-close @closed="resetAddForm">
             <el-form :model="newChannel" label-position="top" ref="addForm" :rules="addRules" :disabled="savingChannels">
                 <el-form-item :label="$t('sysUpload.channelTypeLabel')" prop="type">
                     <el-select v-model="newChannel.type" :placeholder="$t('sysUpload.channelTypePlaceholder')" style="width: 100%;" @change="onChannelTypeChange">
-                        <el-option v-for="ch in addableChannels" :key="ch.value" :label="ch.label" :value="ch.value">
+                        <el-option v-for="ch in channels" :key="ch.value" :label="ch.label" :value="ch.value">
                             <span class="channel-type-option">
                                 <ChannelIcon :type="ch.value" class="select-option-icon"/>
                                 <span>{{ ch.label }}</span>
@@ -617,6 +621,8 @@
 </template>
 
 <script>
+import settingsLoader from '@/mixins/settingsLoader';
+import { uploadChannels } from './settingsOptions';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import ChannelIcon from '@/components/icons/ChannelIcon.vue';
@@ -626,6 +632,7 @@ import FileFormatSettings from './FileFormatSettings.vue';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 
 export default {
+mixins: [settingsLoader],
 components: {
     ChannelIcon,
     CustomSelect,
@@ -638,27 +645,10 @@ data() {
     uploadRuleStates: { fileFormat: {}, fileExpiry: {} },
     savingUploadRules: false,
     savingChannels: false,
-    channelsLoaded: false,
+    initialRules: null,
     // 渠道类型筛选
     channelFilter: '',
-    // 渠道类型列表
-    channels: [
-        { value: 'telegram', label: 'Telegram' },
-        { value: 'cfr2', label: 'CloudFlare R2' },
-        { value: 's3', label: 'S3' },
-        { value: 'discord', label: 'Discord' },
-        { value: 'huggingface', label: 'HuggingFace' },
-        { value: 'webdav', label: 'WebDAV' }
-    ],
-    // 可添加的渠道类型
-    addableChannels: [
-        { value: 'telegram', label: 'Telegram' },
-        { value: 'cfr2', label: 'CloudFlare R2' },
-        { value: 's3', label: 'S3' },
-        { value: 'discord', label: 'Discord' },
-        { value: 'huggingface', label: 'HuggingFace' },
-        { value: 'webdav', label: 'WebDAV' }
-    ],
+    channels: uploadChannels,
 
     // 各渠道配置
     telegramSettings: { loadBalance: { enabled: false }, channels: [] },
@@ -716,15 +706,14 @@ data() {
 
     // 容量统计数据
     quotaStats: {},
-    quotaLoading: false,
-
-    // 加载状态
-    loading: false
+    quotaLoading: false
     };
 },
 computed: {
+    saving() { return this.savingUploadRules || this.savingChannels; },
+    channelsLoaded() { return !!this.initialRules; },
     uploadRulesReady() { return Object.values(this.uploadRuleStates).some(state => state.available && !state.loading); },
-    uploadRulesDirty() { return Object.values(this.uploadRuleStates).some(state => state.dirty); },
+    hasUnsavedChanges() { return Object.values(this.uploadRuleStates).some(state => state.dirty); },
     // 筛选下拉框选项
     filterOptions() {
         return [
@@ -787,6 +776,11 @@ computed: {
     }
 },
 methods: {
+    revealSetting({ id }) {
+        if (this.channelFilter && id !== this.channelFilter && this.channels.some(channel => channel.value === id)) {
+            this.channelFilter = '';
+        }
+    },
     async saveUploadRules() {
         if (this.savingUploadRules) return;
         this.savingUploadRules = true;
@@ -1149,13 +1143,13 @@ methods: {
     // 获取容量统计（仅读取，不重建索引）
     async loadQuotaStats() {
         try {
-            const response = await fetchWithAuth('/api/manage/quota');
+            const response = await fetchWithAuth('/api/manage/quota', { signal: this.settingsRequest.signal });
             const data = await requireOk(response).json();
             if (data.success) {
                 this.quotaStats = data.quotaStats || {};
             }
         } catch (error) {
-            console.error('Failed to load quota stats:', error);
+            if (!this.settingsRequest.signal.aborted) console.error('Failed to load quota stats:', error);
         }
     },
     // 获取渠道已用容量 (GB)
@@ -1251,11 +1245,7 @@ methods: {
 
 },
 mounted() {
-    this.loading = true;
-    // 获取上传设置
-    fetchWithAuth('/api/manage/sysConfig/upload')
-    .then(response => requireOk(response).json())
-    .then((data) => {
+    this.loadInitialSettings('upload', (data) => {
         this.telegramSettings = data.telegram;
         // 确保 R2 渠道有 quota 默认值
         if (data.cfr2 && data.cfr2.channels) {
@@ -1302,13 +1292,10 @@ mounted() {
             }));
         }
         this.webdavSettings = data.webdav || { loadBalance: {}, channels: [] };
-        this.channelsLoaded = true;
+        // 渠道和上传规则来自同一次读取，保存时各自获取最新配置。
+        this.initialRules = { fileFormat: data.fileFormat || null, fileExpiry: data.fileExpiry || null };
         // 加载容量统计（仅读取，不重建索引）
         this.loadQuotaStats();
-    })
-    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
-    .finally(() => {
-        this.loading = false;
     });
 }
 };
@@ -1318,7 +1305,6 @@ mounted() {
 <style scoped>
 .upload-settings {
     min-height: 500px;
-    overflow-x: hidden;
 }
 
 /* 页面头部 */
@@ -1329,15 +1315,6 @@ mounted() {
     margin-bottom: 20px;
     flex-wrap: wrap;
     gap: 12px;
-}
-
-.first-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid var(--el-color-primary-light-7);
 }
 
 .inline-help-icon {
@@ -1595,6 +1572,15 @@ mounted() {
     .page-header {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .header-actions {
+        width: 100%;
+    }
+
+    .header-actions .custom-select {
+        min-width: 0;
+        flex-shrink: 1;
     }
 
     .channel-cards {

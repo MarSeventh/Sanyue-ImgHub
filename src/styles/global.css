@@ -712,6 +712,10 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
     color: var(--el-text-color-regular);
     border: none;
 }
+.dark .el-message__badge .el-badge__content {
+    background: rgba(255, 255, 255, .16);
+    color: var(--el-text-color-primary);
+}
 .el-message.el-message-fade-enter-from,
 .el-message.el-message-fade-leave-to { transform: translateY(-6px); }
 
@@ -1073,6 +1077,7 @@ html.dark .el-switch__label:not(.is-active) {
 /* ==============================
    Element Plus 下拉菜单和 Popover 浮层
    ============================== */
+.settings-search-results,
 .el-select__popper.el-popper,
 .el-dropdown__popper.el-popper,
 .el-popover.el-popper.is-light,
@@ -1096,6 +1101,7 @@ html.dark .el-switch__label:not(.is-active) {
     border: none;
 }
 
+.settings-search-results [role="option"],
 .el-dropdown__popper.el-popper .el-dropdown-menu__item {
     position: relative;
     isolation: isolate;
@@ -1109,6 +1115,7 @@ html.dark .el-switch__label:not(.is-active) {
 }
 
 /* 高亮只改变背景层透明度，文字即时响应，避免快速移过菜单时反复重绘文字。 */
+.settings-search-results [role="option"]::before,
 .el-dropdown__popper.el-popper .el-dropdown-menu__item::before {
     content: '';
     position: absolute;
@@ -1121,17 +1128,20 @@ html.dark .el-switch__label:not(.is-active) {
     pointer-events: none;
 }
 
+.settings-search-results [aria-selected="true"],
 .el-dropdown__popper.el-popper .el-dropdown-menu__item:not(.is-disabled):hover,
 .el-dropdown__popper.el-popper .el-dropdown-menu__item:not(.is-disabled):focus {
     background-color: transparent;
     color: var(--el-text-color-primary);
 }
 
+.settings-search-results [aria-selected="true"]::before,
 .el-dropdown__popper.el-popper .el-dropdown-menu__item:not(.is-disabled):hover::before,
 .el-dropdown__popper.el-popper .el-dropdown-menu__item:not(.is-disabled):focus::before {
     opacity: 1;
 }
 
+html.dark .settings-search-results [role="option"]::before,
 html.dark .el-dropdown__popper.el-popper .el-dropdown-menu__item::before {
     background-color: color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
 }
@@ -1210,6 +1220,7 @@ html.dark .os-theme-dark,
 }
 
 /* Element Plus 卡片和下拉浮层统一使用玻璃表面 */
+.settings-search-results,
 .el-card,
 .el-select__popper.el-popper,
 .el-dropdown__popper.el-popper,

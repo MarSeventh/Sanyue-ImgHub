@@ -1,10 +1,10 @@
 <template>
-    <div class="security-settings" v-loading="loading">
+    <div class="security-settings">
         <!-- 一级设置：认证管理 -->
         <div class="first-settings">
-            <h3 class="first-title">{{ $t('sysSecurity.authManagement') }}</h3>
+            <h3 data-setting="sysSecurity.authManagement" class="first-title">{{ $t('sysSecurity.authManagement') }}</h3>
 
-            <h4 class="second-title">{{ $t('sysSecurity.userAuth') }}</h4>
+            <h4 data-setting="sysSecurity.userAuth" class="second-title">{{ $t('sysSecurity.userAuth') }}</h4>
             <el-form 
                 :model="authSettings.user" 
                 :disabled="saving"
@@ -12,21 +12,21 @@
                 ref = "userPassForm"
                 label-width="120px"
             >
-                <el-form-item :label="$t('sysSecurity.uploadPassword')" prop="authCode">
-                    <div style="display: flex; gap: 8px; width: 100%;">
-                        <el-input v-model="authSettings.user.authCode" type="password" show-password @input="handleUserPassInput" autocomplete="new-password" :placeholder="authSettings.user._hasPassword ? $t('sysSecurity.passwordUnchanged') : ''" :disabled="clearUserPassword"/>
-                        <el-checkbox v-if="authSettings.user._hasPassword" v-model="clearUserPassword" @change="handleClearUserPassword">{{ $t('sysSecurity.clearPassword') }}</el-checkbox>
-                    </div>
+                <el-form-item class="pair-start" data-setting="sysSecurity.uploadPassword" :label="$t('sysSecurity.uploadPassword')" prop="authCode">
+                    <el-input v-model="authSettings.user.authCode" type="password" show-password autocomplete="new-password"
+                        :placeholder="authSettings.user._hasPassword ? $t('sysSecurity.passwordUnchanged') : ''"
+                        :disabled="clearUserPassword" />
                 </el-form-item>
-
-                <transition name="fade-slide" mode="out-in">
-                    <el-form-item :label="$t('sysSecurity.confirmPassword')" prop="confirmNewUserPassword" v-if="showUserPassConfirm" key="user-confirm">
-                        <el-input v-model="authSettings.user.confirmNewUserPassword" type="password" show-password autocomplete="new-password"/>
-                    </el-form-item>
-                </transition>
+                <el-form-item :label="$t('sysSecurity.confirmPassword')" prop="confirmNewUserPassword">
+                    <el-input v-model="authSettings.user.confirmNewUserPassword" type="password" show-password
+                        autocomplete="new-password" :disabled="!authSettings.user.authCode" />
+                </el-form-item>
+                <el-checkbox v-if="authSettings.user._hasPassword" v-model="clearUserPassword" @change="handleClearUserPassword">
+                    {{ $t('sysSecurity.clearPassword') }}
+                </el-checkbox>
             </el-form>
             
-            <h4 class="second-title">{{ $t('sysSecurity.adminAuth') }}</h4>
+            <h4 data-setting="sysSecurity.adminAuth" class="second-title">{{ $t('sysSecurity.adminAuth') }}</h4>
             <el-form 
                 :model="authSettings.admin"
                 :disabled="saving"
@@ -34,35 +34,37 @@
                 ref = "adminPassForm"
                 label-width="120px"
             >
-                <el-form-item :label="$t('sysSecurity.adminUsername')" prop="adminUsername">
+                <el-form-item data-setting="sysSecurity.adminUsername" :label="$t('sysSecurity.adminUsername')" prop="adminUsername">
                     <el-input v-model="authSettings.admin.adminUsername" autocomplete="new-password" :disabled="clearAdminPassword"/>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.adminPassword')" prop="adminPassword">
-                    <div style="display: flex; gap: 8px; width: 100%;">
-                        <el-input v-model="authSettings.admin.adminPassword" type="password" show-password @input="handleAdminPassInput" autocomplete="new-password" :placeholder="authSettings.admin._hasPassword ? $t('sysSecurity.passwordUnchanged') : ''" :disabled="clearAdminPassword"/>
-                        <el-checkbox v-if="authSettings.admin._hasPassword" v-model="clearAdminPassword" @change="handleClearAdminPassword">{{ $t('sysSecurity.clearPassword') }}</el-checkbox>
-                    </div>
+                <el-form-item class="pair-start" data-setting="sysSecurity.adminPassword" :label="$t('sysSecurity.adminPassword')" prop="adminPassword">
+                    <el-input v-model="authSettings.admin.adminPassword" type="password" show-password autocomplete="new-password"
+                        :placeholder="authSettings.admin._hasPassword ? $t('sysSecurity.passwordUnchanged') : ''"
+                        :disabled="clearAdminPassword" />
                 </el-form-item>
-
-                <transition name="fade-slide" mode="out-in">
-                    <el-form-item :label="$t('sysSecurity.confirmPassword')" prop="confirmNewAdminPassword" v-if="showAdminPassConfirm" key="admin-confirm">
-                        <el-input v-model="authSettings.admin.confirmNewAdminPassword" type="password" show-password autocomplete="new-password"/>
-                    </el-form-item>
-                </transition>
+                <el-form-item :label="$t('sysSecurity.confirmPassword')" prop="confirmNewAdminPassword">
+                    <el-input v-model="authSettings.admin.confirmNewAdminPassword" type="password" show-password
+                        autocomplete="new-password" :disabled="!authSettings.admin.adminPassword" />
+                </el-form-item>
+                <el-checkbox v-if="authSettings.admin._hasPassword" v-model="clearAdminPassword" @change="handleClearAdminPassword">
+                    {{ $t('sysSecurity.clearPassword') }}
+                </el-checkbox>
             </el-form>
 
-            <h4 class="second-title token-title">{{ $t('sysSecurity.apiTokenManagement') }}
-                <a class="token-actions">
-                    <el-button type="primary" size="small" @click="showCreateTokenDialog = true" circle>
-                        <font-awesome-icon icon="plus"/>
-                    </el-button>
-                </a>
+            <h4 data-setting="sysSecurity.apiTokenManagement" class="second-title token-title">{{ $t('sysSecurity.apiTokenManagement') }}
+                <el-button type="primary" circle :aria-label="$t('sysSecurity.createTokenTitle')" @click="showCreateTokenDialog = true">
+                    <font-awesome-icon icon="plus"/>
+                </el-button>
             </h4>
-            <div class="token-table-container">
+            <div v-if="tokenError" class="token-error" role="alert">
+                {{ tokenError }}
+                <el-button link type="primary" :loading="tokenLoading" @click="loadApiTokens">{{ $t('common.retry') }}</el-button>
+            </div>
+            <div v-if="!tokenError || apiTokens.length" class="token-table-container" :aria-busy="tokenLoading">
                 <el-table 
                     :data="apiTokens" 
                     class="settings-table"
-                    v-loading="tokenLoading"
+                    :empty-text="tokenLoading ? $t('common.loading') : undefined"
                 >
                     <el-table-column prop="name" :label="$t('sysSecurity.tokenName')" header-align="center">
                         <template #default="scope">
@@ -76,7 +78,7 @@
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="permissions" :label="$t('sysSecurity.permissions')" header-align="center">
+                    <el-table-column prop="permissions" :label="$t('sysSecurity.permissions')" min-width="120" header-align="center">
                         <template #default="scope">
                             <div class="table-cell-content">
                                 <el-tag 
@@ -90,7 +92,7 @@
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="createdAt" :label="$t('sysSecurity.createdAt')" header-align="center">
+                    <el-table-column prop="createdAt" :label="$t('sysSecurity.createdAt')" min-width="112" header-align="center">
                         <template #default="scope">
                             <div class="table-cell-content">{{ formatDate(scope.row.createdAt) }}</div>
                         </template>
@@ -107,12 +109,12 @@
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('sysSecurity.expiresAt')" header-align="center">
+                    <el-table-column :label="$t('sysSecurity.expiresAt')" min-width="112" header-align="center">
                         <template #default="scope">
                             <div class="table-cell-content">{{ getTokenStatus(scope.row.expiresAt).expiresText }}</div>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('sysSecurity.operation')" fixed="right" header-align="center">
+                    <el-table-column :label="$t('sysSecurity.operation')" min-width="100" fixed="right" header-align="center">
                         <template #default="scope">
                             <div class="table-cell-content action-buttons">
                                 <el-button class="action-button" size="small" @click="editToken(scope.row)">{{ $t('sysSecurity.editBtn') }}</el-button>
@@ -126,55 +128,58 @@
 
         <!-- 一级设置：上传管理 -->
         <div class="first-settings">
-            <h3 class="first-title">{{ $t('sysSecurity.uploadManagement') }}</h3>            
-            <h4 class="second-title">{{ $t('sysSecurity.imageReview') }}
+            <h3 data-setting="sysSecurity.uploadManagement" class="first-title">{{ $t('sysSecurity.uploadManagement') }}</h3>
+            <h4 data-setting="sysSecurity.imageReview" class="second-title">{{ $t('sysSecurity.imageReview') }}
                 <el-tooltip :content="$t('sysSecurity.imageReviewTooltip')" placement="top">
                     <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                 </el-tooltip>
             </h4>         
             <el-form :model="uploadSettings.moderate" label-width="120px" :disabled="saving">
-                <el-form-item :label="$t('sysSecurity.enableReview')">
+                <el-form-item class="pair-start" data-setting="sysSecurity.enableReview" :label="$t('sysSecurity.enableReview')">
                     <el-switch v-model="uploadSettings.moderate.enabled"/>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.reviewChannel')">
+                <el-form-item data-setting="sysSecurity.reviewChannel" :label="$t('sysSecurity.reviewChannel')">
                     <el-select v-model="uploadSettings.moderate.channel" :placeholder="$t('sysSecurity.reviewChannelPlaceholder')">
                         <el-option label="moderatecontent.com" value="moderatecontent.com"></el-option>
                         <el-option label="nsfwjs" value="nsfwjs"></el-option>
                     </el-select>
                 </el-form-item>
-                <el-form-item v-if="uploadSettings.moderate.channel === 'moderatecontent.com'" :label="$t('sysSecurity.apiKey')">
+                <el-form-item data-setting="sysSecurity.apiKey" v-if="uploadSettings.moderate.channel === 'moderatecontent.com'" :label="$t('sysSecurity.apiKey')">
                     <el-input v-model="uploadSettings.moderate.moderateContentApiKey"/>
                 </el-form-item>
-                <el-form-item v-if="uploadSettings.moderate.channel === 'nsfwjs'" :label="$t('sysSecurity.apiPath')">
+                <el-form-item data-setting="sysSecurity.apiPath" v-if="uploadSettings.moderate.channel === 'nsfwjs'" :label="$t('sysSecurity.apiPath')">
                     <el-input v-model="uploadSettings.moderate.nsfwApiPath" placeholder="https://nsfwjs.your.domain"/>
                 </el-form-item>
             </el-form>
 
-            <h4 class="second-title">{{ $t('sysSecurity.uploadIpManagement') }}
+            <h4 data-setting="sysSecurity.uploadIpManagement" class="second-title">{{ $t('sysSecurity.uploadIpManagement') }}
                 <el-tooltip :content="$t('sysSecurity.uploadIpTooltip')" placement="top" raw-content>
                     <font-awesome-icon icon="question-circle" style="margin-left: 5px; cursor: pointer;"/>
                 </el-tooltip>
             </h4>
             <el-form :model="uploadSettings" label-width="120px" :disabled="saving">
-                <el-form-item :label="$t('sysSecurity.recordUploadIp')">
+                <el-form-item data-setting="sysSecurity.recordUploadIp" :label="$t('sysSecurity.recordUploadIp')">
                     <el-switch v-model="uploadSettings.recordUploadIp"/>
                 </el-form-item>
-                <el-form-item v-if="uploadSettings.recordUploadIp" :label="$t('sysSecurity.ipQuery')">
-                    <el-switch v-model="uploadSettings.ipQuery.enabled"/>
-                </el-form-item>
-                <el-form-item v-if="ipQueryEnabled" :label="$t('sysSecurity.ipQueryChannel')">
-                    <el-select v-model="uploadSettings.ipQuery.channel" :placeholder="$t('sysSecurity.ipQueryChannelPlaceholder')">
-                        <el-option :label="$t('sysSecurity.customApi')" value="customApi"></el-option>
-                    </el-select>
-                </el-form-item>
+                <template v-if="uploadSettings.recordUploadIp">
+                    <hr>
+                    <el-form-item data-setting="sysSecurity.ipQuery" :label="$t('sysSecurity.ipQuery')">
+                        <el-switch v-model="uploadSettings.ipQuery.enabled"/>
+                    </el-form-item>
+                    <el-form-item v-if="uploadSettings.ipQuery.enabled" data-setting="sysSecurity.ipQueryChannel" :label="$t('sysSecurity.ipQueryChannel')">
+                        <el-select v-model="uploadSettings.ipQuery.channel" :placeholder="$t('sysSecurity.ipQueryChannelPlaceholder')">
+                            <el-option :label="$t('sysSecurity.customApi')" value="customApi"></el-option>
+                        </el-select>
+                    </el-form-item>
+                </template>
                 <template v-if="ipQueryEnabled && uploadSettings.ipQuery.channel === 'customApi'">
-                    <el-form-item :label="$t('sysSecurity.apiPath')">
+                    <el-form-item data-setting="ipQueryPath" :label="$t('sysSecurity.apiPath')">
                         <el-input
                             v-model="uploadSettings.ipQuery.customApi.url"
                             placeholder="https://api.example.com/ip"
                         />
                     </el-form-item>
-                    <el-form-item :label="$t('sysSecurity.queryParams')">
+                    <el-form-item class="setting-block" data-setting="sysSecurity.queryParams" :label="$t('sysSecurity.queryParams')">
                         <div class="query-param-list">
                             <div
                                 v-for="(param, index) in uploadSettings.ipQuery.customApi.params"
@@ -205,7 +210,7 @@
                             </el-button>
                         </div>
                     </el-form-item>
-                    <el-form-item>
+                    <el-form-item class="setting-block" data-setting="sysSecurity.responseFields">
                         <template #label>
                             {{ $t('sysSecurity.responseFields') }}
                             <el-tooltip :content="$t('sysSecurity.responseFieldsTip')" placement="top">
@@ -259,10 +264,10 @@
 
         <!-- 一级设置：访问管理 -->
         <div class="first-settings">
-            <h3 class="first-title">{{ $t('sysSecurity.accessManagement') }}</h3>
-            <h4 class="second-title">{{ $t('sysSecurity.domainFilter') }}</h4>
+            <h3 data-setting="sysSecurity.accessManagement" class="first-title">{{ $t('sysSecurity.accessManagement') }}</h3>
+            <h4 data-setting="sysSecurity.domainFilter" class="second-title">{{ $t('sysSecurity.domainFilter') }}</h4>
             <el-form :model="accessSettings" label-width="120px" :disabled="saving">
-                <el-form-item>
+                <el-form-item data-setting="sysSecurity.allowedDomains">
                     <template #label>
                         {{ $t('sysSecurity.allowedDomains') }}
                         <el-tooltip :content="$t('sysSecurity.allowedDomainsTooltip')" placement="top" raw-content>
@@ -272,7 +277,7 @@
                     <el-input v-model="accessSettings.allowedDomains"/>
                 </el-form-item>
             </el-form>
-            <h4 class="second-title">{{ $t('sysSecurity.whiteListMode') }}</h4>
+            <h4 data-setting="sysSecurity.whiteListMode" class="second-title">{{ $t('sysSecurity.whiteListMode') }}</h4>
             <el-form :model="accessSettings" :rules="accessRules" ref="accessForm" label-width="120px" :disabled="saving">
                 <el-form-item>
                     <template #label>
@@ -286,7 +291,7 @@
             </el-form>
             <h4 class="second-title">{{ $t('sysSecurity.imageTransform') }}</h4>
             <el-form :model="accessSettings" :rules="accessRules" ref="imageTransformForm" label-width="120px" :disabled="saving">
-                <el-form-item>
+                <el-form-item data-setting="sysSecurity.imageTransform">
                     <template #label>
                         {{ $t('sysSecurity.enableImageTransform') }}
                         <el-tooltip :content="$t('sysSecurity.enableImageTransformTooltip')" placement="top" raw-content>
@@ -295,7 +300,7 @@
                     </template>
                     <el-switch v-model="accessSettings.imageTransformEnabled"/>
                 </el-form-item>
-                <el-form-item
+                <el-form-item data-setting="sysSecurity.imageTransformAllowedSizes"
                     v-if="accessSettings.imageTransformEnabled"
                     prop="imageTransformAllowedSizes"
                 >
@@ -311,9 +316,9 @@
                     />
                 </el-form-item>
             </el-form>
-            <h4 class="second-title">{{ $t('sysSecurity.sessionSecurityPolicy') }}</h4>
+            <h4 data-setting="sysSecurity.sessionSecurityPolicy" class="second-title">{{ $t('sysSecurity.sessionSecurityPolicy') }}</h4>
             <el-form :model="accessSettings" label-width="120px" :disabled="saving">
-                <el-form-item>
+                <el-form-item data-setting="sysSecurity.secureMode">
                     <template #label>
                         {{ $t('sysSecurity.secureMode') }}
                         <el-tooltip :content="$t('sysSecurity.secureModeTooltip')" placement="top">
@@ -322,7 +327,7 @@
                     </template>
                     <el-switch v-model="accessSettings.sessionSecure"/>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.userSessionMaxAge')" prop="userSessionMaxAge">
+                <el-form-item class="pair-start" data-setting="sysSecurity.userSessionMaxAge" :label="$t('sysSecurity.userSessionMaxAge')" prop="userSessionMaxAge">
                     <el-input-number
                         v-model="accessSettings.userSessionMaxAge"
                         :min="1"
@@ -333,7 +338,7 @@
                     />
                     <span class="form-item-hint">{{ $t('sysSecurity.sessionMaxAgeUnit') }}</span>
                 </el-form-item>
-                <el-form-item :label="$t('sysSecurity.adminSessionMaxAge')" prop="adminSessionMaxAge">
+                <el-form-item data-setting="sysSecurity.adminSessionMaxAge" :label="$t('sysSecurity.adminSessionMaxAge')" prop="adminSessionMaxAge">
                     <el-input-number
                         v-model="accessSettings.adminSessionMaxAge"
                         :min="1"
@@ -454,14 +459,15 @@
 </template>
 
 <script>
-import { requireOk, showRequestError } from '@/utils/requestError';
+import settingsLoader from '@/mixins/settingsLoader';
+import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 import { computeExpiresAt, getTokenStatus } from '@/utils/tokenExpiration';
 import unsavedSettings from '@/mixins/unsavedSettings';
 
 export default {
-mixins: [unsavedSettings],
+mixins: [settingsLoader, unsavedSettings],
 components: {
     FloatingSaveButton
 },
@@ -486,17 +492,11 @@ data() {
         },
         accessSettings: {},
         apiTokens: [], // API Token列表
-        // 加载状态
-        loading: true,
         saving: false,
         tokenLoading: false,
+        tokenError: '',
 
         // 修改密码相关
-        oriUserPassword: '', // 原上传密码
-        oriAdminPassword: '', // 原管理端密码
-
-        showUserPassConfirm: false, // 显示用户密码确认框
-        showAdminPassConfirm: false, // 显示管理密码确认框
         clearUserPassword: false, // 清除用户密码开关
         clearAdminPassword: false, // 清除管理密码开关
 
@@ -572,6 +572,7 @@ computed: {
             ],
             confirmNewUserPassword: [
                 { validator: (rule, value, callback) => {
+                    if (!this.authSettings.user.authCode) return callback();
                     if (!value) {
                         callback(new Error(this.$t('sysSecurity.confirmUploadPassword')));
                     } else if (value !== this.authSettings.user.authCode) {
@@ -587,6 +588,7 @@ computed: {
         return {
             confirmNewAdminPassword: [
                 { validator: (rule, value, callback) => {
+                    if (!this.authSettings.admin.adminPassword) return callback();
                     if (!value) {
                         callback(new Error(this.$t('sysSecurity.confirmAdminPassword')));
                     } else if (value !== this.authSettings.admin.adminPassword) {
@@ -674,6 +676,20 @@ computed: {
         };
     },
 },
+watch: {
+    'authSettings.user.authCode'(password) {
+        if (!password) {
+            this.authSettings.user.confirmNewUserPassword = '';
+            this.$refs.userPassForm.clearValidate();
+        }
+    },
+    'authSettings.admin.adminPassword'(password) {
+        if (!password) {
+            this.authSettings.admin.confirmNewAdminPassword = '';
+            this.$refs.adminPassForm.clearValidate();
+        }
+    }
+},
 methods: {
     normalizeUploadSettings(settings = {}) {
         const ipQuery = settings.ipQuery || {};
@@ -726,31 +742,15 @@ methods: {
         const [field] = fields.splice(index, 1);
         fields.splice(targetIndex, 0, field);
     },
-    handleUserPassInput() {
-        if (this.authSettings.user.authCode !== this.oriUserPassword) {
-            this.showUserPassConfirm = true;
-        } else {
-            this.showUserPassConfirm = false;
-        }
-    },
-    handleAdminPassInput() {
-        if (this.authSettings.admin.adminPassword !== this.oriAdminPassword) {
-            this.showAdminPassConfirm = true;
-        } else {
-            this.showAdminPassConfirm = false;
-        }
-    },
     handleClearUserPassword(checked) {
         if (checked) {
             this.authSettings.user.authCode = '';
-            this.showUserPassConfirm = false;
         }
     },
     handleClearAdminPassword(checked) {
         if (checked) {
             this.authSettings.admin.adminPassword = '';
             this.authSettings.admin.adminUsername = '';
-            this.showAdminPassConfirm = false;
         }
     },
     
@@ -772,11 +772,13 @@ methods: {
     async loadApiTokens() {
         this.tokenLoading = true;
         try {
-            const response = await fetchWithAuth('/api/manage/apiTokens');
+            const response = await fetchWithAuth('/api/manage/apiTokens', { signal: this.settingsRequest.signal });
             const data = await requireOk(response).json();
             this.apiTokens = data.tokens || [];
+            this.tokenError = '';
         } catch (error) {
-            showRequestError(this.$message, error, this.$t('sysSecurity.tokenListFailed'));
+            if (this.settingsRequest.signal.aborted) return;
+            this.tokenError = requestErrorMessage(error, this.$t('sysSecurity.tokenListFailed'));
         } finally {
             this.tokenLoading = false;
         }
@@ -1038,10 +1040,6 @@ methods: {
                 // 保存成功后重置密码字段为空（后端已处理）
                 this.authSettings.user.authCode = '';
                 this.authSettings.admin.adminPassword = '';
-                this.authSettings.user.confirmNewUserPassword = '';
-                this.authSettings.admin.confirmNewAdminPassword = '';
-                this.oriUserPassword = '';
-                this.oriAdminPassword = '';
                 // 标记已有密码（如果用户刚设置了密码，且不是清除操作）
                 if (settings.auth.user.authCode && !settings.auth.user._clear) {
                     this.authSettings.user._hasPassword = true;
@@ -1053,8 +1051,6 @@ methods: {
                 } else if (settings.auth.admin._clear) {
                     this.authSettings.admin._hasPassword = false;
                 }
-                this.showUserPassConfirm = false;
-                this.showAdminPassConfirm = false;
                 this.clearUserPassword = false;
                 this.clearAdminPassword = false;
                 this.markSettingsSaved();
@@ -1067,11 +1063,7 @@ methods: {
     }
 },
 mounted() {
-    this.loading = true;
-    // 获取安全设置
-    fetchWithAuth('/api/manage/sysConfig/security')
-    .then(response => requireOk(response).json())
-    .then(async (data) => {
+    this.loadInitialSettings('security', async (data) => {
         this.authSettings = data.auth;
         this.uploadSettings = this.normalizeUploadSettings(data.upload);
         this.accessSettings = {
@@ -1080,9 +1072,6 @@ mounted() {
             ...data.access
         };
 
-        // 密码从后端返回为空（安全考虑），记录原始空值
-        this.oriUserPassword = '';
-        this.oriAdminPassword = '';
         this.authSettings.user.confirmNewUserPassword = '';
         this.authSettings.admin.confirmNewAdminPassword = '';
         await this.$nextTick();
@@ -1090,10 +1079,6 @@ mounted() {
         
         // 加载API Token列表
         this.loadApiTokens();
-    })
-    .catch(error => showRequestError(this.$message, error, this.$t('request.loadFailed')))
-    .finally(() => {
-        this.loading = false;
     });
 }
 };
@@ -1103,82 +1088,6 @@ mounted() {
 <style scoped>
 .security-settings {
     min-height: 500px;
-}
-
-.first-settings {
-    margin-bottom: 40px;
-}
-
-.first-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid var(--el-color-primary-light-7);
-}
-
-.second-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: start;
-    margin-left: 0;
-    margin-bottom: 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-/* 表单样式 - 上下排列左对齐(对齐系统状态卡片风格,无 hover 动效) */
-.first-settings :deep(.el-form) {
-    padding: 20px 24px;
-    background-color: var(--glass-bg) !important;
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    border-radius: 16px;
-    border: 1px solid var(--glass-border);
-    margin-bottom: 20px;
-    box-shadow: var(--glass-shadow);
-}
-
-.first-settings :deep(.el-form-item) {
-    margin-bottom: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-}
-
-.first-settings :deep(.el-form-item:last-child) {
-    margin-bottom: 0;
-}
-
-.first-settings :deep(.el-form-item__label) {
-    text-align: left;
-    padding-bottom: 8px;
-    font-weight: 500;
-    color: var(--el-text-color-primary);
-    width: auto !important;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.first-settings :deep(.el-form-item__content) {
-    width: 100%;
-    max-width: 400px;
-    margin-left: 0 !important;
-}
-
-.first-settings :deep(.el-input) {
-    width: 100%;
-}
-
-.first-settings :deep(.el-select) {
-    width: 100%;
-}
-
-.first-settings :deep(.el-switch) {
-    --el-switch-on-color: var(--el-color-primary);
 }
 
 .form-item-hint {
@@ -1195,6 +1104,10 @@ mounted() {
     flex-direction: column;
     gap: 10px;
     width: 100%;
+}
+
+.query-param-list > .el-button {
+    align-self: flex-start;
 }
 
 .query-param-row {
@@ -1223,8 +1136,14 @@ mounted() {
     justify-content: space-between;
 }
 
-.token-actions {
-    margin-left: 5px;
+.token-error {
+    font-size: 14px;
+    color: var(--el-text-color-regular);
+}
+
+.token-table-container[aria-busy="true"] {
+    opacity: .65;
+    pointer-events: none;
 }
 
 .token-table-container {
@@ -1273,24 +1192,16 @@ mounted() {
 
 /* 响应式布局 */
 @media (max-width: 768px) {
-    .first-settings :deep(.el-form) {
-        padding: 12px 15px;
-    }
-    
-    .first-settings :deep(.el-form-item__content) {
-        max-width: 100%;
+    .query-param-row {
+        grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .query-param-row {
-        grid-template-columns: 1fr;
+    .query-param-row .el-button {
+        grid-area: 1 / 2 / 3;
     }
 
     .response-field-row {
         grid-template-columns: 1fr auto auto auto;
-    }
-    
-    .token-table-container {
-        padding: 0 10px;
     }
     
     .table-cell-content {
@@ -1305,10 +1216,6 @@ mounted() {
 }
 
 @media (max-width: 480px) {
-    .token-table-container {
-        padding: 0 5px;
-    }
-    
     .table-cell-content {
         padding: 4px 2px;
         min-height: 32px;
@@ -1340,26 +1247,6 @@ mounted() {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
-}
-
-/* 确认密码框的动画效果 */
-.fade-slide-enter-active, .fade-slide-leave-active {
-    transition: all 0.3s ease-in-out;
-}
-
-.fade-slide-enter-from {
-    opacity: 0;
-    transform: translateY(-10px);
-}
-
-.fade-slide-leave-to {
-    opacity: 0;
-    transform: translateY(-10px);
-}
-
-.fade-slide-enter-to, .fade-slide-leave-from {
-    opacity: 1;
-    transform: translateY(0);
 }
 
 :deep(.el-dialog) {

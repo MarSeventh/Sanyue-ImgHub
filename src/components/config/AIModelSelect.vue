@@ -35,7 +35,7 @@ defineEmits(['update:modelValue', 'test']);
 
 <style scoped>
 .model-controls { display: flex; align-items: center; gap: 8px; width: 100%; }
-.model-controls .el-select { flex: 1; min-width: 0; max-width: 400px; }
+.model-controls .el-select { flex: 1; min-width: 0; }
 :global(.ai-model-options .el-select-dropdown) { max-width: min(560px, 100vw - 24px); }
 :global(.ai-model-options .el-select-group__title) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

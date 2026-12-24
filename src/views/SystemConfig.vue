@@ -1,17 +1,25 @@
 <template>
-    <div class="container">
-        <AdminHeader active-tab="systemConfig" />
-        <SysConfigTabs
-            data-entry="left"
-            v-model:activeIndex="activeIndex"
-            v-model:isCollapse="isSidebarCollapse"
-        />
-        <!-- 根据锚点动态渲染子页面 -->
-        <component :is="currentComponent" data-entry-children="up" :class="['main-container', { 'collapsed': isSidebarCollapse }]" />
+    <div class="container" :class="{ collapsed: isSidebarCollapse }"
+        :style="{ '--tab-label-width': labelWidth + 'px' }">
+        <AdminHeader active-tab="systemConfig">
+            <template #search>
+                <SettingsSearch @select="locate" />
+            </template>
+        </AdminHeader>
+        <SysConfigTabs :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
+            @label-width="labelWidth = $event" @select="selectTab" />
+        <main class="settings-panel" :aria-busy="loading" @animationend="clearHighlight">
+            <SettingsPlaceholder v-if="loading || panel.loadError" :error="panel?.loadError" @retry="retryKey++" />
+            <component :is="currentComponent" :key="retryKey" ref="panel" :inert="loading || !!panel.loadError"
+                class="settings-content" />
+        </main>
     </div>
 </template>
 <script>
+import { useTemplateRef } from 'vue';
+import SettingsPlaceholder from '@/components/config/SettingsPlaceholder.vue';
 import AdminHeader from '@/components/dashboard/AdminHeader.vue';
+import SettingsSearch from '@/components/config/SettingsSearch.vue';
 import SysConfigTabs from '@/components/config/SysConfigTabs.vue';
 import SysCogStatus from '@/components/config/SysCogStatus.vue';
 import SysCogUpload from '@/components/config/SysCogUpload.vue';
@@ -21,119 +29,189 @@ import SysCogOthers from '@/components/config/SysCogOthers.vue';
 import SysCogAI from '@/components/config/SysCogAI.vue';
 import backgroundManager from '@/mixins/backgroundManager';
 
+const panels = {
+    status: SysCogStatus,
+    upload: SysCogUpload,
+    security: SysCogSecurity,
+    page: SysCogPage,
+    ai: SysCogAI,
+    others: SysCogOthers
+};
+
 export default {
     name: 'SystemConfig',
+    components: { AdminHeader, SysConfigTabs, SettingsSearch, SettingsPlaceholder },
     mixins: [backgroundManager],
+    setup() {
+        return { panel: useTemplateRef('panel') };
+    },
     data() {
-        return {
-            activeIndex: 'status',
-            isSidebarCollapse: false
-        }
-    },
-    watch: {
-        // 监听锚点变化
-        '$route.hash': {
-            immediate: true,
-            handler(newHash) {
-                this.activeIndex = newHash.replace('#', '');
-            }
-        },
-        activeIndex(newIndex) {
-            // 更新锚点
-            const hash = `#${newIndex}`;
-            this.$router.push({ hash });
-        }
-    },
-    components: {
-        AdminHeader,
-        SysConfigTabs,
-        SysCogStatus,
-        SysCogUpload,
-        SysCogSecurity,
-        SysCogPage,
-        SysCogOthers,
-        SysCogAI
+        return { isSidebarCollapse: false, labelWidth: 56, retryKey: 0 };
     },
     computed: {
-        // 根据锚点动态返回对应的组件
-        currentComponent() {
-            const hash = this.$route.hash.replace('#', '');
-            switch (hash) {
-                case 'status':
-                    return SysCogStatus;
-                case 'upload':
-                    return SysCogUpload;
-                case 'security':
-                    return SysCogSecurity;
-                case 'page':
-                    return SysCogPage;
-                case 'others':
-                    return SysCogOthers;
-                case 'ai':
-                    return SysCogAI;
-                default:
-                    return SysCogStatus;
-            }
-        }
-    },
-    methods: {
-        // 设置默认锚点
-        setDefaultHash() {
-            const defaultHash = '#status'; // 默认锚点
-            window.location.hash = defaultHash;
-            this.activeIndex = defaultHash.replace('#', '');
+        loading() { return !this.panel || this.panel.loading; },
+        activeIndex() {
+            const id = this.$route.hash.slice(1);
+            return Object.hasOwn(panels, id) ? id : 'status';
         },
+        currentComponent() { return panels[this.activeIndex]; }
     },
     mounted() {
-        // 初始化背景图
         this.initializeBackground('adminBkImg', '.container', false, true);
-
-        // 如果 URL 中没有锚点，则设置默认锚点
-        if (!window.location.hash) {
-            this.setDefaultHash();
-        }
+        if (!this.$route.hash) this.$router.replace({ hash: '#status' });
     },
-}
+    watch: {
+        activeIndex() { this.stopLocating?.(); }
+    },
+    beforeRouteUpdate(to, from) {
+        if (to.hash !== from.hash) return this.canLeave();
+    },
+    beforeRouteLeave(to) {
+        if (to.name !== 'adminLogin' && to.name !== 'login') return this.canLeave();
+    },
+    methods: {
+        selectTab(id) {
+            if (id !== this.activeIndex) return this.$router.push({ hash: '#' + id });
+        },
+        async canLeave() {
+            const panel = this.panel;
+            if (panel.saving) {
+                this.$message.info(this.$t('floatingSave.saving'));
+                return false;
+            }
+            if (!panel.hasUnsavedChanges) return true;
+            return this.$confirm(this.$t('settingsSearch.discardPrompt'), this.$t('floatingSave.unsaved'), {
+                confirmButtonText: this.$t('settingsSearch.discard'),
+                cancelButtonText: this.$t('settingsSearch.stay'),
+                type: 'warning',
+                // 浏览器后退会先改变 hash，确认框需要等用户选择后再关闭。
+                closeOnHashChange: false,
+                autofocus: false
+            }).then(() => true, () => false);
+        },
+        async locate(item) {
+            const failure = await this.selectTab(item.tab);
+            if (failure) return;
+            await this.$nextTick();
+            // 只在当前页加载成功后定位。切换页面或重新搜索会取消上一次定位。
+            this.stopLocating?.();
+            const ready = () => !this.loading && !this.panel.loadError;
+            const reveal = () => this.reveal(this.panel, item);
+            if (ready()) reveal();
+            else this.stopLocating = this.$watch(ready, reveal, { flush: 'post', once: true });
+        },
+        clearHighlight(event) {
+            if (event.animationName === 'setting-fill' || event.animationName === 'setting-outline') {
+                event.target.classList.remove('search-highlight');
+                event.target.style.removeProperty('scroll-margin-top');
+            }
+        },
+        async reveal(panel, item) {
+            const find = id => panel.$el.querySelector('[data-setting="' + id + '"]');
+            // 上传渠道可能被筛选隐藏，AI 子项可能还没有启用。
+            let target = item;
+            while (!find(target.id) && target.parent) {
+                target = target.parent;
+            }
+            await panel.revealSetting?.(target);
+            await this.$nextTick();
+            const element = find(target.id);
+            if (!element?.isConnected) return;
+            if (target !== item) {
+                const key = element.querySelector('.el-switch') ? 'enableFirst' : 'unavailable';
+                this.$message.info(this.$t('settingsSearch.' + key, { name: target.title }));
+            }
+            const previous = panel.$el.querySelector('.search-highlight');
+            previous?.classList.remove('search-highlight');
+            previous?.style.removeProperty('scroll-margin-top');
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            // 以顶栏和底栏之间的可见区域为准，超出一屏的模块从标题开始显示。
+            const top = this.$el.querySelector('.admin-header-content').getBoundingClientRect().bottom;
+            const bottom = parseFloat(getComputedStyle(element).scrollMarginBottom);
+            element.style.scrollMarginTop = top + 'px';
+            const fits = element.offsetHeight <= window.innerHeight - top - bottom;
+            element.scrollIntoView({ block: fits ? 'center' : 'start', behavior: reduced ? 'instant' : 'smooth' });
+            element.classList.add('search-highlight');
+        }
+    }
+};
 </script>
+
+<style src="@/components/config/settingsForm.css"></style>
 <style scoped>
 .container {
+    /* 两侧各 8px 留白，图标占 40px，文字后留 12px。 */
+    --sidebar-width: min(200px, var(--tab-label-width) + 68px);
+    --settings-accent: var(--primary-color);
     background: var(--admin-container-bg-color);
     min-height: 100vh;
-    font-family: 'Arial', sans-serif;
+    font-family: Arial, sans-serif;
     color: var(--admin-container-color);
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
 }
 
-.main-container {
-  padding: 20px;
-  margin-top: 60px;
-  transition: margin-left 0.3s ease, width 0.3s ease; /* 添加过渡效果 */
-  width: calc(100% - 280px); /* 默认宽度（侧边栏展开时） */
-  margin-left: 170px; /* 默认左边距（侧边栏展开时） */
+html.dark .container {
+    --settings-accent: color-mix(in srgb, var(--primary-color-accent) 58%, white);
 }
 
-.main-container :deep(.first-title) {
-  margin-top: 0;
+.container.collapsed { --sidebar-width: 56px; }
+
+.settings-panel {
+    margin-left: calc(var(--sidebar-width) + 12px);
+    transition: margin-left .3s ease;
+    padding: 32px clamp(20px, 2.4vw, 48px) 104px;
 }
 
-.main-container.collapsed {
-  width: calc(100% - 150px); /* 折叠时的宽度 */
-  margin-left: 80px; /* 折叠时的左边距 */
+.settings-panel > * {
+    max-width: 1560px;
+    margin-inline: auto;
 }
 
-/* 移动端不压缩内容，但让出折叠侧边栏宽度 */
-@media (max-width: 768px) {
-  .main-container,
-  .main-container.collapsed {
-    width: auto;
-    margin-left: 65px;
-    margin-right: 15px;
-    margin-top: 0;
-    padding: 12px;
-    min-height: calc(100vh - 76px);
-    box-sizing: border-box;
-  }
+/* 加载时保留实际宽度，让图表和自适应输入框能在首次绘制前测量容器。 */
+.settings-panel .settings-content[inert] {
+    visibility: hidden;
+    min-height: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .settings-content:not([inert]) { animation: settings-in 180ms ease-out; }
+}
+
+@keyframes settings-in {
+    from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-panel { transition: none; }
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .container {
+        --tab-inset: calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .settings-panel {
+        margin-left: 0;
+        transition: none;
+        padding: 12px max(12px, env(safe-area-inset-right)) calc(152px + var(--tab-inset)) max(12px, env(safe-area-inset-left));
+    }
+
+    .container :deep(.page-switcher-title:lang(en)) {
+        max-width: 9em;
+    }
+
+    .settings-panel :deep([data-setting]) {
+        scroll-margin-bottom: calc(66px + var(--tab-inset));
+    }
+
+    .settings-panel :deep(.floating-save-btn) {
+        bottom: calc(78px + var(--tab-inset));
+    }
+}
+@media (max-width: 360px) {
+    .container :deep(.tabs:lang(en)) {
+        --page-current-font-size: 12px;
+    }
 }
 </style>

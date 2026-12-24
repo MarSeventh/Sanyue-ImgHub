@@ -1,252 +1,223 @@
 <template>
-<div class="sidebar-container" ref="sidebar" :class="{ 'is-collapsed': isCollapse }" :style="sidebarStyle">
-    <div class="menu-list">
-        <div 
-            v-for="item in menuItems" 
-            :key="item.index"
-            class="menu-item"
-            :class="{ 'is-active': activeIndex === item.index }"
-            @click="handleSelect(item.index)"
-        >
-            <span class="menu-icon">
-                <AIIcon v-if="item.index === 'ai'" class="menu-glyph" />
-                <font-awesome-icon v-else :icon="item.icon" class="menu-glyph" />
-            </span>
-            <span class="menu-text">{{ $t(item.titleKey) }}</span>
+    <nav class="settings-tabs" :class="{ collapsed: isCollapse }" :aria-label="$t('sysConfigTabs.navigation')">
+        <div class="tab-list" :class="{ sliding: preview !== null }" :style="{ '--active-tab': preview ?? activeTab }"
+            @touchmove.passive="previewTab" @touchend="finishSlide" @touchcancel="preview = null">
+            <button v-for="(tab, index) in settingsTabs" :key="tab.id" type="button"
+                :class="{ selected: index === (preview ?? activeTab) }"
+                :aria-current="activeIndex === tab.id ? 'page' : undefined"
+                :aria-label="$t(tab.title)" :title="$t(tab.title)"
+                @click="$emit('select', tab.id)">
+                <SettingsTabIcon :tab="tab.id" />
+                <span ref="labels" class="full-label">{{ $t(tab.title) }}</span>
+                <span class="short-label">{{ $t('sysConfigTabs.short.' + tab.id) }}</span>
+            </button>
         </div>
-    </div>
-
-    <div class="toggle-button" @click="toggleCollapse">
-        <font-awesome-icon :icon="isCollapse ? 'angle-double-right' : 'angle-double-left'"></font-awesome-icon>
-    </div>
-</div>
+        <button type="button" class="toggle" :aria-expanded="!isCollapse" :aria-label="$t('sysConfigTabs.toggle')"
+            @click="$emit('update:isCollapse', !isCollapse)">
+            <font-awesome-icon :icon="isCollapse ? 'angle-double-right' : 'angle-double-left'" />
+        </button>
+    </nav>
 </template>
 
-<script>
-import AIIcon from '@/components/icons/AIIcon.vue';
+<script setup>
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import SettingsTabIcon from '@/components/icons/SettingsTabIcon.vue';
+import { settingsTabs } from './settingsOptions';
 
-export default {
-name: 'SysConfigTabs',
-components: { AIIcon },
-props: {
-    activeIndex: {
-        type: String,
-        default: 'status'
-    },
-    isCollapse: {
-        type: Boolean,
-        default: false
-    }
-},
-data() {
-    return {
-        expandedWidth: null,
-        menuItems: [
-            { index: 'status', icon: 'chart-bar', titleKey: 'sysConfigTabs.systemStatus' },
-            { index: 'upload', icon: 'cloud-upload', titleKey: 'sysConfigTabs.uploadSettings' },
-            { index: 'security', icon: 'shield', titleKey: 'sysConfigTabs.securitySettings' },
-            { index: 'page', icon: 'pager', titleKey: 'sysConfigTabs.pageSettings' },
-            { index: 'ai', titleKey: 'sysAI.title' },
-            { index: 'others', icon: 'cog', titleKey: 'sysConfigTabs.otherSettings' }
-        ]
-    };
-},
-computed: {
-    collapsedWidth() {
-        return window.innerWidth <= 768 ? 50 : 56;
-    },
-    sidebarStyle() {
-        if (this.isCollapse) {
-            return { width: this.collapsedWidth + 'px' };
-        }
-        return this.expandedWidth ? { width: this.expandedWidth + 'px' } : {};
-    }
-},
-watch: {
-    '$i18n.locale'() {
-        this.$nextTick(() => this.measureWidth());
-    }
-},
-methods: {
-    toggleCollapse() {
-        this.$emit('update:isCollapse', !this.isCollapse);
-    },
-    checkMobile() {
-        const isMobile = window.innerWidth <= 768;
-        this.$emit('update:isCollapse', isMobile);
-    },
-    handleSelect(index) {
-        this.$emit('update:activeIndex', index);
-    },
-    measureWidth() {
-        const el = this.$refs.sidebar;
-        if (!el) return;
-        // Temporarily expand to measure natural content width
-        const prevWidth = el.style.width;
-        const prevTransition = el.style.transition;
-        const wasCollapsed = el.classList.contains('is-collapsed');
-        el.style.transition = 'none';
-        if (wasCollapsed) {
-            el.classList.remove('is-collapsed');
-        }
-        el.style.width = 'auto';
-        // Force reflow to apply changes
-        void el.offsetWidth;
-        const natural = el.scrollWidth;
-        // Restore original state
-        el.style.width = prevWidth;
-        if (wasCollapsed) {
-            el.classList.add('is-collapsed');
-        }
-        void el.offsetWidth;
-        el.style.transition = prevTransition;
-        this.expandedWidth = natural;
-    },
-},
-mounted() {
-    this.checkMobile();
-    this.$nextTick(() => this.measureWidth());
-    window.addEventListener('resize', this.checkMobile);
-},
-beforeUnmount() {
-    window.removeEventListener('resize', this.checkMobile);
+const props = defineProps({ activeIndex: String, isCollapse: Boolean });
+const emit = defineEmits(['select', 'update:isCollapse', 'label-width']);
+const activeTab = computed(() => settingsTabs.findIndex(tab => tab.id === props.activeIndex));
+
+// 横向滑动只预览选中位置，松手后才触发路由跳转和未保存检查。
+const preview = ref(null);
+function previewTab(event) {
+    const list = event.currentTarget;
+    if (event.touches.length !== 1 || getComputedStyle(list).display !== 'grid') return;
+    const { clientX, clientY } = event.touches[0];
+    const bounds = list.getBoundingClientRect();
+    const index = Math.floor((clientX - bounds.left) / bounds.width * settingsTabs.length);
+    preview.value = clientY >= bounds.top && clientY <= bounds.bottom && settingsTabs[index] ? index : null;
 }
-};
+
+function finishSlide(event) {
+    if (preview.value === null) return;
+    event.preventDefault();
+    const tab = settingsTabs[preview.value];
+    preview.value = null;
+    emit('select', tab.id);
+}
+
+// 观察文字本身的宽度，切换语言、加载字体或折叠时都不必临时展开侧栏。
+const labels = ref([]);
+const observer = new ResizeObserver(() => {
+    const width = Math.max(...labels.value.map(label => label.offsetWidth));
+    if (width) emit('label-width', width);
+});
+onMounted(() => labels.value.forEach(label => observer.observe(label)));
+onBeforeUnmount(() => observer.disconnect());
 </script>
 
 <style scoped>
-.sidebar-container {
-    display: flex;
-    flex-direction: column;
+.settings-tabs {
     position: fixed;
-    top: 50%;
+    z-index: 1000;
     left: 8px;
+    top: 50%;
     transform: translateY(-50%);
-    z-index: 2001;
-    max-width: 200px;
-    /* macOS 风格毛玻璃效果 */
+    width: var(--sidebar-width);
+    max-height: calc(100dvh - 150px);
+    overflow: hidden auto;
+    border-radius: 16px;
     background: var(--glass-bg);
     backdrop-filter: blur(12px) saturate(1.4);
     -webkit-backdrop-filter: blur(12px) saturate(1.4);
     border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    box-shadow: none;
-    transition: width 0.3s ease, box-shadow 0.3s ease;
-    overflow: hidden;
+    transition: width .3s ease;
+    --selected-bg: color-mix(in srgb, var(--settings-accent) 15%, transparent);
 }
 
-.sidebar-container.is-collapsed {
-    width: 56px;
-}
+.tab-list { padding: 8px; }
 
-.menu-list {
-    padding: 8px;
-}
-
-.menu-item {
+button {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    padding: 0 12px 0 0;
+    gap: 12px;
+    width: 100%;
     height: 42px;
-    box-sizing: border-box;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: background-color var(--highlight-transition), color var(--highlight-transition);
-    color: var(--admin-container-color, #333);
-    gap: 0;
     overflow: hidden;
-}
-
-.menu-item:hover {
-    background: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
-}
-
-html.dark .menu-item:hover {
-    background: color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
-}
-
-.menu-item.is-active {
-    background: color-mix(in srgb, var(--primary-color) 20%, transparent);
-    color: var(--primary-color);
-}
-
-html.dark .menu-item.is-active {
-    background: color-mix(in srgb, var(--primary-color) 30%, transparent);
-    color: var(--el-text-color-primary);
-}
-
-.menu-icon {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    min-width: 40px;
-    height: 20px;
-    font-size: 16px;
-    flex-shrink: 0;
-    line-height: 1;
-}
-
-.menu-icon > .menu-glyph {
-    display: block;
-    width: 16px;
-    height: 16px;
-}
-
-.menu-text {
-    display: flex;
-    align-items: center;
-    height: 20px;
-    line-height: 20px;
+    padding: 0 12px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
     font-size: 14px;
     font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    opacity: 1;
-    transition: opacity 0.2s ease 0.05s, max-width 0.25s ease;
-}
-
-.sidebar-container.is-collapsed .menu-text {
-    opacity: 0;
-    max-width: 0;
-    transition: opacity 0.1s ease, max-width 0.2s ease;
-}
-
-.toggle-button {
-    padding: 12px;
-    text-align: center;
     cursor: pointer;
-    border-top: 1px solid color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
-    transition: all 0.2s ease;
-    color: var(--admin-container-color, #333);
+    transition: background-color var(--highlight-transition), color var(--highlight-transition);
 }
 
-html.dark .toggle-button {
-    border-top: 1px solid color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
+button svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
 }
 
-.toggle-button:hover {
-    background: color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
+.full-label {
+    flex: none;
+    white-space: nowrap;
+    transition: opacity .2s ease .05s;
 }
 
-html.dark .toggle-button:hover {
-    background: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
+.collapsed .full-label {
+    opacity: 0;
+    transition: opacity .1s ease;
 }
 
-/* 移动端 */
-@media (max-width: 768px) {
-    .sidebar-container {
-        left: 4px;
-        max-width: 170px;
+.toggle {
+    justify-content: center;
+    border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+    border-radius: 0;
+}
+
+.short-label { display: none; }
+
+@media (hover: hover) {
+    button:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+}
+
+button[aria-current] {
+    color: var(--settings-accent);
+    background: var(--selected-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-tabs, .full-label, .collapsed .full-label { transition: none; }
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .settings-tabs {
+        --lens-color: rgb(255 255 255 / 72%);
+        --rim-color: rgb(255 255 255 / 88%);
+        --tab-accent: var(--primary-color);
+        left: 50%;
+        top: auto;
+        bottom: var(--tab-inset);
+        transform: translateX(-50%);
+        box-sizing: border-box;
+        width: min(464px, 100% - 24px);
+        padding: 5px;
+        max-height: none;
+        border-radius: 40px;
+        border: 1px solid var(--rim-color);
+        background: linear-gradient(165deg, rgb(255 255 255 / 42%), transparent 65%),
+            color-mix(in srgb, var(--glass-bg) 70%, var(--el-bg-color));
+        backdrop-filter: blur(28px) saturate(1.8);
+        -webkit-backdrop-filter: blur(28px) saturate(1.8);
+        box-shadow: inset 0 1px 1px var(--rim-color), 0 2px 5px rgb(0 0 0 / 5%), 0 8px 28px rgb(0 0 0 / 13%);
+        transition: none;
     }
-    
-    .sidebar-container.is-collapsed {
-        width: 50px;
+
+    html.dark .settings-tabs {
+        --lens-color: rgb(255 255 255 / 10%);
+        --rim-color: rgb(255 255 255 / 14%);
+        --tab-accent: color-mix(in srgb, var(--primary-color-accent) 32%, #bbd9ff);
+        background: linear-gradient(160deg, rgb(255 255 255 / 8%), transparent 65%), rgb(32 32 36 / 70%);
     }
-    
-    .menu-icon {
-        width: 34px;
-        min-width: 34px;
+
+    .toggle, .full-label { display: none; }
+    .short-label { display: block; }
+
+    .tab-list {
+        position: relative;
+        display: grid;
+        padding: 0;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        touch-action: pan-y;
+    }
+
+    .tab-list::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: calc(100% / v-bind('settingsTabs.length'));
+        transform: translateX(calc(100% * var(--active-tab))) scale(var(--lens-scale, 1));
+        background: linear-gradient(155deg, var(--lens-color), transparent 90%),
+            color-mix(in srgb, var(--tab-accent) 12%, var(--lens-color));
+        border-radius: 32px;
+        box-shadow: inset 0 1px 1px var(--rim-color), 0 1px 4px rgb(0 0 0 / 8%);
+        pointer-events: none;
+    }
+
+    .tab-list button {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        height: 54px;
+        padding: 0;
+        gap: 4px;
+        color: var(--el-text-color-primary);
+        background: transparent;
+        font: 500 11px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        border-radius: 30px;
+        user-select: none;
+        transition: none;
+    }
+
+    .tab-list button svg { width: 22px; height: 22px; }
+    .tab-list button.selected { color: var(--tab-accent); font-weight: 600; }
+    .tab-list button:lang(en) { font-size: clamp(10px, 2.8vw, 11px); }
+    .tab-list button:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -2px; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .tab-list::before { transition: transform .36s cubic-bezier(.22, 1.12, .36, 1); }
+        .tab-list.sliding::before { --lens-scale: 1.06; transition-duration: .13s; }
+        .tab-list button { transition: color .16s ease; }
+        .tab-list button svg { transition: transform .24s cubic-bezier(.2, .85, .3, 1.45); }
+        .tab-list button.selected svg { transform: scale(1.07); }
+        .tab-list button:active svg { transform: scale(.91); }
     }
 }
 </style>
