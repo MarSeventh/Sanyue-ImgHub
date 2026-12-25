@@ -1,7 +1,7 @@
 <template>
     <el-dialog v-model="visible" fullscreen append-to-body :show-close="false"
-        class="image-viewer" modal-class="image-viewer-mask"
-        :title="$t('dashboard.preview')" @closed="emit('close')" @keydown="handleKey">
+        class="image-viewer" modal-class="image-viewer-mask" transition="image-preview"
+        :title="$t('dashboard.preview')" @close="beginClose" @closed="emit('close')" @keydown="handleKey">
         <div ref="stage" class="stage" :class="{ dragging, enlarged: zoom > 1, 'hide-controls': !showControls }"
             @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="cancelGesture"
             @wheel.prevent="wheel" @click.self="closeBackdrop">
@@ -54,12 +54,20 @@ const {
 const sizeLabel = computed(() => zoom.value === 1 ? 'imagePreview.original' : 'imagePreview.fit');
 const showControls = ref(true);
 let tapTimer;
+let closing = false;
+
+function beginClose() {
+    closing = true;
+    clearTimeout(tapTimer);
+}
 
 function loaded({ target }) {
+    if (closing) return;
     size.value = { naturalWidth: target.naturalWidth, naturalHeight: target.naturalHeight };
 }
 
 function loadFailed() {
+    if (closing) return;
     failed.value = true;
     showControls.value = true;
 }
@@ -92,7 +100,7 @@ function toggleZoom(event) {
 }
 
 function handleKey(event) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (closing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Tab') showControls.value = true;
     switch (event.key) {
         case 'ArrowLeft': changeImage(-1); break;
@@ -125,14 +133,38 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-/* 沿用弹窗遮罩的独立渐变，图片和工具栏从第一帧起就保持清晰。 */
+/* 整个预览一起淡入淡出，避免遮罩先消失时图片仍停在页面上。 */
 .el-modal-dialog.image-viewer-mask {
     --el-overlay-color-lighter: rgba(13, 16, 22, .92);
-    --el-transition-duration: .12s;
-    --popup-leave-duration: .12s;
 }
-.el-modal-dialog.image-viewer-mask > .el-overlay-dialog > .el-dialog.image-viewer {
-    animation: none;
+.image-preview-enter-active {
+    transition: opacity .2s ease-out;
+}
+.image-preview-leave-active {
+    transition: opacity .16s ease-in-out;
+}
+.image-preview-leave-active .image-viewer {
+    pointer-events: none;
+}
+.image-preview-enter-from,
+.image-preview-leave-to {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+    /* 动画只作用于舞台，图片的缩放、旋转和拖动仍由手势控制。 */
+    .image-preview-enter-active .stage {
+        transition: transform .2s cubic-bezier(.2, .75, .3, 1);
+    }
+    .image-preview-leave-active .stage {
+        transition: transform .16s ease-in;
+    }
+    .image-preview-enter-from .stage,
+    .image-preview-leave-to .stage {
+        transform: scale(.98);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .image-preview-enter-active, .image-preview-leave-active { transition-duration: .1s; }
 }
 .el-dialog.image-viewer {
     padding: 0;
@@ -271,6 +303,10 @@ button:active { background: rgba(255, 255, 255, .2); }
     .tools { bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: no-preference) {
+    .stage img.ready, .tools { animation: preview-ready .14s ease-out; }
+    .image-preview-leave-active .stage img.ready,
+    .image-preview-leave-active .tools { animation-play-state: paused; }
+    @keyframes preview-ready { from { opacity: 0; } }
     .stage ~ * { transition: opacity .16s ease, visibility .16s, background var(--highlight-transition); }
     .stage:not(.dragging) img.ready { transition: transform .16s ease-out; }
 }
