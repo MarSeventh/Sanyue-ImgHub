@@ -57,7 +57,7 @@
           <font-awesome-icon icon="clock" />
         </div>
         <div class="card-content">
-          <div class="card-title">{{ $t('sysStatus.indexUpdateTime') }}</div>
+          <div class="card-title">{{ $t(supportsIndexRebuild ? 'sysStatus.indexUpdateTime' : 'sysStatus.statsTime') }}</div>
           <div class="card-value">
             <!-- 用同一日期格式占位，窄卡片上的日期和时间会自然换行。 -->
             <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true">{{ formatTime(currentTime) }}</span>
@@ -265,6 +265,7 @@
               type="danger" 
               plain
               size="small"
+              v-if="processingPhase !== 'finalizing' && (currentRebuilder || currentBackupGenerator || currentRestoreProcessor)"
               @click="cancelOperation"
               class="cancel-btn"
             >
@@ -286,7 +287,7 @@
             </div>
             <div class="error-actions">
               <el-button 
-                v-if="processingError.recoverable"
+                v-if="processingError.retry"
                 type="primary" 
                 size="small"
                 @click="retryOperation"
@@ -306,7 +307,7 @@
           
           <!-- 操作按钮 -->
           <div v-else class="action-buttons">
-            <el-tooltip :content="$t('sysStatus.rebuildTooltip')" placement="top">
+            <el-tooltip v-if="supportsIndexRebuild" :content="$t('sysStatus.rebuildTooltip')" placement="top">
               <el-button data-setting="sysStatus.rebuildIndex"
                 type="primary" 
                 :loading="rebuilding"
@@ -599,7 +600,7 @@ export default {
       ],
       // 批量操作进度状态
       isProcessing: false,
-      processingPhase: '', // fetching, sorting, uploading, finalizing, building, downloading, completed
+      processingPhase: '',
       processingProgress: {
         current: 0,
         total: 0,
@@ -615,6 +616,11 @@ export default {
     }
   },
   computed: {
+    supportsIndexRebuild() {
+      return this.indexInfo.databaseType
+        ? this.indexInfo.databaseType === 'kv'
+        : this.$store.getters.userConfig?.supportsIndexRebuild
+    },
     currentLocale() {
       return String(this.$i18n.locale || 'zh-CN')
     },
@@ -922,8 +928,6 @@ export default {
     phaseDescription() {
       const phaseMap = {
         'fetching': this.$t('sysStatus.phaseFetching'),
-        'sorting': this.$t('sysStatus.phaseSorting'),
-        'uploading': this.$t('sysStatus.phaseUploading'),
         'finalizing': this.$t('sysStatus.phaseFinalizing'),
         'building': this.$t('sysStatus.phaseBuilding'),
         'downloading': this.$t('sysStatus.phaseDownloading'),
@@ -945,6 +949,7 @@ export default {
   },
   beforeUnmount() {
     this.indexRequest?.abort()
+    if (this.processingPhase !== 'finalizing') this.currentRebuilder?.abort()
     this.cancelClockFontWait?.()
     if (this.clockTimer) {
       window.clearInterval(this.clockTimer)
@@ -1208,7 +1213,7 @@ export default {
       }
     },
 
-    // 重建索引 - 使用前端辅助重建流程
+    // 重建 KV 文件索引
     async rebuildIndex() {
       if (this.isProcessing) {
         this.$message.warning(this.$t('sysStatus.operationInProgress'))
@@ -1221,33 +1226,21 @@ export default {
       this.processingStartTime = Date.now()
       this.processingProgress = { current: 0, total: 0, message: '', percentage: 0 }
       
-      // 创建 IndexRebuilder 实例
       this.currentRebuilder = new IndexRebuilder({
-        onProgress: (progress) => this.handleProgress(progress),
-        onError: (error) => this.handleError(error)
+        onProgress: (progress) => this.handleProgress(progress)
       })
       
       try {
         const result = await this.currentRebuilder.rebuild()
         
-        // 成功完成
         this.$message.success(this.$t('sysStatus.rebuildSuccess', { count: result.totalFiles.toLocaleString() }))
-        
-        // 刷新索引信息
-        setTimeout(() => {
-          this.fetchIndexInfo()
-        }, 1000)
+        await this.fetchIndexInfo()
       } catch (error) {
         // 错误处理
         if (error.code !== 'ABORTED' && error.code !== 'AUTH_FAILED') {
-          const errorMessage = error.suggestion 
-            ? `${error.message}。${error.suggestion}`
-            : error.message
-          this.$message.error(errorMessage)
           this.processingError = {
             message: error.message,
-            suggestion: error.suggestion,
-            recoverable: error.recoverable
+            retry: error.recoverable && this.rebuildIndex
           }
         }
       } finally {
@@ -1292,7 +1285,7 @@ export default {
           this.processingError = {
             message: error.message,
             suggestion: error.suggestion,
-            recoverable: error.recoverable
+            retry: error.recoverable && this.backupData
           }
         }
       } finally {
@@ -1368,8 +1361,7 @@ export default {
         // 创建 RestoreProcessor 实例
         this.currentRestoreProcessor = new RestoreProcessor({
           chunkSize: 100, // 每批恢复 100 条
-          onProgress: (progress) => this.handleProgress(progress),
-          onError: (error) => this.handleError(error)
+          onProgress: (progress) => this.handleProgress(progress)
         })
 
         const result = await this.currentRestoreProcessor.restore(backupData)
@@ -1380,14 +1372,21 @@ export default {
         this.currentRestoreProcessor = null
         this.processingStartTime = null
 
-        // 显示恢复成功消息
-        this.$message.success(
-          this.$t('sysStatus.restoreSuccess', { files: result.restoredFiles, settings: result.restoredSettings })
-        )
+        if (result.failedFiles || result.failedSettings) {
+          this.$message.warning(this.$t('sysStatus.restorePartial', {
+            files: result.failedFiles, settings: result.failedSettings
+          }))
+        } else {
+          this.$message.success(this.$t('sysStatus.restoreSuccess', {
+            files: result.restoredFiles, settings: result.restoredSettings
+          }))
+        }
 
-        // 短暂延迟后自动开始重建索引
-        await new Promise(resolve => setTimeout(resolve, 500))
-        await this.rebuildIndex()
+        if (this.supportsIndexRebuild && result.restoredFiles > 0) {
+          await this.rebuildIndex()
+        } else {
+          await this.fetchIndexInfo()
+        }
       } catch (error) {
         console.error('恢复数据失败:', error)
         
@@ -1405,7 +1404,7 @@ export default {
           this.processingError = {
             message: error.message,
             suggestion: error.suggestion,
-            recoverable: error.recoverable
+            retry: error.recoverable && this.selectRestoreFile
           }
         }
       }
@@ -1487,16 +1486,6 @@ export default {
           // 未知总数时，使用对数增长模拟进度
           this.processingProgress.percentage = Math.min(50, Math.log10(progress.current + 1) * 15)
         }
-      } else if (progress.phase === 'sorting') {
-        // 排序阶段：占 60-70%
-        this.processingProgress.percentage = 65
-        this.processingProgress.total = progress.total || this.processingProgress.total
-      } else if (progress.phase === 'uploading') {
-        // 上传阶段：占 70-95%
-        this.processingProgress.total = progress.total || 0
-        if (progress.total && progress.total > 0) {
-          this.processingProgress.percentage = 70 + (progress.current / progress.total) * 25
-        }
       } else if (progress.phase === 'finalizing') {
         // 完成阶段：95-100%
         this.processingProgress.percentage = 97
@@ -1523,48 +1512,18 @@ export default {
       }
     },
     
-    // 处理错误
-    handleError(error) {
-      console.error('批量操作错误:', error)
-      this.processingError = {
-        message: error.message,
-        suggestion: error.suggestion,
-        recoverable: error.recoverable
-      }
+    retryOperation() {
+      const retry = this.processingError.retry
+      this.processingError = null
+      // 重新选择备份时，需等文件输入框挂载。
+      this.$nextTick(retry)
     },
     
     // 取消当前操作
     cancelOperation() {
-      if (this.currentRebuilder) {
-        this.currentRebuilder.abort()
-        this.$message.info(this.$t('sysStatus.cancellingRebuild'))
-      }
-      if (this.currentBackupGenerator) {
-        this.currentBackupGenerator.abort()
-        this.$message.info(this.$t('sysStatus.cancellingRebuild'))
-      }
-      if (this.currentRestoreProcessor) {
-        this.currentRestoreProcessor.abort()
-        this.$message.info(this.$t('sysStatus.cancellingRebuild'))
-      }
-    },
-    
-    // 重试操作
-    retryOperation() {
-      this.processingError = null
-      if (this.rebuilding) {
-        this.rebuilding = false
-        this.isProcessing = false
-        this.$nextTick(() => {
-          this.rebuildIndex()
-        })
-      } else if (this.backing) {
-        this.backing = false
-        this.isProcessing = false
-        this.$nextTick(() => {
-          this.backupData()
-        })
-      }
+      const operation = this.currentRebuilder || this.currentBackupGenerator || this.currentRestoreProcessor
+      operation.abort()
+      this.$message.info(this.$t('sysStatus.cancellingOperation'))
     },
     
     // 关闭错误提示

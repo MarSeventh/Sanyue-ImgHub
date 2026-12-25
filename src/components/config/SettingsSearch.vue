@@ -37,7 +37,7 @@ export default {
         };
     },
     computed: {
-        index() { return buildSearchIndex(this.$i18n); },
+        index() { return buildSearchIndex(this.$i18n, this.$store.getters.userConfig?.supportsIndexRebuild); },
         results() { return searchSettings(this.index, this.query); },
         open() { return this.focused && !!this.query.trim(); }
     },

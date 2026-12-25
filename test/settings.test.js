@@ -1,12 +1,33 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import SysCogPage from '@/components/config/SysCogPage.vue';
+import SysCogStatus from '@/components/config/SysCogStatus.vue';
+import { buildSearchIndex } from '@/components/config/settingsSearch';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import unsavedSettings, { settingsSnapshot } from '@/mixins/unsavedSettings';
 import { mountTemplate } from './helpers/renderTemplate';
 
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 vi.mock('@/utils/axios', () => ({ default: { get: async () => ({ data: {} }) } }));
+
+describe('file statistics', () => {
+    it.each(['kv', 'd1'])('offers a rebuild in search and after restore only when needed (%s)', async databaseType => {
+        const supportsIndexRebuild = SysCogStatus.computed.supportsIndexRebuild.call({ indexInfo: { databaseType } });
+        const entries = buildSearchIndex({ locale: 'en', t: key => key }, supportsIndexRebuild);
+        expect(entries.some(entry => entry.id === 'sysStatus.rebuildIndex')).toBe(databaseType === 'kv');
+
+        fetchWithAuth.mockReset().mockResolvedValueOnce(Response.json({ success: true, restoredCount: 1, failedCount: 0 }));
+        const vm = {
+            supportsIndexRebuild, handleProgress: vi.fn(), fetchIndexInfo: vi.fn(), rebuildIndex: vi.fn(),
+            $message: { success: vi.fn() }, $t: key => key,
+        };
+        await SysCogStatus.methods.restoreData.call(vm, {
+            text: async () => JSON.stringify({ data: { files: { 'one.png': { metadata: { TimeStamp: 1 } } } } }),
+        });
+        expect(vm.rebuildIndex).toHaveBeenCalledTimes(databaseType === 'kv' ? 1 : 0);
+        expect(vm.fetchIndexInfo).toHaveBeenCalledTimes(databaseType === 'kv' ? 0 : 1);
+    });
+});
 
 describe('unsaved settings', () => {
     it('ignores object key order while retaining meaningful nested and array changes', () => {

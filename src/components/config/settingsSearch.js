@@ -101,12 +101,14 @@ group('others', 'sysOthers.webdav', [
     { id: 'sysOthers.webdavChannelName', parent: 'sysOthers.webdavUploadChannel' }
 ]);
 
-export function buildSearchIndex(i18n) {
+export function buildSearchIndex(i18n, supportsIndexRebuild) {
     const other = i18n.locale === 'en' ? 'zh-CN' : 'en';
     const index = new Map();
     for (const entry of entries) {
+        if (!supportsIndexRebuild && entry.id === 'sysStatus.rebuildIndex') continue;
         const tab = settingsTabs.find(item => item.id === entry.tab);
-        const label = entry.label || entry.id;
+        const label = !supportsIndexRebuild && entry.id === 'sysStatus.indexUpdateTime'
+            ? 'sysStatus.statsTime' : entry.label || entry.id;
         const title = entry.name || i18n.t(label);
         const alternate = entry.name || i18n.t(label, other);
         const path = [tab.title, entry.section].filter(key => key !== label);
