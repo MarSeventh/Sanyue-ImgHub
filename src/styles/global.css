@@ -29,11 +29,6 @@ body {
     -webkit-touch-callout: none;
 }
 
-/* 大图预览保留系统的图片操作菜单。 */
-.el-image-viewer__img {
-    -webkit-touch-callout: default;
-}
-
 :root {
     /* 列表、菜单和选项切换共用的高亮反馈节奏。 */
     --highlight-transition: 120ms ease-out;

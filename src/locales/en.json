@@ -330,6 +330,16 @@
     "downloadStarted": "ZIP download started",
     "downloadFailed": "Could not download files. Try again."
   },
+  "imagePreview": {
+    "previous": "Previous image",
+    "next": "Next image",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to window",
+    "original": "Actual size",
+    "left": "Rotate counterclockwise",
+    "right": "Rotate clockwise"
+  },
   "dashboardTabs": {
     "fileManagement": "File Management",
     "userManagement": "User Management",

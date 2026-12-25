@@ -86,9 +86,7 @@
                         :key="`image:${fileLink}`"
                         :src="fileLink"
                         :alt="file.metadata?.Description || file.metadata?.FileName || file.name"
-                        :preview-src-list="[fileLink]"
-                        :preview-teleported="true"
-                        hide-on-click-modal
+                        @click="$emit('preview')"
                         fit="contain"
                         class="image-preview"
                         @load="handleMediaLoad"
@@ -238,7 +236,7 @@ export default {
         contentPreferences: { type: Object, default: () => ({}) },
         descriptionPreference: { type: String, default: 'title' }
     },
-    emits: ['update:modelValue', 'download', 'tagManagement', 'block', 'white', 'delete', 'metadataUpdated', 'fileRenamed'],
+    emits: ['update:modelValue', 'preview', 'download', 'tagManagement', 'block', 'white', 'delete', 'metadataUpdated', 'fileRenamed'],
     watch: {
         visible(val) {
             this.dialogOpened = false;

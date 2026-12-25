@@ -233,7 +233,7 @@
                         :item="item"
                         v-model:selected="item.selected"
                         :fileLink="getFileLink(item.name)"
-                        :previewSrcList="item.previewSrcList"
+                        @preview="openImagePreview(item, paginatedTableData)"
                         :disableTooltip="disableTooltip"
                         @detail="openDetailDialog(index, item.name)"
                         @copy="handleCopy(index, item.name)"
@@ -352,6 +352,7 @@
             @action="handleBatchAction"
             @clear="clearSelection"
         />
+        <ImagePreview v-if="imagePreview" v-bind="imagePreview" @close="imagePreview = null" />
         <!-- 文件详情弹窗 -->
         <FileDetailDialog
             v-model="showdetailDialog"
@@ -361,6 +362,7 @@
             :default-format="defaultUrlFormat"
             :content-preferences="defaultUrlContents"
             :description-preference="defaultUrlDescription"
+            @preview="openImagePreview(detailFile, [detailFile])"
             @download="handleDownload(detailFile?.name)"
             @tagManagement="handleTagManagement(detailFile?.name)"
             @block="handleBlock(detailFile?.name)"
@@ -526,6 +528,7 @@ import TagManagementDialog from '@/components/dashboard/TagManagementDialog.vue'
 import BatchTagDialog from '@/components/dashboard/BatchTagDialog.vue';
 import SkeletonLoader from '@/components/dashboard/SkeletonLoader.vue';
 import FileCard from '@/components/dashboard/FileCard.vue';
+import ImagePreview from '@/components/dashboard/ImagePreview.vue';
 import FolderCard from '@/components/dashboard/FolderCard.vue';
 import MoveFileDialog from '@/components/dashboard/MoveFileDialog.vue';
 import { startTask } from '@/utils/toast';
@@ -593,6 +596,7 @@ data() {
         sortOrder: getStoredOption('sortOrder', SORT_ORDERS, 'desc'),
         isUploading: false,
         showdetailDialog: false,
+        imagePreview: null,
         detailFile: null,
         defaultUrlFormat: linkPreferences.format,
         defaultUrlContents: linkPreferences.contents,
@@ -643,6 +647,7 @@ components: {
     BatchTagDialog,
     SkeletonLoader,
     FileCard,
+    ImagePreview,
     FolderCard,
     FileListItem,
     FileDetailDialog,
@@ -710,15 +715,7 @@ computed: {
         const sortedData = this.sortData(this.filteredTableData);
         const start = (this.currentPage - 1) * this.pageSize;
         const end = start + this.pageSize;
-        let data = sortedData.slice(start, end);
-        // 增加previewSrcList属性，用于预览图片
-        const fullList = data.filter(file => this.isImage(file)).map(file => this.getFileLink(file.name));
-        data.forEach(file => {
-            if (this.isImage(file)) {
-                // 重新排序，索引大于等于当前索引的元素在前，否则在后
-                file.previewSrcList = fullList.slice(fullList.indexOf(this.getFileLink(file.name))).concat(fullList.slice(0, fullList.indexOf(this.getFileLink(file.name))));
-            }
-        });
+        const data = sortedData.slice(start, end);
         // 增加channelTag属性，用于显示渠道信息
         data.forEach(file => {
             if (file.metadata?.Channel === 'TelegramNew' || file.metadata?.Channel === 'Telegram') {
@@ -857,6 +854,17 @@ watch: {
     }
 },
 methods: {
+    openImagePreview(file, files) {
+        // 打开时固定当前页的图片顺序，避免列表刷新后切换到其他文件。
+        const images = files.filter(item => !this.isFolder(item) && this.isImage(item));
+        this.imagePreview = {
+            initialIndex: images.indexOf(file),
+            images: images.map(item => ({
+                src: this.getFileLink(item.name),
+                alt: item.metadata?.Description || item.metadata?.FileName || item.name
+            }))
+        };
+    },
     // 切换视图模式
     setViewMode(mode) {
         if (this.viewMode === mode) {
