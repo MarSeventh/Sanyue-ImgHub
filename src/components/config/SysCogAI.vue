@@ -10,14 +10,14 @@
                 <div class="provider-section" data-setting="sysAI.providers">
                     <div class="provider-toolbar">
                         <span>{{ $t('sysAI.providers') }}</span>
-                        <span v-if="loading" class="settings-skeleton"></span>
                         <el-button type="primary" plain :disabled="loading || busy || settings.providers.length >= settings.limits.providers"
                             :aria-label="$t('sysAI.addProvider')" @click="editProvider()">
                             <font-awesome-icon icon="plus" />{{ $t('common.add') }}
                         </el-button>
                     </div>
-                    <div v-if="settings?.providers.length" class="provider-grid">
-                        <article v-for="item in settings.providers" :key="item.id" class="provider-card settings-card"
+                    <div v-if="loading || settings?.providers.length" class="provider-grid">
+                        <div v-if="loading" class="settings-skeleton card-placeholder" aria-hidden="true"></div>
+                        <article v-else v-for="item in settings.providers" :key="item.id" class="provider-card settings-card"
                             :class="{ disabled: !item.enabled }" @click="editProvider(item)">
                             <div class="card-header">
                                 <span class="card-name" :title="item.name">{{ item.name }}</span>

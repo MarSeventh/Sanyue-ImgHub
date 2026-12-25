@@ -41,11 +41,10 @@
             </div>
 
             <!-- 渠道卡片网格 -->
-            <div v-if="loading" class="empty-tip">
-                <span class="settings-skeleton"></span>
-            </div>
-            <div v-else-if="getChannelList(channelType.value).length" class="channel-cards">
+            <div v-if="loading || getChannelList(channelType.value).length" class="channel-cards">
+                <div v-if="loading" class="settings-skeleton card-placeholder" aria-hidden="true"></div>
                 <div
+                    v-else
                     v-for="(channel, index) in getChannelList(channelType.value)"
                     :key="channel.name || index"
                     class="channel-card settings-card"

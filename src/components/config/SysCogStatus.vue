@@ -45,7 +45,7 @@
         <div class="card-content">
           <div class="card-title">{{ $t('sysStatus.totalFiles') }}</div>
           <div class="card-value">
-            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true"></span>
             <template v-else>{{ indexInfo.totalFiles?.toLocaleString() || '0' }}</template>
           </div>
           <div class="card-subtitle">{{ $t('sysStatus.clickToRefresh') }}</div>
@@ -59,11 +59,12 @@
         <div class="card-content">
           <div class="card-title">{{ $t('sysStatus.indexUpdateTime') }}</div>
           <div class="card-value">
-            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <!-- 用同一日期格式占位，窄卡片上的日期和时间会自然换行。 -->
+            <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true">{{ formatTime(currentTime) }}</span>
             <template v-else>{{ formatTime(indexInfo.lastUpdated) }}</template>
           </div>
           <div class="card-subtitle">
-            <span v-if="loading" class="settings-skeleton stat-placeholder"></span>
+            <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true"></span>
             <template v-else>{{ getTimeAgo(indexInfo.lastUpdated) }}</template>
           </div>
         </div>
@@ -126,9 +127,7 @@
           </div>
         </el-dialog>
         <div class="chart-content trend-chart-content">
-          <div v-if="loading" class="empty-state trend-empty-state">
-            <span class="settings-skeleton"></span>
-          </div>
+          <div v-if="loading" class="settings-skeleton line-chart-wrapper" aria-hidden="true"></div>
           <div v-else-if="!hasTrendData" class="empty-state trend-empty-state">
             <font-awesome-icon icon="inbox" />
             <span>{{ $t('sysStatus.noData') }}</span>
@@ -146,8 +145,9 @@
           <span>{{ $t('sysStatus.channelDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="loading" class="empty-state">
-            <span class="settings-skeleton"></span>
+          <div v-if="loading" class="settings-skeleton pie-chart-container" aria-hidden="true">
+            <div class="pie-chart-wrapper"></div>
+            <div class="chart-legend"></div>
           </div>
           <div v-else-if="Object.keys(indexInfo.channelStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
@@ -186,8 +186,9 @@
           <span>{{ $t('sysStatus.fileStatusDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="loading" class="empty-state">
-            <span class="settings-skeleton"></span>
+          <div v-if="loading" class="settings-skeleton pie-chart-container" aria-hidden="true">
+            <div class="pie-chart-wrapper"></div>
+            <div class="chart-legend"></div>
           </div>
           <div v-else-if="Object.keys(indexInfo.typeStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
@@ -1837,7 +1838,7 @@ export default {
 
 .card-title {
   font-size: 14px;
-  color: #666;
+  color: var(--el-text-color-regular);
   margin-bottom: 8px;
   font-weight: 500;
 }
@@ -1851,6 +1852,8 @@ export default {
 
 .card-subtitle {
   font-size: 11px;
+  line-height: 1.5;
+  min-height: 1.5em;
   color: var(--el-text-color-secondary);
   margin-top: 4px;
   opacity: 0.8;
@@ -1858,13 +1861,23 @@ export default {
 
 .stat-placeholder {
   display: block;
+  width: min(100%, 4ch);
   height: 1em;
-  width: min(100%, 5em);
   margin-inline: auto;
+  color: transparent;
+  border-radius: 6px;
+  background: var(--el-text-color-primary);
+}
+
+.index-status .card-value .stat-placeholder {
+  display: inline;
+  box-decoration-break: clone;
+  background: linear-gradient(transparent 12%, var(--el-text-color-primary) 12% 88%, transparent 88%);
 }
 
 .card-subtitle .stat-placeholder {
-  height: 1lh;
+  width: 5em;
+  height: 1.5em;
 }
 
 /* 图表区域 */
@@ -1990,7 +2003,6 @@ html.dark .trend-calendar-btn:hover {
 }
 
 .chart-content.trend-chart-content {
-  min-height: 320px;
   padding: 0;
   margin: 0;
   min-width: 0;
@@ -2013,8 +2025,10 @@ html.dark .trend-calendar-btn:hover {
   max-width: 100% !important;
 }
 
-.trend-empty-state {
-  height: 320px;
+.settings-skeleton.line-chart-wrapper {
+  background: linear-gradient(to top, var(--el-text-color-primary) 1px, transparent 1px) 0 0 / 100% 20%;
+  border-bottom: 1px solid var(--el-text-color-primary);
+  box-sizing: border-box;
 }
 
 .chart-content {
@@ -2028,9 +2042,13 @@ html.dark .trend-calendar-btn:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 160px;
+  height: 210px;
   color: var(--el-text-color-secondary);
   font-size: 14px;
+}
+
+.trend-empty-state {
+  height: 320px;
 }
 
 .empty-state .fa-icon {
@@ -2102,6 +2120,24 @@ html.dark .trend-calendar-btn:hover {
   box-sizing: content-box;
   overflow: visible;
   isolation: isolate;
+}
+
+.settings-skeleton .pie-chart-wrapper::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 24px solid var(--el-text-color-primary);
+}
+
+.settings-skeleton .chart-legend::before,
+.settings-skeleton .chart-legend::after {
+  content: "";
+  height: 33px;
+  border-radius: 8px;
+  background: var(--el-text-color-primary);
 }
 
 .chart-center-text {

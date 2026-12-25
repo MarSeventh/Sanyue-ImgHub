@@ -15,13 +15,8 @@
     color: transparent;
 }
 
-/* 列表和图表只提示数据正在加载，快速响应时不显示占位条。 */
+/* 占位尺寸由各模块的实际布局决定。快速响应时不闪烁。 */
 .settings-panel .settings-skeleton {
-    display: block;
-    width: min(40%, 8rem);
-    height: 12px;
-    border-radius: 8px;
-    background: var(--el-text-color-primary);
     opacity: .1;
     animation: settings-wait 150ms step-end;
 }

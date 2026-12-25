@@ -17,6 +17,32 @@
     background: var(--el-fill-color-lighter);
 }
 
+/* 沿用卡片网格的列宽，预留一行，兼顾空列表和已有卡片的高度。 */
+.card-placeholder {
+    height: 9.5rem;
+    border-radius: 10px;
+    background: var(--el-text-color-primary);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 16px;
+    gap: 14px;
+}
+
+.card-placeholder::before,
+.card-placeholder::after {
+    content: "";
+    width: 42%;
+    height: 14px;
+    background: var(--el-bg-color);
+    border-radius: 6px;
+}
+
+.card-placeholder::after {
+    width: 72%;
+    height: 10px;
+}
+
 .card-header {
     display: flex;
     justify-content: space-between;
