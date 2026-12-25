@@ -8,7 +8,8 @@
         </AdminHeader>
         <SysConfigTabs :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
             @label-width="labelWidth = $event" @select="selectTab" />
-        <main class="settings-panel" :aria-busy="loading" :aria-label="loading ? $t('common.loading') : undefined"
+        <main class="settings-panel" :class="{ initializing: !controlsReady }"
+            :aria-busy="loading" :aria-label="loading ? $t('common.loading') : undefined"
             @animationend="clearHighlight">
             <div v-if="panel?.loadError" class="load-error" data-entry="up" role="alert">
                 <span>{{ panel.loadError }}</span>
@@ -49,7 +50,7 @@ export default {
         return { panel: useTemplateRef('panel') };
     },
     data() {
-        return { isSidebarCollapse: false, labelWidth: 56, retryKey: 0 };
+        return { isSidebarCollapse: false, labelWidth: 56, retryKey: 0, controlsReady: false };
     },
     computed: {
         loading() { return !this.panel || this.panel.loading; },
@@ -64,6 +65,16 @@ export default {
         if (!this.$route.hash) this.$router.replace({ hash: '#status' });
     },
     watch: {
+        loading(loading, previous, onCleanup) {
+            this.controlsReady = false;
+            if (loading) return;
+
+            // 等浏览器画出已保存的状态，再恢复用户操作时的过渡。
+            let frame = requestAnimationFrame(() => {
+                frame = requestAnimationFrame(() => { this.controlsReady = true; });
+            });
+            onCleanup(() => cancelAnimationFrame(frame));
+        },
         activeIndex() { this.stopLocating?.(); }
     },
     beforeRouteUpdate(to, from) {

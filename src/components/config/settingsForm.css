@@ -15,6 +15,17 @@
     color: transparent;
 }
 
+.settings-panel.initializing :is(.el-switch, .el-checkbox, .el-input, .el-select) {
+    --el-transition-duration: 0s;
+    --el-transition-duration-fast: 0s;
+}
+
+/* 数量和状态标签随数据直接显示。 */
+.settings-panel .el-tag.el-zoom-in-center-enter-from {
+    opacity: 1;
+    transform: none;
+}
+
 /* 占位尺寸由各模块的实际布局决定。快速响应时不闪烁。 */
 .settings-panel .settings-skeleton {
     opacity: .1;
@@ -30,19 +41,8 @@
         animation: settings-wait 150ms step-end, settings-pulse 1.1s ease-in-out 150ms infinite alternate;
     }
 
-    .settings-panel[aria-busy="false"] :is(
-        .el-input__inner, .el-select__selection, .el-switch__action, .el-checkbox,
-        .channel-cards, .provider-grid, .chart-content > *, .card-value, .card-subtitle
-    ) {
-        animation: settings-reveal 180ms ease-out;
-    }
-
     @keyframes settings-pulse {
         to { opacity: .05; }
-    }
-
-    @keyframes settings-reveal {
-        from { opacity: 0; }
     }
 }
 
