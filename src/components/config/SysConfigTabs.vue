@@ -1,5 +1,6 @@
 <template>
-    <nav class="settings-tabs" :class="{ collapsed: isCollapse }" :aria-label="$t('sysConfigTabs.navigation')">
+    <nav class="settings-tabs" :class="{ collapsed: isCollapse }" :data-entry="bottomBar ? 'up' : 'left'"
+        :aria-label="$t('sysConfigTabs.navigation')">
         <div class="tab-list" :class="{ sliding: preview !== null }" :style="{ '--active-tab': preview ?? activeTab }"
             @touchmove.passive="previewTab" @touchend="finishSlide" @touchcancel="preview = null">
             <button v-for="(tab, index) in settingsTabs" :key="tab.id" type="button"
@@ -21,18 +22,20 @@
 
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import SettingsTabIcon from '@/components/icons/SettingsTabIcon.vue';
 import { settingsTabs } from './settingsOptions';
 
 const props = defineProps({ activeIndex: String, isCollapse: Boolean });
 const emit = defineEmits(['select', 'update:isCollapse', 'label-width']);
+const bottomBar = useMediaQuery('(max-width: 768px), (pointer: coarse) and (max-height: 500px)');
 const activeTab = computed(() => settingsTabs.findIndex(tab => tab.id === props.activeIndex));
 
 // 横向滑动只预览选中位置，松手后才触发路由跳转和未保存检查。
 const preview = ref(null);
 function previewTab(event) {
     const list = event.currentTarget;
-    if (event.touches.length !== 1 || getComputedStyle(list).display !== 'grid') return;
+    if (event.touches.length !== 1 || !bottomBar.value) return;
     const { clientX, clientY } = event.touches[0];
     const bounds = list.getBoundingClientRect();
     const index = Math.floor((clientX - bounds.left) / bounds.width * settingsTabs.length);

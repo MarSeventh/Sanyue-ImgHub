@@ -47,7 +47,9 @@
                             v-else-if="setting.type === 'textarea'"
                             v-model="setting.value"
                             type="textarea"
-                            :autosize="{ minRows: 2, maxRows: setting.id === 'announcement' ? 8 : undefined }"
+                            :autosize="{ minRows: 2 }"
+                            :class="{ 'announcement-auto-height': setting.id === 'announcement'
+                                && announcementManualHeight === null && !announcementResizeMouseUpHandler }"
                             resize="vertical"
                             :disabled="setting.fixed"
                             :placeholder="localized(setting, 'placeholder')"
@@ -323,6 +325,16 @@ mounted() {
 <style scoped>
 .page-settings {
     min-height: 500px;
+}
+
+/* 部分移动浏览器测得的空行高度为 0。按实际行高和上下内边距保留两行，自动展开至八行。 */
+[data-setting="announcement"] :deep(.el-textarea__inner) {
+    line-height: 1.5;
+    min-height: calc(3em + 10px) !important;
+}
+
+.announcement-auto-height :deep(.el-textarea__inner) {
+    max-height: calc(12em + 10px);
 }
 
 .announcement-manual-height :deep(.el-textarea__inner) {

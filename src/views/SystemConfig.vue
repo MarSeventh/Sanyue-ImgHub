@@ -6,7 +6,7 @@
                 <SettingsSearch @select="locate" />
             </template>
         </AdminHeader>
-        <SysConfigTabs data-entry="left" :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
+        <SysConfigTabs :active-index="activeIndex" v-model:isCollapse="isSidebarCollapse"
             @label-width="labelWidth = $event" @select="selectTab" />
         <main class="settings-panel" :aria-busy="loading" :aria-label="loading ? $t('common.loading') : undefined"
             @animationend="clearHighlight">
