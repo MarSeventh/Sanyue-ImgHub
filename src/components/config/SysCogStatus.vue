@@ -59,8 +59,9 @@
         <div class="card-content">
           <div class="card-title">{{ $t(supportsIndexRebuild ? 'sysStatus.indexUpdateTime' : 'sysStatus.statsTime') }}</div>
           <div class="card-value">
-            <!-- 用同一日期格式占位，窄卡片上的日期和时间会自然换行。 -->
-            <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true">{{ formatTime(currentTime) }}</span>
+            <span v-if="loading" class="settings-skeleton time-placeholder" aria-hidden="true">
+              <span v-for="part in formatTime(currentTime).split(/\s+/)" :key="part" class="stat-placeholder">{{ part }}</span>
+            </span>
             <template v-else>{{ formatTime(indexInfo.lastUpdated) }}</template>
           </div>
           <div class="card-subtitle">
@@ -1828,10 +1829,18 @@ export default {
   background: var(--el-text-color-primary);
 }
 
-.index-status .card-value .stat-placeholder {
-  display: inline;
-  box-decoration-break: clone;
-  background: linear-gradient(transparent 12%, var(--el-text-color-primary) 12% 88%, transparent 88%);
+/* 日期和时间按实际文字宽度换行，每行保留完整圆角。 */
+.time-placeholder {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: .28em;
+}
+
+.time-placeholder .stat-placeholder {
+  width: auto;
+  height: .84em;
+  margin: .08em 0;
 }
 
 .card-subtitle .stat-placeholder {

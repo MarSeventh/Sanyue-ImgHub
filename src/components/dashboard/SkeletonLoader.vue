@@ -85,11 +85,12 @@ export default {
 
 /* 卡片骨架屏 */
 .skeleton-card {
+    box-sizing: border-box;
     width: 100%;
     height: 22vh;
     background: var(--admin-dashboard-imgcard-bg-color);
     border: 1px solid var(--glass-border);
-    border-radius: 12px;
+    border-radius: 8px;
     box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
@@ -215,9 +216,9 @@ export default {
 }
 
 .skeleton-actions {
-    height: 28px;
-    width: 80px;
-    border-radius: 6px;
+    height: 32px;
+    width: 100%;
+    border-radius: 8px;
     background: var(--skeleton-bg-color);
 }
 
@@ -228,6 +229,10 @@ export default {
     padding: 12px 20px;
     align-items: center;
     border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.list-item:last-child {
+    border-bottom: none;
 }
 
 .list-col {
@@ -265,7 +270,6 @@ export default {
         grid-template-columns: 20px 34px 1fr auto;
         padding: 8px 6px;
         gap: 6px;
-        height: 50px;
     }
 
     .skeleton-checkbox {
@@ -287,9 +291,10 @@ export default {
     }
 
     .skeleton-actions {
-        width: 58px;
-        height: 24px;
-        border-radius: 6px;
+        /* 为文件行的四个操作按钮留出空间。 */
+        width: calc(4 * 26px + 3 * 3px);
+        height: 26px;
+        border-radius: 7px;
     }
     
     .list-col-tags,
