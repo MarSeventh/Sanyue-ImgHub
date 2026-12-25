@@ -126,7 +126,9 @@
           </div>
         </el-dialog>
         <div class="chart-content trend-chart-content">
-          <div v-if="loading" class="settings-skeleton line-chart-wrapper trend-placeholder"></div>
+          <div v-if="loading" class="empty-state trend-empty-state">
+            <span class="settings-skeleton"></span>
+          </div>
           <div v-else-if="!hasTrendData" class="empty-state trend-empty-state">
             <font-awesome-icon icon="inbox" />
             <span>{{ $t('sysStatus.noData') }}</span>
@@ -144,9 +146,8 @@
           <span>{{ $t('sysStatus.channelDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="loading" class="pie-chart-container">
-            <div class="settings-skeleton ring-placeholder"></div>
-            <div class="settings-skeleton chart-legend"></div>
+          <div v-if="loading" class="empty-state">
+            <span class="settings-skeleton"></span>
           </div>
           <div v-else-if="Object.keys(indexInfo.channelStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
@@ -185,9 +186,8 @@
           <span>{{ $t('sysStatus.fileStatusDistribution') }}</span>
         </div>
         <div class="chart-content">
-          <div v-if="loading" class="pie-chart-container">
-            <div class="settings-skeleton ring-placeholder"></div>
-            <div class="settings-skeleton chart-legend"></div>
+          <div v-if="loading" class="empty-state">
+            <span class="settings-skeleton"></span>
           </div>
           <div v-else-if="Object.keys(indexInfo.typeStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
@@ -1865,21 +1865,6 @@ export default {
 
 .card-subtitle .stat-placeholder {
   height: 1lh;
-}
-
-.trend-placeholder {
-  mask: repeating-linear-gradient(transparent 0 17%, black 17% 18%);
-}
-
-.ring-placeholder {
-  width: 180px;
-  height: 180px;
-  margin: 15px;
-  mask: radial-gradient(circle, transparent 44%, black 45% 70%, transparent 71%);
-}
-
-.settings-skeleton.chart-legend {
-  height: 36px;
 }
 
 /* 图表区域 */

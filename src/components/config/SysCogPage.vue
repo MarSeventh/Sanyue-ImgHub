@@ -54,7 +54,7 @@
                             @mousedown="handleAnnouncementResizeStart($event, setting)">
                         </el-input>
                         <!-- 否则使用输入框 -->
-                        <el-input v-else-if="!loading" v-model="setting.value" :disabled="setting.fixed" :placeholder="localized(setting, 'placeholder')"></el-input>
+                        <el-input v-else v-model="setting.value" :disabled="setting.fixed" :placeholder="localized(setting, 'placeholder')"></el-input>
                         <div v-if="setting.id === 'announcement'" class="announcement-refresh-option">
                             <el-checkbox v-model="refreshAnnouncement">
                                 {{ $t('sysPage.refreshAnnouncement') }}

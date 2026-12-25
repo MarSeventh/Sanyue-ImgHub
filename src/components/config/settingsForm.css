@@ -1,46 +1,53 @@
-/* 保留表单的实际尺寸和标签，只遮住尚未读取的值。 */
-.settings-panel[aria-busy="true"] .el-form-item__content {
-    min-height: var(--el-component-size);
+/* 读取配置时保留控件外观，避免默认值被误认为已保存的设置。 */
+.settings-panel[aria-busy="true"] {
+    cursor: progress;
 }
 
-.settings-panel[aria-busy="true"] .el-form-item__content > * {
-    visibility: hidden;
+.settings-panel[aria-busy="true"] :is(.el-input__inner, .el-select__selection, .el-switch__action, .el-checkbox) {
+    opacity: 0;
 }
 
-.settings-panel[aria-busy="true"] .el-form-item__content::after {
-    content: "";
-    position: absolute;
-    width: 100%;
-    height: 100%;
+.settings-panel[aria-busy="true"] .el-switch {
+    --el-switch-on-color: var(--el-border-color);
 }
 
-.settings-panel[aria-busy="true"] .switch-field .el-form-item__content::after,
-.settings-panel[aria-busy="true"] .el-form-item__content:has(> .el-switch)::after {
-    width: 40px;
-    height: 20px;
-    border-radius: 10px;
+.settings-panel[aria-busy="true"] .el-textarea__inner::placeholder {
+    color: transparent;
 }
 
-/* 快速响应时不闪现占位条。动画只作用在条目上，卡片保留毛玻璃效果。 */
-.settings-panel .settings-skeleton,
-.settings-panel[aria-busy="true"] .el-form-item__content::after {
-    background-color: color-mix(in srgb, var(--el-text-color-primary) 11%, transparent);
+/* 列表和图表只提示数据正在加载，快速响应时不显示占位条。 */
+.settings-panel .settings-skeleton {
+    display: block;
+    width: min(40%, 8rem);
+    height: 12px;
     border-radius: 8px;
-    animation: skeleton-delay 150ms step-end;
+    background: var(--el-text-color-primary);
+    opacity: .1;
+    animation: settings-wait 150ms step-end;
 }
 
-@keyframes skeleton-delay {
-    from { visibility: hidden; }
+@keyframes settings-wait {
+    from { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .settings-panel .settings-skeleton,
-    .settings-panel[aria-busy="true"] .el-form-item__content::after {
-        animation: skeleton-delay 150ms step-end, skeleton-pulse 1.1s ease-in-out 150ms infinite alternate;
+    .settings-panel .settings-skeleton {
+        animation: settings-wait 150ms step-end, settings-pulse 1.1s ease-in-out 150ms infinite alternate;
     }
 
-    @keyframes skeleton-pulse {
-        to { background-color: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent); }
+    .settings-panel[aria-busy="false"] :is(
+        .el-input__inner, .el-select__selection, .el-switch__action, .el-checkbox,
+        .channel-cards, .provider-grid, .chart-content > *, .card-value, .card-subtitle
+    ) {
+        animation: settings-reveal 180ms ease-out;
+    }
+
+    @keyframes settings-pulse {
+        to { opacity: .05; }
+    }
+
+    @keyframes settings-reveal {
+        from { opacity: 0; }
     }
 }
 

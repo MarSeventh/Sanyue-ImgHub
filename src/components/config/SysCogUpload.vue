@@ -35,15 +35,16 @@
                 <!-- 负载均衡开关 -->
                 <div v-if="hasLoadBalance(channelType.value)" class="load-balance-switch">
                     <span class="switch-label">{{ $t('sysUpload.loadBalance') }}</span>
-                    <span v-if="loading" class="settings-skeleton switch-placeholder"></span>
-                    <el-switch v-else :model-value="getSettings(channelType.value).loadBalance.enabled" size="small"
+                    <el-switch :model-value="getSettings(channelType.value).loadBalance.enabled" size="small"
                         :disabled="!channelsLoaded || savingChannels" @change="toggleEnabled(getSettings(channelType.value).loadBalance, $event)"/>
                 </div>
             </div>
 
             <!-- 渠道卡片网格 -->
-            <SettingsCardGrid class="channel-cards" reserve-empty :name="channelType.value"
-                :count="channelsLoaded ? getChannelList(channelType.value).length : undefined">
+            <div v-if="loading" class="empty-tip">
+                <span class="settings-skeleton"></span>
+            </div>
+            <div v-else-if="getChannelList(channelType.value).length" class="channel-cards">
                 <div
                     v-for="(channel, index) in getChannelList(channelType.value)"
                     :key="channel.name || index"
@@ -140,8 +141,8 @@
                         </el-button>
                     </div>
                 </div>
-            </SettingsCardGrid>
-            <div v-if="channelsLoaded && !getChannelList(channelType.value).length" class="empty-tip">
+            </div>
+            <div v-else class="empty-tip">
                 <font-awesome-icon icon="inbox" class="empty-icon"/>
                 <span>{{ $t('sysUpload.noChannels', { type: channelType.label }) }}</span>
             </div>
@@ -623,7 +624,6 @@
 </template>
 
 <script>
-import SettingsCardGrid from './SettingsCardGrid.vue';
 import settingsLoader from '@/mixins/settingsLoader';
 import { uploadChannels } from './settingsOptions';
 import { requireOk, showRequestError } from '@/utils/requestError';
@@ -637,7 +637,6 @@ import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 export default {
 mixins: [settingsLoader],
 components: {
-    SettingsCardGrid,
     ChannelIcon,
     CustomSelect,
     FileExpirySettings,
@@ -1390,12 +1389,6 @@ mounted() {
     gap: 8px;
 }
 
-.switch-placeholder {
-    width: 30px;
-    height: 16px;
-    margin-block: 4px;
-}
-
 .switch-label {
     font-size: 13px;
     color: var(--el-text-color-secondary);
@@ -1475,6 +1468,8 @@ mounted() {
 
 /* 空状态提示 */
 .empty-tip {
+    box-sizing: border-box;
+    min-height: 9rem;
     display: flex;
     flex-direction: column;
     align-items: center;

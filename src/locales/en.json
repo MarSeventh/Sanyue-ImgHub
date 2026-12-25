@@ -893,7 +893,7 @@
     "passwordMismatch": "Passwords do not match",
     "passwordUnchanged": "Leave blank to keep current password",
     "adminPasswordChangedRelogin": "Admin password changed, redirecting to login page",
-    "clearPassword": "Clear authentication info",
+    "clearPassword": "Clear credentials",
     "tokenNameRequired": "Please enter token name",
     "permissionsRequired": "Please select permissions",
     "validPeriodRequired": "Valid period must be greater than 0",

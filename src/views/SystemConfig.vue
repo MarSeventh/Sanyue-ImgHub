@@ -45,10 +45,6 @@ export default {
     name: 'SystemConfig',
     components: { AdminHeader, SysConfigTabs, SettingsSearch },
     mixins: [backgroundManager],
-    // 切换标签时只保留各组卡片的数量，离开设置页后释放。
-    provide() {
-        return { settingsCardCounts: {} };
-    },
     setup() {
         return { panel: useTemplateRef('panel') };
     },

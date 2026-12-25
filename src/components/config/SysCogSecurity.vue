@@ -4,7 +4,13 @@
         <div class="first-settings">
             <h3 data-setting="sysSecurity.authManagement" class="first-title">{{ $t('sysSecurity.authManagement') }}</h3>
 
-            <h4 data-setting="sysSecurity.userAuth" class="second-title">{{ $t('sysSecurity.userAuth') }}</h4>
+            <div data-setting="sysSecurity.userAuth" class="second-title auth-title">
+                <h4>{{ $t('sysSecurity.userAuth') }}</h4>
+                <el-checkbox v-if="authSettings.user._hasPassword" v-model="clearUserPassword"
+                    :disabled="saving" @change="handleClearUserPassword">
+                    {{ $t('sysSecurity.clearPassword') }}
+                </el-checkbox>
+            </div>
             <el-form 
                 :model="authSettings.user" 
                 :disabled="saving"
@@ -21,12 +27,15 @@
                     <el-input v-model="authSettings.user.confirmNewUserPassword" type="password" show-password
                         autocomplete="new-password" :disabled="!authSettings.user.authCode" />
                 </el-form-item>
-                <el-checkbox v-if="authSettings.user._hasPassword" v-model="clearUserPassword" @change="handleClearUserPassword">
-                    {{ $t('sysSecurity.clearPassword') }}
-                </el-checkbox>
             </el-form>
             
-            <h4 data-setting="sysSecurity.adminAuth" class="second-title">{{ $t('sysSecurity.adminAuth') }}</h4>
+            <div data-setting="sysSecurity.adminAuth" class="second-title auth-title">
+                <h4>{{ $t('sysSecurity.adminAuth') }}</h4>
+                <el-checkbox v-if="authSettings.admin._hasPassword" v-model="clearAdminPassword"
+                    :disabled="saving" @change="handleClearAdminPassword">
+                    {{ $t('sysSecurity.clearPassword') }}
+                </el-checkbox>
+            </div>
             <el-form 
                 :model="authSettings.admin"
                 :disabled="saving"
@@ -46,9 +55,6 @@
                     <el-input v-model="authSettings.admin.confirmNewAdminPassword" type="password" show-password
                         autocomplete="new-password" :disabled="!authSettings.admin.adminPassword" />
                 </el-form-item>
-                <el-checkbox v-if="authSettings.admin._hasPassword" v-model="clearAdminPassword" @change="handleClearAdminPassword">
-                    {{ $t('sysSecurity.clearPassword') }}
-                </el-checkbox>
             </el-form>
 
             <h4 data-setting="sysSecurity.apiTokenManagement" class="second-title token-title">{{ $t('sysSecurity.apiTokenManagement') }}
@@ -1130,10 +1136,21 @@ mounted() {
     margin-left: 0;
 }
 
-.token-title {
-    display: flex;
-    align-items: center;
+.auth-title, .token-title {
     justify-content: space-between;
+    min-height: var(--el-component-size);
+}
+
+.auth-title h4 {
+    margin: 0;
+}
+
+.auth-title .el-checkbox {
+    --el-checkbox-font-size: 13px;
+    color: inherit;
+    white-space: normal;
+    height: auto;
+    min-height: var(--el-component-size);
 }
 
 .token-error {
