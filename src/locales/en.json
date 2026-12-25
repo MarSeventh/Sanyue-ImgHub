@@ -592,6 +592,7 @@
     "greetingLateNight": "It's late, remember to take a break",
     "summaryChecking": "Connecting to system services and reading the latest index information…",
     "summaryUnavailable": "System status is temporarily unavailable. Check the connection or refresh again later.",
+    "summaryPartial": "{files} files indexed. Detailed statistics are temporarily unavailable. Please try again later.",
     "summaryEmpty": "The system is responding normally and the index service is ready for the first upload.",
     "summaryIndexed": "The system is responding normally with {files} indexed files.",
     "summaryHealthy": "The system is responding normally with {files} indexed files across {channels} upload channels.",

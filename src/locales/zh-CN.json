@@ -597,6 +597,7 @@
     "greetingLateNight": "夜深了，注意休息",
     "summaryChecking": "正在连接系统服务并读取最新的索引信息…",
     "summaryUnavailable": "暂时无法读取系统状态，请检查网络连接或稍后刷新页面。",
+    "summaryPartial": "当前已索引 {files} 个文件，详细统计暂时无法加载，请稍后重试。",
     "summaryEmpty": "系统响应正常，索引服务已就绪，正在等待首个文件上传。",
     "summaryIndexed": "系统响应正常，当前已索引 {files} 个文件。",
     "summaryHealthy": "系统响应正常，当前已索引 {files} 个文件，覆盖 {channels} 个上传渠道。",

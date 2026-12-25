@@ -18,7 +18,7 @@
         <h1 class="status-hero-title">{{ greetingTitle }}</h1>
         <p class="status-hero-summary" aria-live="polite">
           {{ systemStatusSummary }}
-          <el-button v-if="indexInfoError" link type="primary" :loading="refreshing" @click="fetchIndexInfo">
+          <el-button v-if="systemHealthState === 'attention'" link type="primary" :loading="refreshing" @click="fetchIndexInfo">
             {{ $t('common.retry') }}
           </el-button>
         </p>
@@ -46,7 +46,7 @@
           <div class="card-title">{{ $t('sysStatus.totalFiles') }}</div>
           <div class="card-value">
             <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true"></span>
-            <template v-else>{{ indexInfo.totalFiles?.toLocaleString() || '0' }}</template>
+            <template v-else>{{ formattedFileCount }}</template>
           </div>
           <div class="card-subtitle">{{ $t('sysStatus.clickToRefresh') }}</div>
         </div>
@@ -130,7 +130,7 @@
           <div v-if="loading" class="settings-skeleton line-chart-wrapper" aria-hidden="true"></div>
           <div v-else-if="!hasTrendData" class="empty-state trend-empty-state">
             <font-awesome-icon icon="inbox" />
-            <span>{{ $t('sysStatus.noData') }}</span>
+            <span>{{ emptyChartMessage }}</span>
           </div>
           <div v-else class="line-chart-wrapper">
             <Line :data="uploadTrendChartData" :options="lineChartOptions" />
@@ -151,13 +151,13 @@
           </div>
           <div v-else-if="Object.keys(indexInfo.channelStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
-            <span>{{ $t('sysStatus.noData') }}</span>
+            <span>{{ emptyChartMessage }}</span>
           </div>
           <div v-else class="pie-chart-container">
             <div class="pie-chart-wrapper">
               <Doughnut :data="channelChartData" :options="chartOptions" />
               <div class="chart-center-text">
-                <div class="center-value">{{ indexInfo.totalFiles?.toLocaleString() || '0' }}</div>
+                <div class="center-value">{{ formattedFileCount }}</div>
                 <div class="center-label">{{ $t('sysStatus.totalFilesLabel') }}</div>
               </div>
             </div>
@@ -192,7 +192,7 @@
           </div>
           <div v-else-if="Object.keys(indexInfo.typeStats || {}).length === 0" class="empty-state">
             <font-awesome-icon icon="inbox" />
-            <span>{{ $t('sysStatus.noData') }}</span>
+            <span>{{ emptyChartMessage }}</span>
           </div>
           <div v-else class="pie-chart-container">
             <div class="pie-chart-wrapper">
@@ -571,7 +571,6 @@ export default {
       backing: false,
       restoring: false,
       indexInfo: {},
-      indexInfoLoaded: false,
       indexInfoError: false,
       currentTime: new Date(),
       clockTimer: null,
@@ -619,15 +618,18 @@ export default {
     currentLocale() {
       return String(this.$i18n.locale || 'zh-CN')
     },
-    indexedFileCount() {
-      return Number(this.indexInfo.totalFiles || 0)
+    formattedFileCount() {
+      return this.indexInfo.totalFiles?.toLocaleString(this.currentLocale) ?? '—'
+    },
+    emptyChartMessage() {
+      return this.systemHealthState === 'attention' ? this.$t('sysStatus.fetchIndexFailed') : this.$t('sysStatus.noData')
     },
     uploadChannelCount() {
       return Object.keys(this.indexInfo.channelStats || {}).length
     },
     systemHealthState() {
-      if (this.indexInfoError) return 'attention'
-      if (!this.indexInfoLoaded) return 'checking'
+      if (this.indexInfoError || this.indexInfo.partial) return 'attention'
+      if (this.loading) return 'checking'
       return 'healthy'
     },
     systemHealthLabel() {
@@ -644,15 +646,16 @@ export default {
     },
     systemStatusSummary() {
       if (this.indexInfoError) return this.$t('sysStatus.summaryUnavailable')
-      if (!this.indexInfoLoaded) return this.$t('sysStatus.summaryChecking')
-      if (this.indexedFileCount === 0) return this.$t('sysStatus.summaryEmpty')
+      if (this.loading) return this.$t('sysStatus.summaryChecking')
+      if (this.indexInfo.partial) return this.$t('sysStatus.summaryPartial', { files: this.formattedFileCount })
+      if (this.indexInfo.totalFiles === 0) return this.$t('sysStatus.summaryEmpty')
       if (this.uploadChannelCount === 0) {
         return this.$t('sysStatus.summaryIndexed', {
-          files: this.indexedFileCount.toLocaleString(this.currentLocale)
+          files: this.formattedFileCount
         })
       }
       return this.$t('sysStatus.summaryHealthy', {
-        files: this.indexedFileCount.toLocaleString(this.currentLocale),
+        files: this.formattedFileCount,
         channels: this.uploadChannelCount.toLocaleString(this.currentLocale)
       })
     },
@@ -1188,8 +1191,10 @@ export default {
         
         const data = await requireOk(response).json()
         if (request.signal.aborted) return
+        if (data?.success === false || !Number.isSafeInteger(data?.totalFiles) || data.totalFiles < 0) {
+          throw new Error('Invalid index information')
+        }
         this.indexInfo = data
-        this.indexInfoLoaded = true
         this.indexInfoError = false
       } catch (error) {
         if (request.signal.aborted) return
