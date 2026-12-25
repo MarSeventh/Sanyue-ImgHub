@@ -158,7 +158,7 @@ export default {
     --sidebar-width: min(200px, var(--tab-label-width) + 68px);
     --settings-accent: var(--primary-color);
     background: var(--admin-container-bg-color);
-    min-height: 100vh;
+    min-height: var(--page-height);
     font-family: Arial, sans-serif;
     color: var(--admin-container-color);
 }

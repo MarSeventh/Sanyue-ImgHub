@@ -1534,7 +1534,6 @@ export default {
 .status-panel {
   --status-section-gap: 30px;
   background: transparent;
-  min-height: 100vh;
 }
 
 /* 动态问候与系统运行摘要 */

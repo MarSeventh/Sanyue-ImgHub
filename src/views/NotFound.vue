@@ -1,5 +1,5 @@
 <template>
-  <div class="not-found-container">
+  <div class="not-found-container viewport-page">
     <!-- 动态背景图片 -->
     <div class="background-wrapper" v-html="backgroundImagesTemplate"></div>
     
@@ -136,7 +136,6 @@ export default {
 
 <style scoped>
 .not-found-container {
-  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -441,8 +440,8 @@ export default {
   }
   
   .back-button-wrapper {
-    top: -20px;
-    right: -20px;
+    top: -12px;
+    right: -12px;
   }
   
   .error-number {

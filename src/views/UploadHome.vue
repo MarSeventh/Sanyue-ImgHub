@@ -1,6 +1,6 @@
 <template>
-    <div class="container">
-    <div class="upload-home">
+    <div class="container viewport-page landing-page">
+    <div class="upload-home landing-main">
         <!-- 桌面端按钮 -->
         <ToggleDark class="toggle-dark-button desktop-only" data-entry="down" data-entry-group="upload-tools"/>
         <el-dropdown class="more-dropdown desktop-only" data-entry="down" data-entry-group="upload-tools" trigger="click" @command="handleDesktopMenuCommand">
@@ -28,7 +28,7 @@
                 </el-dropdown-menu>
             </template>
         </el-dropdown>
-        <div class="upload-folder-container" data-entry="down" data-entry-group="upload-tools" :class="{ 'no-announcement': !announcementAvailable }">
+        <div class="upload-folder-container" data-entry="down" data-entry-group="upload-tools">
             <div class="upload-folder" :class="{ 'active': isFolderInputActive }">
                 <DirectorySuggestionInput
                     v-if="showDirectorySuggestions"
@@ -142,7 +142,7 @@
                 <font-awesome-icon icon="chevron-down" class="quick-toolbar-icon quick-toolbar-toggle-icon"/>
             </el-button>
         </div>
-        <Logo :useConfigLink="true" />
+        <Logo class="landing-logo" position="static" :useConfigLink="true" />
         <div class="header" data-entry="down">
             <h1 class="title" data-entry-idle>
                 <span class="title-crayon-text" aria-hidden="true">{{ headerTitle }}</span>
@@ -249,7 +249,7 @@
             :fileExpiry="fileExpiry"
         />
     </div>
-    <Footer class="footer"/>
+    <Footer />
     <el-dialog :title="$t('upload.announcementTitle')" v-model="showAnnouncementDialog" :width="dialogWidth" :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false" center>
         <div v-html="announcementContent"></div>
         <template #footer>
@@ -735,7 +735,6 @@ export default {
 <style scoped>
 .container {
     background: var(--bg-color);
-    min-height: 100vh;
 }
 
 /* 定义顺时针和逆时针旋转动画 */
@@ -824,7 +823,7 @@ export default {
 .mobile-only {
     display: none;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .desktop-only {
         display: none !important;
     }
@@ -845,15 +844,15 @@ export default {
     background-color: var(--glass-bg);
     box-shadow: none;
     border-radius: 12px;
-    position: fixed;
-    top: 30px;
-    right: 80px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(80px + env(safe-area-inset-right));
     padding: 0;
 }
 .more-dropdown {
-    position: fixed;
-    top: 30px;
-    right: 30px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(30px + env(safe-area-inset-right));
     z-index: 100;
 }
 .more-dropdown .more-button {
@@ -890,13 +889,13 @@ export default {
     box-shadow: none;
     color: var(--theme-toggle-color);
     border-radius: 12px;
-    position: fixed;
-    top: 30px;
-    right: 130px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(130px + env(safe-area-inset-right));
     outline: none;
     padding: 0;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .upload-method-button {
         width: 2rem;
         height: 2rem;
@@ -916,9 +915,9 @@ export default {
 
 /* 移动端更多按钮 */
 .mobile-more-dropdown {
-    position: fixed;
-    top: 30px;
-    right: 18px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(18px + env(safe-area-inset-right));
     z-index: 100;
 }
 .mobile-more-button {
@@ -945,20 +944,14 @@ export default {
 .upload-folder-container {
     display: flex;
     align-items: center;
-    position: fixed;
-    top: 30px;
-    right: 180px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(180px + env(safe-area-inset-right));
     z-index: 100;
 }
-.upload-folder-container.no-announcement {
-    right: 180px;
-}
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .upload-folder-container {
-        right: 58px;
-    }
-    .upload-folder-container.no-announcement {
-        right: 58px;
+        right: calc(58px + env(safe-area-inset-right));
     }
 }
 
@@ -972,16 +965,19 @@ export default {
     box-sizing: border-box;
     transition: all 0.3s ease, width 0.4s ease;
 }
+.upload-folder:lang(en) {
+    width: 132px;
+}
 .upload-folder.active {
     width: 200px;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .upload-folder {
         width: 80px;
         height: 2rem;
     }
     .upload-folder.active {
-        width: 120px;
+        width: min(148px, 100vw - 178px);
     }
 }
 
@@ -1007,7 +1003,7 @@ export default {
     border-color: var(--glass-border-hover);
     transform: scale(1.05);
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .directory-tree-trigger {
         width: 2rem;
         height: 2rem;
@@ -1059,8 +1055,8 @@ html.dark .upload-folder :deep(.el-input__wrapper:hover) {
     --quick-toolbar-button-size: calc(var(--quick-toolbar-size) - 6px);
 
     position: fixed;
-    bottom: 50px;
-    right: 30px;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    right: calc(30px + env(safe-area-inset-right));
     width: var(--quick-toolbar-size);
     box-sizing: border-box;
     display: flex;
@@ -1173,13 +1169,13 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
     border-color: var(--glass-border-hover);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .quick-toolbar {
         --quick-toolbar-size: 2rem;
         --quick-toolbar-button-size: calc(var(--quick-toolbar-size) - 4px);
 
-        right: 18px;
-        bottom: max(72px, calc(6vh + 20px + env(safe-area-inset-bottom)));
+        right: calc(clamp(8px, 15vw - 40px, 18px) + env(safe-area-inset-right));
+        bottom: calc(64px + env(safe-area-inset-bottom));
         padding: 2px;
     }
     .quick-toolbar-actions {
@@ -1218,13 +1214,11 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
     justify-content: center;
     align-items: center;
     padding: 15px;
-    margin-top: 5vh;
+    box-sizing: border-box;
+    max-width: 100%;
     color: var(--upload-header-color);
     user-select: none;
     text-decoration: none;
-    position: relative;
-    top: -3vh;
-    transition: all 0.3s ease;
 }
 .title {
     font-size: 2.25rem;
@@ -1244,6 +1238,7 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
     will-change: transform;
     backface-visibility: hidden;
     letter-spacing: 3px;
+    overflow-wrap: anywhere;
 }
 .title:hover {
     transform: scale(1.08);
@@ -1300,9 +1295,8 @@ html.entry-loading .title {
     left: 50%;
     top: -1px;
     z-index: 2;
-    width: max-content;
+    width: 100%;
     pointer-events: none;
-    white-space: nowrap;
     color: var(--upload-title-crayon-deep, #1D2129);
     opacity: 0;
     -webkit-text-stroke: 0.35px var(--upload-title-crayon-edge);
@@ -1377,7 +1371,7 @@ html.entry-loading .title {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .title {
         font-size: 1.4rem;
         letter-spacing: 0.75px;
@@ -1392,36 +1386,24 @@ html.entry-loading .title {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    min-height: 94vh;
+    width: 100%;
     background-color: transparent;
 }
-.upload {
-    margin-bottom: 5px;
-    position: relative;
-    top: -3vh;
-}
-
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .header {
         padding: 5px 15px 2px;
-        top: -2.5vh;
     }
     .title {
-        margin: 0.4em 0;
+        margin: 0;
         padding-bottom: 0.45em;
         line-height: 1.2;
-    }
-    .upload {
-        top: -3.8vh;
     }
 }
 
 /* 可用高度较小的桌面视口：减少标题占用和上传区上方留白。 */
-@media (min-width: 769px) and (max-height: 1050px) {
+@media (min-width: 769px) and (min-height: 501px) and (max-height: 1050px) {
     .header {
         padding: 8px 15px;
-        margin-top: 3vh;
-        top: -2vh;
     }
 
     .title {
@@ -1431,13 +1413,5 @@ html.entry-loading .title {
         line-height: 1.2;
         letter-spacing: 2px;
     }
-
-    .upload {
-        top: -2.5vh;
-    }
-}
-
-.footer {
-    height: 6vh;
 }
 </style>

@@ -93,8 +93,9 @@ export default {
     max-width: 100%;
     background: var(--mobile-action-sheet-bg);
     border-radius: 20px 20px 0 0;
-    max-height: 70vh;
-    overflow: hidden;
+    max-height: 70%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     box-shadow: none;
     border-top: 1px solid var(--mobile-action-sheet-border);
 }

@@ -68,7 +68,7 @@ onBeforeUnmount(() => observer.disconnect());
     top: 50%;
     transform: translateY(-50%);
     width: var(--sidebar-width);
-    max-height: calc(100dvh - 150px);
+    max-height: calc(var(--page-height) - 150px);
     overflow: hidden auto;
     border-radius: 16px;
     background: var(--glass-bg);

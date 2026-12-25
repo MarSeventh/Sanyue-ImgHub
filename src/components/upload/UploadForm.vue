@@ -1789,19 +1789,17 @@ beforeDestroy() {
     }
 }
 .upload-form {
-    --upload-card-height: 45vh;
-    --upload-card-busy-height: 17vh;
-    --upload-list-height: 7vh;
+    --upload-card-height: calc(var(--landing-height) * 0.45);
+    --upload-card-busy-height: calc(var(--landing-height) * 0.17);
+    --upload-list-height: max(48px, var(--landing-height) * 0.07);
     --upload-list-inner-height: var(--upload-list-height);
     --upload-list-busy-height: calc(var(--upload-card-height) - var(--upload-card-busy-height) + var(--upload-list-height));
     --upload-list-gap: 10px;
     --upload-list-radius: 15px;
-    --upload-card-vertical-padding: 40px;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
     align-items: center;
-    height: calc(var(--upload-card-height) + var(--upload-list-height) + var(--upload-list-gap) + var(--upload-card-vertical-padding));
 }
 .upload-list-card {
     width: 55vw;
@@ -1830,6 +1828,18 @@ beforeDestroy() {
     width: 100%;
     height: 100%;
     overflow: hidden;
+}
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .upload-form {
+        --upload-card-height: clamp(184px, var(--landing-height) * 0.45, 400px);
+        --upload-card-busy-height: clamp(98px, var(--landing-height) * 0.17, 152px);
+        --upload-list-height: clamp(48px, var(--landing-height) * 0.07, 64px);
+    }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+    .upload-form {
+        --upload-card-height: clamp(140px, var(--landing-height) * 0.35, 184px);
+    }
 }
 @media (max-width: 768px) {
     .upload-list-card {
@@ -2074,7 +2084,10 @@ beforeDestroy() {
 .el-upload__text.upload-list-busy {
     font-size: small;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    :deep(.el-upload-dragger) {
+        padding: 8px 10px;
+    }
     .el-upload__text,
     .el-upload__text.upload-list-busy {
         font-size: 12px;
@@ -2097,12 +2110,13 @@ html.dark .el-upload__text :deep(em) {
 .el-icon--upload.upload-list-busy {
     font-size: 60px;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .el-icon--upload {
         font-size: 50px;
     }
     .el-icon--upload.upload-list-busy {
         font-size: 30px;
+        margin-bottom: 4px;
     }
 }
 
@@ -2373,7 +2387,7 @@ html.dark .el-upload__text :deep(em) {
 }
 
 /* Mobile responsive for paste card */
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     .paste-card {
         height: var(--upload-card-height);
         min-height: 0;

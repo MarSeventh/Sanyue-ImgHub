@@ -1,36 +1,28 @@
 <template>
-    <div class="login" :style="viewportStyle">
+    <div class="login viewport-page landing-page">
         <ToggleDark class="toggle-dark" data-entry="down" data-entry-group="login-tools"/>
         <LanguageSwitcher class="language-switcher" data-entry="down" data-entry-group="login-tools"/>
-        <Logo />
-        <div class="login-container" data-entry="up">
+        <Logo class="landing-logo" position="static" />
+        <div class="login-container landing-main" data-entry="up">
             <h1 class="login-title" tabindex="0">{{ title }}</h1>
             
             <!-- 动态渲染输入字段 -->
-            <div v-for="(field, index) in fields" :key="field.key" class="input-container">
-                <label 
-                    class="input-name" 
-                    :ref="`inputLabel${index}`"
-                    :style="{ '--underline-width': labelUnderlineWidths[index] + 'px' }"
+            <div v-for="field in fields" :key="field.key" class="input-container">
+                <label class="input-name" :for="field.key">{{ field.label }}</label>
+                <el-input
+                    :id="field.key"
+                    v-model="formData[field.key]"
+                    :placeholder="field.placeholder"
+                    :type="field.type || 'text'"
+                    :show-password="field.showPassword"
+                    class="password-input"
+                    :enterkeyhint="field.type === 'password' ? 'go' : undefined"
+                    @keyup.enter="handleSubmit"
                 >
-                    {{ field.label }}
-                </label>
-                <div class="input-wrapper">
-                    <el-input
-                        v-model="formData[field.key]"
-                        :placeholder="field.placeholder"
-                        :type="field.type || 'text'"
-                        :show-password="field.showPassword"
-                        class="password-input"
-                        @keyup.enter.native="handleSubmit"
-                        @focus="handleInputFocus"
-                        @blur="handleInputBlur"
-                    >
-                        <template #prefix v-if="field.icon">
-                            <el-icon class="el-input__icon"><component :is="field.icon" /></el-icon>
-                        </template>
-                    </el-input>
-                </div>
+                    <template #prefix v-if="field.icon">
+                        <el-icon class="el-input__icon"><component :is="field.icon" /></el-icon>
+                    </template>
+                </el-input>
             </div>
             
             <el-button 
@@ -44,7 +36,7 @@
                 <span v-else>{{ computedSubmitText }}</span>
             </el-button>
         </div>
-        <Footer class="footer"/>
+        <Footer />
     </div>
 </template>
 
@@ -53,7 +45,6 @@ import Footer from '@/components/Footer.vue';
 import ToggleDark from '@/components/ToggleDark.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import Logo from '@/components/Logo.vue';
-import { mapGetters } from 'vuex';
 import backgroundManager from '@/mixins/backgroundManager';
 
 export default {
@@ -94,37 +85,12 @@ export default {
     },
     data() {
         return {
-            formData: {},
-            labelUnderlineWidths: [],
-            isFocused: false,
-            viewportHeight: 0
+            formData: {}
         }
     },
     computed: {
-        ...mapGetters(['userConfig']),
         computedSubmitText() {
             return this.submitText || this.$t('login.submit');
-        },
-        viewportStyle() {
-            // 当检测到虚拟键盘弹出时，将容器高度收缩到可见视口高度
-            // 容器本身 flex 居中，高度缩小后登录卡片自然在可见区域内居中
-            if (this.viewportHeight > 0) {
-                return {
-                    height: `${this.viewportHeight}px`,
-                    minHeight: `${this.viewportHeight}px`
-                };
-            }
-            return {};
-        }
-    },
-    watch: {
-        fields: {
-            handler() {
-                this.$nextTick(() => {
-                    this.calculateLabelWidths();
-                });
-            },
-            deep: true
         }
     },
     components: {
@@ -138,21 +104,6 @@ export default {
         this.initFormData();
         // 初始化背景图
         this.initializeBackground(this.backgroundKey, '.login', !this.isAdmin, true);
-        // 在下一个tick计算标签宽度，确保DOM已经渲染
-        this.$nextTick(() => {
-            this.calculateLabelWidths();
-        });
-        // 监听 visualViewport 变化，检测虚拟键盘弹出
-        this._handleViewportResize = this.handleViewportResize.bind(this);
-        if (window.visualViewport) {
-            this._initialHeight = window.visualViewport.height;
-            window.visualViewport.addEventListener('resize', this._handleViewportResize);
-        }
-    },
-    beforeDestroy() {
-        if (window.visualViewport && this._handleViewportResize) {
-            window.visualViewport.removeEventListener('resize', this._handleViewportResize);
-        }
     },
     methods: {
         initFormData() {
@@ -162,75 +113,11 @@ export default {
                 newFormData[field.key] = '';
             });
             this.formData = newFormData;
-            // 初始化下划线宽度数组
-            this.labelUnderlineWidths = new Array(this.fields.length).fill(0);
-        },
-        calculateLabelWidths() {
-            // 计算每个标签的文字宽度
-            this.$nextTick(() => {
-                this.fields.forEach((field, index) => {
-                    const labelRef = this.$refs[`inputLabel${index}`];
-                    if (labelRef && labelRef[0]) {
-                        // 创建一个临时的canvas来测量文字宽度
-                        const canvas = document.createElement('canvas');
-                        const context = canvas.getContext('2d');
-                        
-                        // 获取标签的计算样式
-                        const labelElement = labelRef[0];
-                        const computedStyle = window.getComputedStyle(labelElement);
-                        
-                        // 设置font样式以匹配标签
-                        context.font = `${computedStyle.fontWeight} ${computedStyle.fontSize} ${computedStyle.fontFamily}`;
-                        
-                        // 测量文字宽度
-                        const textWidth = context.measureText(field.label).width;
-                        
-                        // 添加一些额外的边距，确保下划线覆盖整个文字
-                        this.labelUnderlineWidths[index] = Math.ceil(textWidth) + 3;
-                    }
-                });
-            });
         },
         handleSubmit() {
             if (this.loading) return;
             // 触发父组件的提交事件，传递表单数据
             this.$emit('submit', { ...this.formData });
-        },
-        handleViewportResize() {
-            if (!window.visualViewport) return;
-            const currentHeight = window.visualViewport.height;
-            // 键盘高度 = 初始视口高度 - 当前视口高度
-            const keyboardHeight = this._initialHeight - currentHeight;
-            // 设定阈值：视口缩小超过 150px 才认为是虚拟键盘弹出
-            // 避免地址栏收缩等小幅变化误触发
-            const KEYBOARD_THRESHOLD = 150;
-            if (keyboardHeight > KEYBOARD_THRESHOLD) {
-                // 将容器高度设为当前可见视口高度
-                // flex 居中会让登录卡片自然在可见区域内居中，不会顶部溢出或底部留白
-                this.viewportHeight = currentHeight;
-            } else {
-                this.viewportHeight = 0;
-            }
-        },
-        handleInputFocus(event) {
-            this.isFocused = true;
-            const container = event.target.closest('.input-container');
-            if (container) {
-                const wrapper = container.querySelector('.input-wrapper');
-                if (wrapper) {
-                    wrapper.classList.add('focused');
-                }
-            }
-        },
-        handleInputBlur(event) {
-            this.isFocused = false;
-            const container = event.target.closest('.input-container');
-            if (container) {
-                const wrapper = container.querySelector('.input-wrapper');
-                if (wrapper) {
-                    wrapper.classList.remove('focused');
-                }
-            }
         }
     }
 }
@@ -238,32 +125,19 @@ export default {
 
 <style scoped>
 .login {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    min-height: 100vh;
-    height: auto;
     background: var(--admin-container-bg-color, var(--bg-color));
-    overflow-y: auto;
-    padding: 20px 0;
-    box-sizing: border-box;
-    transition: height 0.35s ease-out, min-height 0.35s ease-out;
 }
 
 .login-title {
     font-size: 2.3rem;
     margin-bottom: 15px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     color: var(--login-title-color);
     font-family: 'Pacifico', 'Noto Sans SC', sans-serif;
     cursor: pointer;
     transition: all 0.3s ease;
     letter-spacing: 2px;
-}
-@media (max-width: 768px) {
-    .login-title {
-        font-size: 1.5rem;
-    }
 }
 
 .login-title:hover,
@@ -285,19 +159,13 @@ export default {
     backdrop-filter: blur(20px) saturate(1.4);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--glass-border);
-    transition: all 0.3s ease;
+    transition: box-shadow 0.3s ease;
     padding: 40px 0;
     gap: 20px;
     position: relative;
     z-index: 101;
 }
-@media (max-width: 768px) {
-    .login-container {
-        width: 85vw;
-        padding: 25px 0;
-        gap: 12px;
-    }
-}
+
 .login-container:hover {
     box-shadow: var(--login-container-hover-box-shadow);
 }
@@ -310,26 +178,6 @@ export default {
     margin-bottom: 15px;
     position: relative;
     gap: 8px;
-}
-@media (max-width: 768px) {
-    .input-container {
-        width: 85%;
-        gap: 4px;
-        margin-bottom: 8px;
-    }
-}
-
-.input-wrapper {
-    position: relative;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.input-icon {
-    margin-right: 6px;
-    font-size: 1rem;
 }
 
 .input-name {
@@ -351,27 +199,23 @@ export default {
     position: absolute;
     left: 0;
     bottom: -2px;
-    width: 0;
+    width: 100%;
     height: 2px;
     background: var(--login-input-underline-color, #5b9bd3);
-    transition: width 0.3s linear;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s ease;
     border-radius: 1px;
 }
 
-.input-container:has(.input-wrapper.focused) .input-name::after,
+.input-container:focus-within .input-name::after,
 .input-container:hover .input-name::after {
-    width: var(--underline-width, 50px);
+    transform: scaleX(1);
 }
 
-.input-container:has(.input-wrapper.focused) .input-name,
+.input-container:focus-within .input-name,
 .input-container:hover .input-name {
     color: var(--login-input-label-focus-color, #5b9bd3);
-}
-
-@media (max-width: 768px) {
-    .input-name {
-        font-size: 0.85rem;
-    }
 }
 
 .submit {
@@ -417,16 +261,10 @@ export default {
     to { transform: rotate(360deg); }
 }
 
-@media (max-width: 768px) {
-    .submit {
-        width: 50%;
+@media (hover: hover) and (pointer: fine) {
+    .submit:not(.is-loading):hover {
+        transform: scale(1.05);
     }
-}
-
-.submit:not(.is-loading):hover,
-.submit:not(.is-loading):focus-visible {
-    transform: scale(1.05);
-    box-shadow: none;
 }
 
 .submit:disabled {
@@ -523,26 +361,72 @@ export default {
     color: var(--login-input-label-focus-color, #5b9bd3);
 }
 
-@media (max-width: 768px) {
-    .password-input {
-        width: 100%;
-        height: 40px;
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .login-container {
+        box-sizing: border-box;
+        width: min(360px, 88%);
+        padding: 26px clamp(18px, 6vw, 26px);
+        gap: 18px;
+        border-radius: 16px;
     }
-    
+    .login-title {
+        margin: 0 0 2px;
+        font-size: clamp(1.125rem, 5.2vw, 1.375rem);
+        line-height: 1.45;
+        font-weight: 600;
+        font-synthesis: none;
+        letter-spacing: 0.02em;
+        text-wrap: balance;
+    }
+    .login-title:lang(en) {
+        font-family: inherit;
+        letter-spacing: normal;
+    }
+    .input-container {
+        width: 100%;
+        gap: 6px;
+        margin: 0;
+    }
+    .input-name {
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        letter-spacing: normal;
+    }
+    .password-input,
+    .submit {
+        height: 44px;
+    }
     .password-input:deep(.el-input__wrapper) {
-        padding: 8px 12px;
+        padding: 0 12px;
+    }
+    .submit {
+        margin: 2px 0 0;
+        width: 100%;
+        font-size: 1rem;
+        letter-spacing: 0.04em;
+    }
+    .submit.is-loading {
+        width: 44px;
     }
 }
 
-.footer {
-    position: fixed;
-    bottom: 0;
-    width: 100vw;
+@media (pointer: coarse) and (max-height: 500px) {
+    .login-container {
+        padding-block: 16px;
+        gap: 12px;
+    }
 }
+
+@media (pointer: coarse) and (min-width: 640px) and (max-height: 500px) {
+    .login-container {
+        max-width: calc(100% - 200px);
+    }
+}
+
 .toggle-dark {
-    position: fixed;
-    top: 30px;
-    right: 30px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(30px + env(safe-area-inset-right));
     border: 1px solid var(--glass-border);
     transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
     background-color: var(--glass-bg);
@@ -554,9 +438,9 @@ export default {
     border-color: var(--glass-border-hover);
 }
 .language-switcher {
-    position: fixed;
-    top: 30px;
-    right: 80px;
+    position: absolute;
+    top: var(--tools-top);
+    right: calc(80px + env(safe-area-inset-right));
     transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
     background-color: var(--glass-bg);
     box-shadow: none;
@@ -569,10 +453,18 @@ export default {
     justify-content: center;
     z-index: 100;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .toggle-dark,
     .language-switcher {
+        box-sizing: border-box;
         width: 2rem;
         height: 2rem;
+    }
+    .toggle-dark {
+        right: calc(18px + env(safe-area-inset-right));
+    }
+    .language-switcher {
+        right: calc(60px + env(safe-area-inset-right));
     }
 }
 .language-switcher:hover {

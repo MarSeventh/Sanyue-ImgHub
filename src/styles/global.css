@@ -15,6 +15,75 @@ body {
     background-color: var(--bg-color);
 }
 
+/* 页面跟随浏览器工具栏，上传卡片使用稳定高度，滚动时不随工具栏伸缩。 */
+:root {
+    --page-height: 100vh;
+    --stable-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    :root {
+        --page-height: 100dvh;
+        --stable-height: 100svh;
+    }
+}
+
+.viewport-page {
+    min-height: var(--page-height);
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* 上下留白等高时主体居中，短屏优先给顶部操作和页脚留出空间。 */
+.landing-page {
+    --landing-height: calc(var(--stable-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --landing-edge: 88px;
+    --tools-top: calc(30px + env(safe-area-inset-top));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(var(--landing-edge), 1fr) auto minmax(48px, 1fr);
+    justify-items: center;
+}
+
+.landing-main {
+    grid-area: 2 / 1;
+    align-self: center;
+    min-width: 0;
+}
+
+.landing-logo {
+    line-height: 0;
+    position: absolute;
+    top: calc(20px + env(safe-area-inset-top));
+    left: calc(20px + env(safe-area-inset-left));
+    z-index: 100;
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    .landing-page {
+        --landing-edge: clamp(56px, var(--landing-height) * 0.12, 88px);
+        --tools-top: calc(var(--landing-edge) / 2 - 14px + env(safe-area-inset-top));
+    }
+
+    .landing-logo {
+        top: calc(var(--tools-top) - 14px);
+        left: calc(10px + env(safe-area-inset-left));
+    }
+
+    .landing-logo .logo {
+        width: 60px;
+        height: 60px;
+    }
+}
+
+@media (pointer: coarse) and (max-height: 500px) {
+    .landing-page {
+        --landing-edge: 48px;
+        --tools-top: calc(14px + env(safe-area-inset-top));
+    }
+}
+
 .el-form-item__error {
     text-align: left;
 }
@@ -862,19 +931,16 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
 .el-dialog {
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - var(--el-dialog-margin-top, 15vh) - 24px);
-    max-height: calc(100dvh - var(--el-dialog-margin-top, 15vh) - 24px);
+    max-height: calc(var(--page-height) - var(--el-dialog-margin-top, 15vh) - 24px);
     margin-bottom: 24px;
 }
 
 .el-dialog.is-align-center {
-    max-height: calc(100vh - 48px);
-    max-height: calc(100dvh - 48px);
+    max-height: calc(var(--page-height) - 48px);
 }
 
 .el-dialog.is-fullscreen {
-    max-height: 100vh;
-    max-height: 100dvh;
+    max-height: var(--page-height);
     margin-bottom: 0;
     overflow: hidden;
 }

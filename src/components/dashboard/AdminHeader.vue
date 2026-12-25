@@ -181,9 +181,9 @@ export default {
     min-height: 45px;
     padding: 10px calc(12px + (clamp(12px, 1.5vw, 24px) - 12px) * var(--admin-header-scroll-progress, 0));
     position: fixed;
-    top: 8px;
+    top: calc(8px + env(safe-area-inset-top));
     left: 50%;
-    width: calc(100% - var(--admin-header-gutter) * 2);
+    width: calc(100% - max(var(--admin-header-gutter), env(safe-area-inset-left), env(safe-area-inset-right)) * 2);
     z-index: 2001;
     border: 1px solid transparent;
     border-radius: 16px;
@@ -215,7 +215,7 @@ export default {
         --admin-header-action-font-size: 17px;
         --admin-header-action-gap: 4px;
         flex-wrap: wrap;
-        top: 6px;
+        top: calc(6px + env(safe-area-inset-top));
         padding: 6px 8px;
         gap: 4px 6px;
         border-radius: 14px;

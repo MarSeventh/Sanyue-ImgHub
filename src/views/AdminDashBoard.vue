@@ -1,6 +1,6 @@
 <template>
     <div class="container">
-        <el-container direction="vertical">
+        <el-container direction="vertical" class="dashboard-layout">
             <AdminHeader active-tab="dashboard" show-link-format @link-format="showUrlDialog = true">
                 <template #search>
                     <div class="search-area">
@@ -2167,9 +2167,12 @@ beforeUnmount() {
     height: auto;
     min-height: 32px;
 }
+.dashboard-layout {
+    min-height: var(--page-height);
+}
+
 .container {
     background: var(--admin-container-bg-color);
-    min-height: 100vh;
     font-family: 'Arial', sans-serif;
     color: var(--admin-container-color);
     margin: 0;
@@ -2462,7 +2465,6 @@ beforeUnmount() {
     display: flex;
     flex-direction: column;
     padding: 20px 60px;
-    min-height: calc(100vh - 80px);
 }
 
 .main-container.has-batch-toolbar {
@@ -2472,10 +2474,10 @@ beforeUnmount() {
 @media (max-width: 768px) {
     .main-container {
         margin-top: 0;
-        padding: 8px 10px 16px;
+        padding: 8px max(10px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     }
     .main-container.has-batch-toolbar {
-        padding-bottom: 86px;
+        padding-bottom: calc(86px + env(safe-area-inset-bottom));
     }
 }
 
@@ -2487,7 +2489,7 @@ beforeUnmount() {
     padding: 10px;
     padding-bottom: 0px;
     flex-grow: 1;
-    min-height: 80vh;
+    min-height: calc(var(--page-height) * 0.8);
 }
 
 .content.is-drag-selecting,

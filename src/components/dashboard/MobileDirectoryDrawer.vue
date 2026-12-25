@@ -78,9 +78,9 @@ export default {
 }
 .mobile-drawer {
     position: absolute;
-    top: 22vh;
-    left: 8px;
-    bottom: 8px;
+    top: 22%;
+    left: calc(8px + env(safe-area-inset-left));
+    bottom: calc(8px + env(safe-area-inset-bottom));
     width: 280px;
     max-width: calc(85vw - 16px);
     background: var(--el-bg-color);

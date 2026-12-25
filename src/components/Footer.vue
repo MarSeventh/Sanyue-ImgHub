@@ -1,5 +1,5 @@
 <template>
-    <div class="page-footer" data-entry="up" v-if="!disableFooter">
+    <div class="page-footer footer" data-entry="up" v-if="!disableFooter">
         <p>© 2024-{{ thisYear }} Designed by <a class="footer-name" href="https://github.com/MarSeventh" target="_blank">SanyueQi</a> for You!
             <a :href="footerLink" target="_blank">
                 <font-awesome-icon icon="paper-plane" class="footer-link-icon"/>
@@ -30,17 +30,32 @@ export default {
 
 <style scoped>
 .page-footer {
+    grid-area: 3 / 1;
+    align-self: end;
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 100vw;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 12px;
+    font-size: 14px;
+    line-height: 20px;
     color: var(--page-footer-text-color);
-    font-size: large;
     user-select: none;
+}
+/* 让深色主题的页脚在明亮壁纸上也清晰可读。 */
+html.dark body.wallpaper-active .page-footer {
+    --page-footer-text-color: #d4d4d8;
+    --page-footer-name-color: #f4f4f5;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 75%);
+}
+
+.page-footer p {
+    margin: 0;
 }
 @media (max-width: 768px) {
     .page-footer {
-        font-size: small;
+        font-size: 12px;
     }
 }
 .footer-name {

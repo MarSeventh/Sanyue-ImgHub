@@ -1,5 +1,5 @@
 <template>
-  <div class="public-browse">
+  <div class="public-browse viewport-page">
     <!-- 顶部导航栏 -->
     <header class="header" data-entry="down">
       <div class="header-left">
@@ -1168,7 +1168,6 @@ export default {
 
 <style scoped>
 .public-browse {
-  min-height: 100vh;
   background: #0a0a0a;
   color: #fff;
 }
@@ -1364,7 +1363,7 @@ html.dark .search-box:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 60vh;
+  min-height: calc(var(--page-height) * 0.6);
   color: #666;
 }
 
@@ -1678,8 +1677,8 @@ html.dark .search-box:hover {
 /* 浮动页码指示器 */
 .floating-page-indicator {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  right: calc(24px + env(safe-area-inset-right));
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid var(--glass-border);
   color: rgba(255, 255, 255, 0.85);
@@ -1694,8 +1693,8 @@ html.dark .search-box:hover {
 
 @media (max-width: 600px) {
   .floating-page-indicator {
-    bottom: 16px;
-    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    right: calc(16px + env(safe-area-inset-right));
     padding: 4px 10px;
     font-size: 11px;
     border-radius: 12px;
@@ -1853,8 +1852,8 @@ html.dark .search-box:hover {
 
 .preview-close {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  top: calc(20px + env(safe-area-inset-top));
+  right: calc(20px + env(safe-area-inset-right));
   background: rgba(255,255,255,0.1);
   border: none;
   color: #fff;
@@ -1880,7 +1879,7 @@ html.dark .search-box:hover {
 
 .page-indicator {
   position: fixed;
-  bottom: 30px;
+  bottom: calc(30px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   background: rgba(0,0,0,0.6);
@@ -1920,13 +1919,13 @@ html.dark .search-box:hover {
   height: 32px;
 }
 
-.preview-prev { left: 20px; }
-.preview-next { right: 20px; }
+.preview-prev { left: calc(20px + env(safe-area-inset-left)); }
+.preview-next { right: calc(20px + env(safe-area-inset-right)); }
 
 .rotate-btn {
   position: fixed;
-  bottom: 30px;
-  right: 20px;
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  right: calc(20px + env(safe-area-inset-right));
   background: rgba(255,255,255,0.1);
   border: none;
   color: #fff;
@@ -1953,7 +1952,7 @@ html.dark .search-box:hover {
 /* 手机端响应式调整 */
 @media (max-width: 768px) {
   .page-indicator {
-    bottom: 40px;
+    bottom: calc(40px + env(safe-area-inset-bottom));
   }
 }
 
@@ -2048,7 +2047,7 @@ html.dark .search-box:hover {
 /* Toast 提示 */
 :global(.copy-toast) {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: rgba(0,0,0,0.8);
