@@ -1046,15 +1046,7 @@ export default {
         fileManager.removeFile(file.id)
         this.$message.success(this.$t(body.missing?.includes(file.id)
           ? 'sysStatus.dupScanFileMissing' : 'dashboard.deleteSuccess'))
-        try {
-          // 常规列表读取会合并待处理的索引更新，再刷新系统统计。
-          const refreshed = await fetchWithAuth('/api/manage/list?count=1')
-          if (!refreshed.ok) throw new Error('index refresh failed')
-          await refreshed.json()
-          await this.fetchIndexInfo()
-        } catch {
-          this.$message.warning(this.$t('sysStatus.dupScanStatsRefreshFailed'))
-        }
+        await this.fetchIndexInfo({ afterDeletion: true })
       } catch (error) {
         if (error !== 'cancel' && error !== 'close') {
           showRequestError(this.$message, error, error?.message || this.$t('dashboard.deleteFailed'))
@@ -1173,8 +1165,7 @@ export default {
         endDate: this.trendDateRange[1]
       }
     },
-    // 获取索引信息
-    async fetchIndexInfo() {
+    async fetchIndexInfo({ afterDeletion = false } = {}) {
       // 切换日期或重建索引时，保留当前图表，取消上一次请求，避免旧数据覆盖新选择。
       const request = new AbortController()
       this.indexRequest?.abort()
@@ -1204,7 +1195,11 @@ export default {
       } catch (error) {
         if (request.signal.aborted) return
         this.indexInfoError = true
-        showRequestError(this.$message, error, this.$t('sysStatus.fetchIndexFailed'))
+        if (afterDeletion && error.code !== 'AUTH_FAILED') {
+          this.$message.warning(this.$t('sysStatus.dupScanStatsRefreshFailed'))
+        } else {
+          showRequestError(this.$message, error, this.$t('sysStatus.fetchIndexFailed'))
+        }
       } finally {
         if (!request.signal.aborted) {
           this.loading = false

@@ -212,7 +212,7 @@ class FileManager {
     async refreshFileList(dir, search = '', includeTags = '', excludeTags = '', filters = {}, recursive = false, signal) {
         search = search.trim();
         try {
-            let url = `/api/manage/list?count=60&dir=${dir}&search=${encodeURIComponent(search)}`;
+            let url = `/api/manage/list?count=60&dir=${encodeURIComponent(dir)}&search=${encodeURIComponent(search)}`;
             if (recursive) url += '&recursive=true';
             if (includeTags) {
                 url += `&includeTags=${encodeURIComponent(includeTags)}`;
@@ -247,7 +247,7 @@ class FileManager {
         search = search.trim();
         const fileList = this.getMutableFileList();
         const start = fileList.files.length;
-        let url = `/api/manage/list?dir=${dir}&start=${start}&count=${count}&search=${encodeURIComponent(search)}`;
+        let url = `/api/manage/list?dir=${encodeURIComponent(dir)}&start=${start}&count=${count}&search=${encodeURIComponent(search)}`;
         if (recursive) url += '&recursive=true';
         if (includeTags) {
             url += `&includeTags=${encodeURIComponent(includeTags)}`;

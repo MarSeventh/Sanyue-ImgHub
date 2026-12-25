@@ -305,12 +305,14 @@ describe('duplicate report file deletion', () => {
         expect(fetchWithAuth).not.toHaveBeenCalled();
         confirm();
         await pending;
-        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
-        expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/manage/list?count=1');
+        expect(fetchWithAuth).toHaveBeenCalledOnce();
+        expect(vm.fetchIndexInfo).toHaveBeenCalledOnce();
     });
 
     it('keeps a successful deletion when statistics refresh fails', async () => {
         const { vm, group, file } = reportContext();
+        vm.getTrendDateRangeParams = () => ({});
+        vm.fetchIndexInfo = SysCogStatus.methods.fetchIndexInfo.bind(vm);
         fetchWithAuth.mockResolvedValueOnce(deletedResponse(file.id))
             .mockRejectedValueOnce(new TypeError('network down'));
         await vm.deleteDuplicateFile(group, file);

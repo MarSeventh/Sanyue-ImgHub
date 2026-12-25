@@ -21,11 +21,11 @@ describe('file list reads', () => {
     it('encodes search, tag and multi-select filters and retains server counts', async () => {
         const result = { files: [{ name: 'album/a.png' }], directories: ['album/sub'], totalCount: 10, isIndexedResponse: true };
         fetchWithAuth.mockResolvedValue(new Response(JSON.stringify(result)));
-        expect(await fileManager.refreshFileList('album/', '  a & b  ', 'x,y', 'private', { fileType: ['image', 'video'], channelName: ['S3:one'] }, true)).toBe(true);
+        expect(await fileManager.refreshFileList('A&B+#%/', '  100% & b  ', 'x,y', 'private', { fileType: ['image', 'video'], channelName: ['S3:one'] }, true)).toBe(true);
         const [url, options] = fetchWithAuth.mock.calls[0];
         const params = new URL(url, 'https://test').searchParams;
-        expect(params.get('dir')).toBe('album/');
-        expect(params.get('search')).toBe('a & b');
+        expect(params.get('dir')).toBe('A&B+#%/');
+        expect(params.get('search')).toBe('100% & b');
         expect(params.get('includeTags')).toBe('x,y');
         expect(params.get('excludeTags')).toBe('private');
         expect(params.get('fileType')).toBe('image,video');
@@ -39,8 +39,9 @@ describe('file list reads', () => {
     it('appends later pages using the current cached file count', async () => {
         fileManager.updateFileListCache({ files: [{ name: 'first.png' }], directories: ['album'], totalCount: 2 });
         fetchWithAuth.mockResolvedValue(new Response(JSON.stringify({ files: [{ name: 'second.png' }] })));
-        expect(await fileManager.loadMoreFiles('', '', '', '', 30, {}, true)).toBe(true);
+        expect(await fileManager.loadMoreFiles('A&B+#%/', '', '', '', 30, {}, true)).toBe(true);
         const params = new URL(fetchWithAuth.mock.calls[0][0], 'https://test').searchParams;
+        expect(params.get('dir')).toBe('A&B+#%/');
         expect(params.get('start')).toBe('1');
         expect(params.get('count')).toBe('30');
         expect(params.get('recursive')).toBe('true');
