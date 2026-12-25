@@ -125,7 +125,7 @@ export function useImagePreview(stage, changeImage, multiple) {
         if (!dragging.value && Math.hypot(dx, dy) < 8) return;
         dragging.value = true;
         if (gesture.swipe) {
-            x.value = dx * 0.4;
+            x.value = dx;
         } else if (size.value) {
             pan(gesture.x + dx, gesture.y + dy);
         }

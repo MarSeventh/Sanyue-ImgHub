@@ -1,6 +1,6 @@
 <template>
     <el-dialog v-model="visible" fullscreen append-to-body :show-close="false"
-        class="image-viewer" modal-class="image-viewer-mask" transition="el-fade-in"
+        class="image-viewer" modal-class="image-viewer-mask"
         :title="$t('dashboard.preview')" @closed="emit('close')" @keydown="handleKey">
         <div ref="stage" class="stage" :class="{ dragging, enlarged: zoom > 1, 'hide-controls': !showControls }"
             @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="cancelGesture"
@@ -125,10 +125,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-.el-modal-dialog.image-viewer-mask::before {
-    background: rgba(14, 17, 23, .82);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+/* 沿用弹窗遮罩的独立渐变，图片和工具栏从第一帧起就保持清晰。 */
+.el-modal-dialog.image-viewer-mask {
+    --el-overlay-color-lighter: rgba(13, 16, 22, .92);
+    --el-transition-duration: .12s;
+    --popup-leave-duration: .12s;
+}
+.el-modal-dialog.image-viewer-mask > .el-overlay-dialog > .el-dialog.image-viewer {
+    animation: none;
 }
 .el-dialog.image-viewer {
     padding: 0;
@@ -185,8 +189,8 @@ button {
 .glass, .paging, .paging > * {
     background: rgba(35, 38, 46, .72);
     border: 1px solid rgba(255, 255, 255, .16);
-    backdrop-filter: blur(var(--glass-backdrop-blur)) saturate(1.3);
-    -webkit-backdrop-filter: blur(var(--glass-backdrop-blur)) saturate(1.3);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
 }
 button:focus-visible { outline: 2px solid white; }
 button svg { width: 19px; height: 19px; }
