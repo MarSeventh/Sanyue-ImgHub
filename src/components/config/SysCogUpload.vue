@@ -119,13 +119,13 @@
                             </template>
                         </div>
                         <!-- 容量显示 -->
-                        <div v-if="channel.quota?.enabled" class="quota-mini">
+                        <div v-if="channel.quota?.enabled && quotaStats" class="quota-mini">
                             <el-progress
-                                :percentage="getQuotaPercentage(channel)"
-                                :status="getQuotaStatus(channel)"
+                                :percentage="getQuotaPercentage(channel, channelType.value)"
+                                :status="getQuotaStatus(channel, channelType.value)"
                                 :stroke-width="6"
                             />
-                            <span class="quota-text">{{ getQuotaText(channel) }}</span>
+                            <span class="quota-text">{{ getQuotaText(channel, channelType.value) }}</span>
                         </div>
                     </div>
                     <div class="card-actions">
@@ -409,12 +409,12 @@
                         <template #label>
                             <span class="quota-label">
                                 {{ $t('sysUpload.currentUsage') }}
-                                <el-button link type="primary" @click="refreshQuota" class="refresh-btn">
+                                <el-button link type="primary" @click="loadQuotaStats(true)" :disabled="quotaLoading" class="refresh-btn">
                                     <font-awesome-icon icon="sync-alt" :class="{ 'fa-spin': quotaLoading }" />
                                 </el-button>
                             </span>
                         </template>
-                        <div class="quota-status">
+                        <div v-if="quotaStats" class="quota-status">
                             <el-progress
                                 :percentage="getQuotaPercentage(currentChannel)"
                                 :status="getQuotaStatus(currentChannel)"
@@ -426,6 +426,7 @@
                                 {{ getQuotaStatusText(currentChannel) }}
                             </div>
                         </div>
+                        <span v-else>—</span>
                     </el-descriptions-item>
                 </template>
             </el-descriptions>
@@ -633,6 +634,8 @@ import FileExpirySettings from './FileExpirySettings.vue';
 import FileFormatSettings from './FileFormatSettings.vue';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 
+const quotaTypes = { cfr2: 'CloudflareR2', s3: 'S3', webdav: 'WebDAV' };
+
 export default {
 mixins: [settingsLoader],
 components: {
@@ -707,7 +710,7 @@ data() {
     },
 
     // 容量统计数据
-    quotaStats: {},
+    quotaStats: null,
     quotaLoading: false
     };
 },
@@ -1107,7 +1110,10 @@ methods: {
                 body: JSON.stringify(settings)
             });
             requireOk(response);
-            if (type) this.getSettings(type).channels = channels;
+            if (type) {
+                this.getSettings(type).channels = channels;
+                if (!this.quotaStats && channels.some(channel => channel.quota?.enabled)) this.loadQuotaStats();
+            }
             this.$message.success(this.$t('sysOthers.settingsSaved'));
             return true;
         } catch (error) {
@@ -1117,67 +1123,47 @@ methods: {
             this.savingChannels = false;
         }
     },
-    // 获取容量统计（重新计算）
-    async refreshQuota() {
+    async loadQuotaStats(refresh = false) {
+        if (this.quotaLoading) return;
         this.quotaLoading = true;
+        const { signal } = this.settingsRequest;
         try {
-            // 使用 POST 请求重新统计容量（会触发索引重建）
             const response = await fetchWithAuth('/api/manage/quota', {
-                method: 'POST'
+                signal, method: refresh ? 'POST' : 'GET'
             });
             const data = await requireOk(response).json();
-            if (data.success) {
-                this.quotaStats = data.channelStats || {};
-            } else {
-                // 如果重新统计失败，尝试获取已有数据
-                const getResponse = await fetchWithAuth('/api/manage/quota');
-                const getData = await getResponse.json();
-                if (getData.success) {
-                    this.quotaStats = getData.quotaStats || {};
-                }
-            }
+            if (!data.success) throw new Error(data.error);
+            this.quotaStats = refresh ? data.channelStats : data.quotaStats;
+            if (refresh) this.$message.success(this.$t('sysUpload.quotaCalculateSuccess'));
         } catch (error) {
-            console.error('Failed to refresh quota stats:', error);
+            if (!signal.aborted) showRequestError(this.$message, error, this.$t('sysUpload.quotaCalculateFailed'));
         } finally {
             this.quotaLoading = false;
         }
     },
-    // 获取容量统计（仅读取，不重建索引）
-    async loadQuotaStats() {
-        try {
-            const response = await fetchWithAuth('/api/manage/quota', { signal: this.settingsRequest.signal });
-            const data = await requireOk(response).json();
-            if (data.success) {
-                this.quotaStats = data.quotaStats || {};
-            }
-        } catch (error) {
-            if (!this.settingsRequest.signal.aborted) console.error('Failed to load quota stats:', error);
-        }
-    },
-    // 获取渠道已用容量 (GB)
-    getChannelUsedGB(channel) {
-        const stats = this.quotaStats[channel.name];
-        if (!stats) return 0;
-        return (stats.usedMB || 0) / 1024;
+    getChannelUsedGB(channel, type = this.currentChannelType) {
+        const key = `${quotaTypes[type]}:${channel.name}`;
+        const stats = this.quotaStats[key] ?? this.quotaStats[channel.name];
+        return (stats?.usedMB || 0) / 1024;
     },
     // 获取容量百分比
-    getQuotaPercentage(channel) {
-        const usedGB = this.getChannelUsedGB(channel);
+    getQuotaPercentage(channel, type) {
+        const usedGB = this.getChannelUsedGB(channel, type);
         const limitGB = channel.quota?.limitGB || 10;
         const percentage = (usedGB / limitGB) * 100;
         return Math.min(100, Math.round(percentage * 10) / 10);
     },
     // 获取进度条状态
-    getQuotaStatus(channel) {
-        const percentage = this.getQuotaPercentage(channel);
+    getQuotaStatus(channel, type) {
+        const percentage = this.getQuotaPercentage(channel, type);
         const threshold = channel.quota?.threshold || 95;
         if (percentage >= threshold) return 'exception';
         if (percentage >= 80) return 'warning';
         return 'success';
     },
     // 获取容量文本
-    getQuotaText(channel) {
-        const usedGB = this.getChannelUsedGB(channel);
+    getQuotaText(channel, type) {
+        const usedGB = this.getChannelUsedGB(channel, type);
         const limitGB = channel.quota?.limitGB || 10;
         return `${usedGB.toFixed(2)} / ${limitGB} GB`;
     },
@@ -1199,49 +1185,17 @@ methods: {
         }
         return `✓ 容量正常`;
     },
-    // 容量限制开关变化时
     async onQuotaEnabledChange(enabled, channel) {
-        if (enabled && channel.name) {
-            // 首次启用时，检查是否有该渠道的统计数据
-            const stats = this.quotaStats[channel.name];
-            if (!stats) {
-                // 没有统计数据，提示用户需要重新统计
-                this.$confirm(
-                    this.$t('sysUpload.quotaInitConfirm'),
-                    this.$t('sysUpload.quotaInitTitle'),
-                    {
-                        confirmButtonText: this.$t('sysUpload.quotaInitConfirmBtn'),
-                        cancelButtonText: this.$t('sysUpload.quotaInitCancelBtn'),
-                        type: 'info'
-                    }
-                ).then(async () => {
-                    await this.recalculateQuota();
-                }).catch(() => {
-                    this.$message.info(this.$t('sysUpload.quotaInitLater'));
-                });
-            }
-        }
-    },
-    // 重新统计容量
-    async recalculateQuota() {
-        this.quotaLoading = true;
+        if (!enabled || !channel.name || this.quotaStats || this.quotaLoading) return;
         try {
-            this.$message.info(this.$t('sysUpload.quotaCalculating'));
-            const response = await fetchWithAuth('/api/manage/quota', {
-                method: 'POST'
+            await this.$confirm(this.$t('sysUpload.quotaInitConfirm'), this.$t('sysUpload.quotaInitTitle'), {
+                confirmButtonText: this.$t('sysUpload.quotaInitConfirmBtn'),
+                cancelButtonText: this.$t('sysUpload.quotaInitCancelBtn'),
+                type: 'info'
             });
-            const data = await requireOk(response).json();
-            if (data.success) {
-                this.quotaStats = data.channelStats || {};
-                this.$message.success(this.$t('sysUpload.quotaCalculateSuccess'));
-            } else {
-                this.$message.error(this.$t('sysUpload.quotaCalculateError') + (data.error || ''));
-            }
-        } catch (error) {
-            console.error('Failed to recalculate quota:', error);
-            showRequestError(this.$message, error, this.$t('sysUpload.quotaCalculateFailed'));
-        } finally {
-            this.quotaLoading = false;
+            await this.loadQuotaStats(true);
+        } catch {
+            this.$message.info(this.$t('sysUpload.quotaInitLater'));
         }
     }
 
@@ -1296,8 +1250,9 @@ mounted() {
         this.webdavSettings = data.webdav || { loadBalance: {}, channels: [] };
         // 渠道和上传规则来自同一次读取，保存时各自获取最新配置。
         this.initialRules = { fileFormat: data.fileFormat || null, fileExpiry: data.fileExpiry || null };
-        // 加载容量统计（仅读取，不重建索引）
-        this.loadQuotaStats();
+        if (Object.keys(quotaTypes).some(type => this.getChannelList(type).some(channel => channel.quota?.enabled))) {
+            this.loadQuotaStats();
+        }
     });
 }
 };
