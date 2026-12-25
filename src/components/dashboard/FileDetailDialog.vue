@@ -88,6 +88,7 @@
                         :alt="file.metadata?.Description || file.metadata?.FileName || file.name"
                         :preview-src-list="[fileLink]"
                         :preview-teleported="true"
+                        hide-on-click-modal
                         fit="contain"
                         class="image-preview"
                         @load="handleMediaLoad"

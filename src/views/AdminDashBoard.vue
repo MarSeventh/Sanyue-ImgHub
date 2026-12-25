@@ -198,9 +198,11 @@
                 class="content"
                 :class="{ 'is-drag-selecting': isDragging }"
                 ref="cardContainerRef"
-                @touchstart.passive="handlePageSwipeStart"
-                @touchend.passive="handlePageSwipeEnd"
-                @touchcancel.passive="resetPageSwipe"
+                @touchstart.passive="handleFileTouchStart"
+                @touchmove.passive="handleFileTouchMove"
+                @touchend="handleFileTouchEnd"
+                @touchcancel.passive="resetFileTouch"
+                @contextmenu="handleFileContextMenu"
             >
                 <!-- 加载骨架屏 -->
                 <SkeletonLoader v-if="loading" type="card" :count="pageSize" />
@@ -223,9 +225,7 @@
                         @copy="handleFolderCopy(item.name)"
                         @move="handleMove(item)"
                         @delete="handleDelete(item)"
-                        @touchstart="handleFolderTouchStart(item, index)"
-                        @touchend="handleTouchEnd"
-                        @touchmove="handleTouchEnd"
+                        :data-item-index="index"
                     />
                     <!-- 文件卡片 -->
                     <FileCard 
@@ -240,9 +240,7 @@
                         @move="handleMove(item)"
                         @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
-                        @touchstart="handleTouchStart(item, index)"
-                        @touchend="handleTouchEnd"
-                        @touchmove="handleTouchEnd"
+                        :data-item-index="index"
                     />
                 </template>
             </div>
@@ -252,9 +250,11 @@
                 class="list-view"
                 :class="{ 'is-drag-selecting': isDragging }"
                 ref="listContainerRef"
-                @touchstart.passive="handlePageSwipeStart"
-                @touchend.passive="handlePageSwipeEnd"
-                @touchcancel.passive="resetPageSwipe"
+                @touchstart.passive="handleFileTouchStart"
+                @touchmove.passive="handleFileTouchMove"
+                @touchend="handleFileTouchEnd"
+                @touchcancel.passive="resetFileTouch"
+                @contextmenu="handleFileContextMenu"
             >
                 <div class="list-header">
                     <div class="list-col list-col-checkbox">
@@ -298,9 +298,7 @@
                         @move="handleMove(item)"
                         @delete="handleDelete(item)"
                         @download="handleDownload(item.name)"
-                        @touchstart="isFolder(item) ? handleFolderTouchStart(item, index) : handleTouchStart(item, index)"
-                        @touchend="handleTouchEnd"
-                        @touchmove="handleTouchEnd"
+                        :data-item-index="index"
                     />
                 </template>
             </div>
@@ -615,7 +613,6 @@ data() {
         mobileActionFile: null, // 当前移动端操作的文件
         mobileActionIndex: -1, // 当前移动端操作的文件索引
         mobileActionIsFolder: false, // 是否为文件夹操作
-        longPressTimer: null, // 长按计时器
         showMobileDirectoryDrawer: false, // 移动端目录抽屉
         jumpPage: '', // 跳转页码输入
         // 筛选相关状态（数组形式支持多选）
@@ -636,9 +633,7 @@ data() {
         refreshController: null,
         pageController: new AbortController(),
         isBatchMove: false, // 是否为批量移动
-        pageSwipeStartX: null,
-        pageSwipeStartY: null,
-        pageSwipeStartTime: 0
+        fileTouch: null
     }
 },
 components: {
@@ -816,6 +811,7 @@ watch: {
     // Sync viewMode data property to the ref used by useDragSelect
     viewMode: {
         handler(newVal) {
+            this.resetFileTouch();
             this.viewModeRef = newVal;
         },
         immediate: true
@@ -823,6 +819,7 @@ watch: {
     // Sync paginatedTableData computed property to the ref used by useDragSelect
     paginatedTableData: {
         handler(newVal) {
+            this.resetFileTouch();
             this.itemsRef = newVal;
         },
         immediate: true
@@ -871,31 +868,6 @@ methods: {
     // 列表视图全选当前页
     handleSelectAllPage(val) {
         this.paginatedTableData.forEach(file => file.selected = val);
-    },
-    // 移动端长按开始
-    handleTouchStart(item, index) {
-        this.longPressTimer = setTimeout(() => {
-            this.mobileActionFile = item;
-            this.mobileActionIndex = index;
-            this.mobileActionIsFolder = false;
-            this.showMobileActionModal = true;
-        }, 500); // 500ms 长按触发
-    },
-    // 移动端长按结束/取消
-    handleTouchEnd() {
-        if (this.longPressTimer) {
-            clearTimeout(this.longPressTimer);
-            this.longPressTimer = null;
-        }
-    },
-    // 文件夹长按开始
-    handleFolderTouchStart(item, index) {
-        this.longPressTimer = setTimeout(() => {
-            this.mobileActionFile = item;
-            this.mobileActionIndex = index;
-            this.mobileActionIsFolder = true;
-            this.showMobileActionModal = true;
-        }, 500);
     },
     // 处理移动端操作
     handleMobileAction(action) {
@@ -1662,31 +1634,57 @@ methods: {
             this.realTotalPages
         );
     },
-    isSwipeIgnoredTarget(target) {
-        return Boolean(target?.closest?.('button, a, input, textarea, select, .el-checkbox, .action-btn, .list-action-btn'));
+    handleFileTouchStart(event) {
+        this.resetFileTouch();
+        if (event.touches.length !== 1 || this.isDragging || this.loading || this.showMobileActionModal || this.showMobileDirectoryDrawer) return;
+        if (event.target.closest('button, a, input, textarea, select, .el-checkbox')) return;
+
+        const touch = event.touches[0];
+        const gesture = { x: touch.clientX, y: touch.clientY, startTime: Date.now(), longPressed: false };
+        this.fileTouch = gesture;
+
+        // 空白区域也可以滑动翻页，只有文件和文件夹响应长按。
+        const row = event.target.closest('[data-item-index]');
+        if (!row) return;
+        const index = Number(row.dataset.itemIndex);
+        const item = this.paginatedTableData[index];
+        gesture.timer = setTimeout(() => {
+            gesture.longPressed = true;
+            this.mobileActionFile = item;
+            this.mobileActionIndex = index;
+            this.mobileActionIsFolder = this.isFolder(item);
+            this.showMobileActionModal = true;
+        }, 500);
     },
-    handlePageSwipeStart(event) {
-        if (!this.isMobileViewport() || this.isDragging || this.loading || this.showMobileActionModal || this.showMobileDirectoryDrawer || this.isSwipeIgnoredTarget(event.target)) {
-            this.resetPageSwipe();
+    handleFileContextMenu(event) {
+        if (!event.target.closest('[data-item-index]')) return;
+        if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents || (!event.pointerType && this.fileTouch)) {
+            event.preventDefault();
+        }
+    },
+    handleFileTouchMove(event) {
+        const gesture = this.fileTouch;
+        if (!gesture?.timer) return;
+        const touch = event.touches[0];
+        if (Math.hypot(touch.clientX - gesture.x, touch.clientY - gesture.y) > 10) {
+            clearTimeout(gesture.timer);
+            gesture.timer = null;
+        }
+    },
+    async handleFileTouchEnd(event) {
+        const gesture = this.fileTouch;
+        if (!gesture) return;
+        this.resetFileTouch();
+        // 长按松手后不再触发缩略图点击或滑动翻页。
+        if (gesture.longPressed) {
+            event.preventDefault();
             return;
         }
-        const touch = event.touches?.[0];
-        if (!touch) return;
-        this.pageSwipeStartX = touch.clientX;
-        this.pageSwipeStartY = touch.clientY;
-        this.pageSwipeStartTime = Date.now();
-    },
-    async handlePageSwipeEnd(event) {
-        if (this.pageSwipeStartX === null || this.pageSwipeStartY === null) return;
-        const touch = event.changedTouches?.[0];
-        if (!touch) {
-            this.resetPageSwipe();
-            return;
-        }
-        const deltaX = touch.clientX - this.pageSwipeStartX;
-        const deltaY = touch.clientY - this.pageSwipeStartY;
-        const elapsed = Date.now() - this.pageSwipeStartTime;
-        this.resetPageSwipe();
+        if (!this.isMobileViewport()) return;
+        const touch = event.changedTouches[0];
+        const deltaX = touch.clientX - gesture.x;
+        const deltaY = touch.clientY - gesture.y;
+        const elapsed = Date.now() - gesture.startTime;
 
         if (elapsed > 700 || Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) {
             return;
@@ -1695,10 +1693,9 @@ methods: {
         const targetPage = deltaX < 0 ? this.currentPage + 1 : this.currentPage - 1;
         await this.goToSwipePage(targetPage);
     },
-    resetPageSwipe() {
-        this.pageSwipeStartX = null;
-        this.pageSwipeStartY = null;
-        this.pageSwipeStartTime = 0;
+    resetFileTouch() {
+        clearTimeout(this.fileTouch?.timer);
+        this.fileTouch = null;
     },
     async goToSwipePage(page) {
         if (page < 1 || page > this.realTotalPages || page === this.currentPage) return;
@@ -2100,6 +2097,7 @@ beforeUnmount() {
         this.$message.warning(this.$t('dashboard.operationInterrupted'));
     }
     this.cancelSearchIconPress();
+    this.resetFileTouch();
     window.removeEventListener('resize', this.updateResponsivePageSize);
 }
 

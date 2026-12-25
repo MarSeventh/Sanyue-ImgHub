@@ -1,10 +1,5 @@
 <template>
-    <el-card 
-        class="img-card"
-        @touchstart="$emit('touchstart', $event)"
-        @touchend="$emit('touchend', $event)"
-        @touchmove="$emit('touchmove', $event)"
-    >
+    <el-card class="img-card">
         <el-checkbox v-model="localSelected" @change="$emit('update:selected', localSelected)"></el-checkbox>
         <div class="file-short-info">
             <div v-if="item.metadata?.ListType === 'White'" class="success-tag">{{ channelTag }}</div>
@@ -54,7 +49,8 @@
         <!-- 图片预览 -->
         <el-image 
             v-else-if="isImage"
-            :preview-teleported="true" 
+            :preview-teleported="true"
+            hide-on-click-modal
             :src="fileLink" 
             :preview-src-list="previewSrcList" 
             fit="cover" 
@@ -135,7 +131,7 @@ export default {
         previewSrcList: { type: Array, default: () => [] },
         disableTooltip: { type: Boolean, default: false }
     },
-    emits: ['update:selected', 'detail', 'copy', 'move', 'delete', 'download', 'touchstart', 'touchend', 'touchmove'],
+    emits: ['update:selected', 'detail', 'copy', 'move', 'delete', 'download'],
     data() {
         return {
             localSelected: this.selected,

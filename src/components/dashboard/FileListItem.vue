@@ -1,10 +1,5 @@
 <template>
-    <div 
-        class="list-item"
-        @touchstart="$emit('touchstart', $event)"
-        @touchend="$emit('touchend', $event)"
-        @touchmove="$emit('touchmove', $event)"
-    >
+    <div class="list-item">
         <!-- 复选框 -->
         <div class="list-col list-col-checkbox">
             <el-checkbox
@@ -126,7 +121,7 @@ export default {
         selected: { type: Boolean, default: false },
         fileLink: { type: String, default: '' }
     },
-    emits: ['update:selected', 'enter', 'detail', 'copy', 'folderCopy', 'move', 'delete', 'download', 'touchstart', 'touchend', 'touchmove'],
+    emits: ['update:selected', 'enter', 'detail', 'copy', 'folderCopy', 'move', 'delete', 'download'],
     data() {
         return {
             localSelected: this.selected,

@@ -1,10 +1,5 @@
 <template>
-    <el-card 
-        class="img-card folder-card"
-        @touchstart="$emit('touchstart', $event)"
-        @touchend="$emit('touchend', $event)"
-        @touchmove="$emit('touchmove', $event)"
-    >
+    <el-card class="img-card folder-card">
         <el-checkbox v-model="localSelected" @change="$emit('update:selected', localSelected)"></el-checkbox>
         <div class="folder-icon" @click="$emit('enter')">
             <font-awesome-icon icon="folder-open" class="folder-icon-svg"/>
@@ -46,7 +41,7 @@ export default {
         showActions: { type: Boolean, default: true },
         disableTooltip: { type: Boolean, default: false }
     },
-    emits: ['update:selected', 'enter', 'copy', 'move', 'delete', 'touchstart', 'touchend', 'touchmove'],
+    emits: ['update:selected', 'enter', 'copy', 'move', 'delete'],
     data() {
         return {
             localSelected: this.selected
