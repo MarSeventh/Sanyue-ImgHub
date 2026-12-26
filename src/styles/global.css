@@ -1134,6 +1134,74 @@ html.dark .el-switch__label:not(.is-active) {
     color: var(--el-text-color-primary) !important;
 }
 
+/* 分段选择共用主题色和滑块动效，独占一行时使用 block。 */
+:root .el-segmented {
+    --el-segmented-color: var(--el-text-color-regular);
+    --el-segmented-bg-color: var(--glass-bg);
+    --el-segmented-item-selected-color: var(--primary-color-accent);
+    --el-segmented-item-selected-bg-color: color-mix(in srgb, var(--primary-color) 13%, transparent);
+    --el-segmented-item-selected-disabled-bg-color: color-mix(in srgb, var(--el-text-color-regular) 13%, transparent);
+    --el-segmented-item-disabled-color: var(--el-text-color-secondary);
+    --el-segmented-item-hover-color: var(--el-segmented-item-selected-color);
+    --el-segmented-item-hover-bg-color: transparent;
+    --el-segmented-item-active-bg-color: transparent;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--el-border-radius-base);
+    min-height: var(--segment-height, 32px);
+    font-size: var(--segment-font-size, 13px);
+    max-width: 100%;
+}
+
+.dark .el-segmented {
+    --el-segmented-item-selected-color: color-mix(in srgb, var(--primary-color-accent) 50%, white);
+    --el-segmented-item-selected-bg-color: color-mix(in srgb, var(--primary-color-accent) 23%, transparent);
+}
+
+:root .el-segmented--small {
+    --segment-padding: 7px;
+    min-height: 28px;
+    font-size: 12px;
+}
+
+.el-segmented.is-block {
+    width: 100%;
+}
+
+.el-segmented .el-segmented__group {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+}
+
+:root .el-segmented .el-segmented__item {
+    min-width: 0;
+    padding: 0 var(--segment-padding, 10px);
+}
+
+.el-segmented .el-segmented__item-label {
+    font-weight: 500;
+    transition: color var(--highlight-transition);
+}
+
+.el-segmented .el-segmented__item-selected {
+    border-radius: var(--el-border-radius-small);
+    transition: transform 200ms cubic-bezier(.2, .7, .2, 1);
+}
+
+.el-segmented .el-segmented__item-selected.is-focus-visible::before {
+    outline-color: var(--primary-color-accent);
+}
+
+.el-segmented .el-segmented__item.is-selected.is-disabled {
+    color: var(--el-text-color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .el-segmented .el-segmented__item-selected {
+        transition: none;
+    }
+}
+
 /* Element Plus 加载遮罩圆角 */
 .el-loading-mask {
     border-radius: 12px;

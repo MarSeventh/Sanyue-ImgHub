@@ -1,5 +1,5 @@
 <template>
-    <el-dialog :title="$t('uploadSettings.title')" v-model="visible" :width="dialogWidth" :show-close="false" class="settings-dialog settings-dialog-scope upload-settings-dialog">
+    <el-dialog :title="$t('uploadSettings.title')" v-model="visible" :show-close="false" class="settings-dialog settings-dialog-scope upload-settings-dialog">
         <!-- 上传渠道 -->
         <div class="dialog-section">
             <div class="section-header">
@@ -9,10 +9,12 @@
                 <div class="setting-item channel-type-setting">
                     <div class="channel-type-toolbar">
                         <span class="setting-label">{{ $t('uploadSettings.channelType') }}</span>
-                        <el-radio-group v-model="channelVisibility" size="small" class="channel-visibility-filter" @change="handleChannelVisibilityChange">
-                            <el-radio-button label="all">{{ $t('uploadSettings.allChannels') }}</el-radio-button>
-                            <el-radio-button label="configured">{{ $t('uploadSettings.configuredChannelsOnly') }}</el-radio-button>
-                        </el-radio-group>
+                        <el-segmented v-model="channelVisibility" size="small" class="channel-visibility-filter"
+                            :aria-label="$t('uploadSettings.channelType')" @change="handleChannelVisibilityChange"
+                            :options="[
+                                { value: 'all', label: $t('uploadSettings.allChannels') },
+                                { value: 'configured', label: $t('uploadSettings.configuredChannelsOnly') }
+                            ]"/>
                     </div>
                     <el-radio-group :model-value="uploadChannel" @update:model-value="$emit('update:uploadChannel', $event)" class="radio-card-group compact">
                         <el-radio v-for="channel in visibleChannelOptions" :key="channel.value" :label="channel.value" class="radio-card">
@@ -293,9 +295,6 @@ export default {
             }
 
             return CHANNEL_OPTIONS.filter(channel => this.hasConfiguredChannels(channel.value))
-        },
-        dialogWidth() {
-            return window.innerWidth > 768 ? '50%' : '90%'
         }
     }
 }
@@ -303,6 +302,11 @@ export default {
 
 <style src="@/styles/settings-dialog.css"></style>
 <style scoped>
+:global(.el-dialog.upload-settings-dialog) {
+    width: max(50%, 540px);
+    max-width: 90vw;
+}
+
 .channel-type-setting {
     flex-direction: column;
     align-items: stretch;
@@ -319,11 +323,6 @@ export default {
 
 .channel-visibility-filter {
     flex-shrink: 0;
-}
-
-.channel-visibility-filter :deep(.el-radio-button__inner) {
-    padding: 6px 10px;
-    font-size: 12px;
 }
 
 .channel-empty-state {
@@ -401,22 +400,18 @@ export default {
 }
 
 @media (max-width: 768px) {
+    :global(.el-dialog.upload-settings-dialog) {
+        width: 90vw;
+    }
+
     .channel-type-toolbar {
         align-items: flex-start;
         flex-direction: column;
     }
 
     .channel-visibility-filter {
-        display: flex;
         width: 100%;
-    }
-
-    .channel-visibility-filter .el-radio-button {
-        flex: 1;
-    }
-
-    .channel-visibility-filter :deep(.el-radio-button__inner) {
-        width: 100%;
+        --segment-padding: 2px;
     }
 
     .setting-item .radio-card-group.compact {
@@ -444,6 +439,16 @@ export default {
 
     .slider-wrapper {
         gap: 8px;
+    }
+}
+
+@media (max-width: 440px) {
+    :global(.el-dialog.upload-settings-dialog) {
+        padding-inline: 0;
+    }
+
+    .setting-item.channel-type-setting {
+        padding-inline: 8px;
     }
 }
 </style>

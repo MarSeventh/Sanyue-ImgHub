@@ -100,17 +100,12 @@
               <font-awesome-icon icon="calendar" />
             </el-button>
           </div>
-          <div class="trend-controls">
-            <el-radio-group
-              v-model="trendGroupBy"
-              size="small"
-              class="trend-group-switch"
-              :aria-label="$t('sysStatus.uploadTrendGroupBy')"
-            >
-              <el-radio-button label="channel">{{ $t('sysStatus.byChannelType') }}</el-radio-button>
-              <el-radio-button label="channelName">{{ $t('sysStatus.byChannelName') }}</el-radio-button>
-            </el-radio-group>
-          </div>
+          <el-segmented v-model="trendGroupBy" class="trend-group-switch"
+            :aria-label="$t('sysStatus.uploadTrendGroupBy')"
+            :options="[
+              { value: 'channel', label: $t('sysStatus.byChannelType') },
+              { value: 'channelName', label: $t('sysStatus.byChannelName') }
+            ]"/>
         </div>
         <el-dialog
           v-model="trendDatePickerVisible"
@@ -1903,14 +1898,6 @@ export default {
   gap: 8px;
 }
 
-.trend-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .trend-calendar-btn {
   width: 32px;
   min-width: 32px;
@@ -1952,21 +1939,6 @@ html.dark .trend-calendar-btn:hover {
   display: flex;
   justify-content: center;
   overflow: hidden;
-}
-
-.trend-group-switch {
-  flex-shrink: 0;
-  height: 32px;
-  display: flex;
-}
-
-.trend-group-switch :deep(.el-radio-button__inner) {
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  padding: 0 14px;
 }
 
 .chart-content.trend-chart-content {
@@ -2642,26 +2614,12 @@ html.dark .legend-item:hover {
     width: 100%;
   }
 
-  .trend-controls {
-    width: 100%;
-    justify-content: stretch;
-  }
-
   .trend-date-dialog :deep(.el-dialog__body) {
     padding: 12px 14px 18px;
   }
 
   .trend-group-switch {
     width: 100%;
-  }
-
-  .trend-group-switch :deep(.el-radio-button) {
-    flex: 1;
-  }
-
-  .trend-group-switch :deep(.el-radio-button__inner) {
-    width: 100%;
-    padding: 0 10px;
   }
 
   .line-chart-wrapper,

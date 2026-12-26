@@ -105,7 +105,10 @@
                                     <font-awesome-icon icon="database" class="info-icon"/>
                                     <span class="info-text">{{ channel.repo || $t('sysUpload.notSet') }}</span>
                                 </div>
-                                <el-tag v-if="channel.isPrivate" size="small" type="warning">{{ $t('sysUpload.privateRepo') }}</el-tag>
+                                <div class="hf-tags">
+                                    <el-tag size="small" type="info">{{ channel.storageType === 'bucket' ? 'Bucket' : 'Dataset' }}</el-tag>
+                                    <el-tag v-if="channel.isPrivate" size="small" type="warning">{{ $t('sysUpload.hfPrivate') }}</el-tag>
+                                </div>
                             </template>
                             <template v-else-if="channelType.value === 'webdav'">
                                 <div class="info-item">
@@ -118,15 +121,8 @@
                                 </div>
                             </template>
                         </div>
-                        <!-- 容量显示 -->
-                        <div v-if="channel.quota?.enabled && quotaStats" class="quota-mini">
-                            <el-progress
-                                :percentage="getQuotaPercentage(channel, channelType.value)"
-                                :status="getQuotaStatus(channel, channelType.value)"
-                                :stroke-width="6"
-                            />
-                            <span class="quota-text">{{ getQuotaText(channel, channelType.value) }}</span>
-                        </div>
+                        <ChannelQuota v-if="hasQuota(channelType.value, channel) && quotaStats" compact
+                            :quota="channel.quota" :used-mb="getChannelUsedMB(channel, channelType.value)"/>
                     </div>
                     <div class="card-actions">
                         <el-button text type="primary" size="small" @click="openDetailDialog(channelType.value, index)">
@@ -221,7 +217,7 @@
                     <el-form-item :label="$t('sysUpload.bucketName')" prop="bucketName">
                         <el-input v-model="newChannel.bucketName" :placeholder="$t('sysUpload.bucketNamePlaceholder')"/>
                     </el-form-item>
-                    <el-form-item :label="$t('sysUpload.bucketRegion')" prop="region">
+                    <el-form-item v-if="!isHfBucket(newChannel.endpoint)" :label="$t('sysUpload.bucketRegion')" prop="region">
                         <el-input v-model="newChannel.region" :placeholder="$t('sysUpload.bucketRegionPlaceholder')"/>
                     </el-form-item>
                     <el-form-item :label="$t('sysUpload.accessKeyId')" prop="accessKeyId">
@@ -230,7 +226,7 @@
                     <el-form-item :label="$t('sysUpload.secretAccessKey')" prop="secretAccessKey">
                         <el-input v-model="newChannel.secretAccessKey" type="password" show-password :placeholder="$t('sysUpload.secretAccessKeyPlaceholder')"/>
                     </el-form-item>
-                    <el-form-item>
+                    <el-form-item v-if="!isHfBucket(newChannel.endpoint)">
                         <template #label>
                             {{ $t('sysUpload.pathStyle') }}
                             <el-tooltip :content="$t('sysUpload.pathStyleTip')" placement="top">
@@ -239,17 +235,6 @@
                         </template>
                         <el-switch v-model="newChannel.pathStyle"/>
                     </el-form-item>
-                    <el-form-item :label="$t('sysUpload.quotaLimit')">
-                        <el-switch v-model="newChannel.quota.enabled"/>
-                    </el-form-item>
-                    <template v-if="newChannel.quota?.enabled">
-                        <el-form-item :label="$t('sysUpload.quotaLimitGB')">
-                            <el-input-number v-model="newChannel.quota.limitGB" :min="0.1" :step="1" :precision="1"/>
-                        </el-form-item>
-                        <el-form-item :label="$t('sysUpload.quotaThreshold')">
-                            <el-input-number v-model="newChannel.quota.threshold" :min="50" :max="100" :step="5"/>
-                        </el-form-item>
-                    </template>
                 </template>
                 <template v-else-if="newChannel.type === 'discord'">
                     <el-form-item :label="$t('sysUpload.botTokenLabel')" prop="botToken">
@@ -275,23 +260,8 @@
                         {{ $t('sysUpload.discordWarning') }}
                     </div>
                 </template>
-                <template v-else-if="newChannel.type === 'huggingface'">
-                    <el-form-item :label="$t('sysUpload.repoName')" prop="repo">
-                        <el-input v-model="newChannel.repo" :placeholder="$t('sysUpload.repoNamePlaceholder')"/>
-                    </el-form-item>
-                    <el-form-item :label="$t('sysUpload.accessToken')" prop="token">
-                        <el-input v-model="newChannel.token" type="password" show-password :placeholder="$t('sysUpload.accessTokenPlaceholder')"/>
-                    </el-form-item>
-                    <el-form-item>
-                        <template #label>
-                            {{ $t('sysUpload.privateRepo') }}
-                            <el-tooltip :content="$t('sysUpload.privateRepoTip')" placement="top">
-                                <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
-                            </el-tooltip>
-                        </template>
-                        <el-switch v-model="newChannel.isPrivate"/>
-                    </el-form-item>
-                </template>
+                <HuggingFaceFields v-else-if="newChannel.type === 'huggingface'" :channel="newChannel"
+                    creating new-repo @change-type="$refs.addForm.clearValidate()"/>
                 <template v-else-if="newChannel.type === 'webdav'">
                     <el-form-item :label="$t('sysUpload.webdavBaseUrl')" prop="baseUrl">
                         <el-input v-model="newChannel.baseUrl" :placeholder="$t('sysUpload.webdavBaseUrlPlaceholder')"/>
@@ -323,6 +293,9 @@
                         </template>
                         <el-switch v-model="newChannel.createDirectory"/>
                     </el-form-item>
+                </template>
+                </template>
+                <template v-if="newChannel.type !== 'cfr2' && supportsQuota(newChannel.type, newChannel)">
                     <el-form-item :label="$t('sysUpload.quotaLimit')">
                         <el-switch v-model="newChannel.quota.enabled"/>
                     </el-form-item>
@@ -335,7 +308,6 @@
                         </el-form-item>
                     </template>
                 </template>
-                </template>
             </el-form>
             <template #footer>
                 <el-button @click="showAddDialog = false">{{ $t('sysUpload.cancel') }}</el-button>
@@ -344,7 +316,7 @@
         </el-dialog>
 
         <!-- 详情弹窗 -->
-        <el-dialog v-model="showDetailDialog" :title="$t('sysUpload.detailDialogTitle', { name: currentChannel?.name || '' })" class="channel-dialog" @closed="resetDetailData">
+        <el-dialog v-model="showDetailDialog" :title="$t('sysUpload.detailDialogTitle', { name: currentChannel?.name || '' })" class="channel-dialog detail-dialog" @closed="resetDetailData">
             <el-descriptions :column="1" border class="channel-details">
                 <el-descriptions-item :label="$t('sysUpload.channelNameDetail')">{{ currentChannel?.name }}</el-descriptions-item>
                 <el-descriptions-item :label="$t('sysUpload.channelTypeDetail')">{{ getChannelTypeLabel(currentChannelType) }}</el-descriptions-item>
@@ -374,9 +346,9 @@
                         <el-input :model-value="currentChannel?.cdnDomain || $t('sysUpload.notSet')" readonly />
                     </el-descriptions-item>
                     <el-descriptions-item :label="$t('sysUpload.bucketName')">{{ currentChannel?.bucketName }}</el-descriptions-item>
-                    <el-descriptions-item :label="$t('sysUpload.bucketRegion')">{{ currentChannel?.region }}</el-descriptions-item>
+                    <el-descriptions-item :label="$t('sysUpload.bucketRegion')">{{ isHfBucket(currentChannel?.endpoint) ? 'us-east-1' : currentChannel?.region }}</el-descriptions-item>
                     <el-descriptions-item :label="$t('sysUpload.userAgent')">{{ currentChannel?.userAgent || $t('sysUpload.notSet') }}</el-descriptions-item>
-                    <el-descriptions-item :label="$t('sysUpload.pathStyle')">{{ currentChannel?.pathStyle ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
+                    <el-descriptions-item :label="$t('sysUpload.pathStyle')">{{ isHfBucket(currentChannel?.endpoint) || currentChannel?.pathStyle ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
                 </template>
                 <template v-else-if="currentChannelType === 'discord'">
                     <el-descriptions-item :label="$t('sysUpload.botTokenLabel')">{{ maskText(currentChannel?.botToken, 10) }}</el-descriptions-item>
@@ -385,8 +357,38 @@
                     <el-descriptions-item :label="$t('sysUpload.nitroMember')">{{ currentChannel?.isNitro ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
                 </template>
                 <template v-else-if="currentChannelType === 'huggingface'">
-                    <el-descriptions-item :label="$t('sysUpload.repoName')">{{ currentChannel?.repo }}</el-descriptions-item>
-                    <el-descriptions-item :label="$t('sysUpload.privateRepo')">{{ currentChannel?.isPrivate ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
+                    <el-descriptions-item :label="$t('sysUpload.hfStorageType')">{{ isBucket ? 'Storage Bucket' : 'Dataset' }}</el-descriptions-item>
+                    <el-descriptions-item :label="$t(isBucket ? 'sysUpload.bucketName' : 'sysUpload.repoName')">
+                        <div class="channel-stats-row">
+                            <el-link :href="`https://huggingface.co/${isBucket ? 'buckets' : 'datasets'}/${currentChannel?.repo}`" type="primary" target="_blank" rel="noopener noreferrer">{{ currentChannel?.repo }}</el-link>
+                            <ChannelRefreshButton :label="$t('sysUpload.hfRefresh')" :loading="hf.loading"
+                                :disabled="hf.clearing" @refresh="loadHfRepo(currentChannel, 'refresh')"/>
+                        </div>
+                    </el-descriptions-item>
+                    <el-descriptions-item :label="$t('sysUpload.hfVisibility')">
+                        <template v-if="hf.info">
+                            {{ $t(hf.info.isPrivate ? 'sysUpload.hfPrivate' : 'sysUpload.hfPublic') }}
+                            <el-tooltip v-if="hf.info.isPrivate !== currentChannel?.isPrivate" :content="$t('sysUpload.hfOutdated')" placement="top">
+                                <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
+                            </el-tooltip>
+                        </template>
+                        <span v-else>{{ hf.loading || hf.failed ? '—' : $t('sysUpload.hfMissing') }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item :label="$t('sysUpload.hfUsage')">{{ formatStorageSize(hf.info?.usedStorage) }}</el-descriptions-item>
+                    <el-descriptions-item v-if="!isBucket" :label="$t('sysUpload.hfMainSize')">
+                        {{ formatStorageSize(hf.info?.mainSize) }}
+                        <el-tooltip :content="$t('sysUpload.hfMainSizeTip')" placement="top">
+                            <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
+                        </el-tooltip>
+                    </el-descriptions-item>
+                    <el-descriptions-item v-if="!isBucket" :label="$t('sysUpload.hfMaintenance')">
+                        <el-button type="danger" plain size="small" :loading="hf.clearing" :disabled="!hf.info || hf.loading || hf.failed" @click="clearHfHistory">
+                            {{ $t('sysUpload.hfCleanup') }}
+                        </el-button>
+                        <el-tooltip :content="$t('sysUpload.hfCleanupTip')" placement="top">
+                            <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
+                        </el-tooltip>
+                    </el-descriptions-item>
                 </template>
                 <template v-else-if="currentChannelType === 'webdav'">
                     <el-descriptions-item :label="$t('sysUpload.webdavBaseUrl')">
@@ -402,37 +404,22 @@
                     <el-descriptions-item :label="$t('sysUpload.webdavCreateDirectory')">{{ currentChannel?.createDirectory !== false ? $t('sysUpload.isPathStyle') : $t('sysUpload.isNotPathStyle') }}</el-descriptions-item>
                 </template>
                 <!-- 容量信息 -->
-                <template v-if="currentChannel?.quota?.enabled">
+                <template v-if="currentChannel?.quota?.enabled && supportsQuota(currentChannelType, currentChannel)">
                     <el-descriptions-item :label="$t('sysUpload.quotaLimit')">{{ currentChannel?.quota?.limitGB }} GB</el-descriptions-item>
                     <el-descriptions-item :label="$t('sysUpload.quotaThreshold')">{{ currentChannel?.quota?.threshold }}%</el-descriptions-item>
-                    <el-descriptions-item>
-                        <template #label>
-                            <span class="quota-label">
-                                {{ $t('sysUpload.currentUsage') }}
-                                <el-button link type="primary" @click="loadQuotaStats(true)" :disabled="quotaLoading" class="refresh-btn">
-                                    <font-awesome-icon icon="sync-alt" :class="{ 'fa-spin': quotaLoading }" />
-                                </el-button>
-                            </span>
-                        </template>
-                        <div v-if="quotaStats" class="quota-status">
-                            <el-progress
-                                :percentage="getQuotaPercentage(currentChannel)"
-                                :status="getQuotaStatus(currentChannel)"
-                                :stroke-width="16"
-                                :text-inside="true"
-                                :format="() => getQuotaText(currentChannel)"
-                            />
-                            <div class="quota-info" :class="{ 'quota-warning': isQuotaExceeded(currentChannel) }">
-                                {{ getQuotaStatusText(currentChannel) }}
-                            </div>
+                    <el-descriptions-item :label="$t('sysUpload.currentUsage')">
+                        <div class="channel-stats-row">
+                            <ChannelQuota v-if="quotaStats" :quota="currentChannel.quota" :used-mb="getChannelUsedMB(currentChannel)"/>
+                            <span v-else>—</span>
+                            <ChannelRefreshButton :label="$t('sysUpload.refreshUsage')" :loading="quotaLoading"
+                                @refresh="loadQuotaStats(true)"/>
                         </div>
-                        <span v-else>—</span>
                     </el-descriptions-item>
                 </template>
             </el-descriptions>
             <template #footer>
                 <el-button @click="showDetailDialog = false">{{ $t('sysUpload.closeBtn') }}</el-button>
-                <el-button type="primary" @click="openEditFromDetail">{{ $t('sysUpload.editBtn') }}</el-button>
+                <el-button type="primary" :disabled="currentChannelType === 'huggingface' && hf.clearing" @click="openEditFromDetail">{{ $t('sysUpload.editBtn') }}</el-button>
             </template>
         </el-dialog>
 
@@ -467,17 +454,6 @@
                     <el-form-item :label="$t('sysUpload.publicUrl')">
                         <el-input v-model="editChannel.publicUrl"/>
                     </el-form-item>
-                    <el-form-item :label="$t('sysUpload.quotaLimit')">
-                        <el-switch v-model="editChannel.quota.enabled" @change="(val) => onQuotaEnabledChange(val, editChannel)"/>
-                    </el-form-item>
-                    <template v-if="editChannel.quota?.enabled">
-                        <el-form-item :label="$t('sysUpload.quotaLimitGB')">
-                            <el-input-number v-model="editChannel.quota.limitGB" :min="0.1" :step="1" :precision="1"/>
-                        </el-form-item>
-                        <el-form-item :label="$t('sysUpload.quotaThreshold')">
-                            <el-input-number v-model="editChannel.quota.threshold" :min="50" :max="100" :step="5"/>
-                        </el-form-item>
-                    </template>
                 </template>
                 <template v-else-if="currentChannelType === 's3'">
                     <el-form-item :label="$t('sysUpload.endpointLabel')" prop="endpoint">
@@ -504,7 +480,7 @@
                     <el-form-item :label="$t('sysUpload.bucketName')" prop="bucketName">
                         <el-input v-model="editChannel.bucketName" :disabled="editChannel.fixed"/>
                     </el-form-item>
-                    <el-form-item :label="$t('sysUpload.bucketRegion')" prop="region">
+                    <el-form-item v-if="!isHfBucket(editChannel.endpoint)" :label="$t('sysUpload.bucketRegion')" prop="region">
                         <el-input v-model="editChannel.region" :disabled="editChannel.fixed"/>
                     </el-form-item>
                     <el-form-item :label="$t('sysUpload.accessKeyId')" prop="accessKeyId">
@@ -513,7 +489,7 @@
                     <el-form-item :label="$t('sysUpload.secretAccessKey')" prop="secretAccessKey">
                         <el-input v-model="editChannel.secretAccessKey" :disabled="editChannel.fixed" type="password" show-password/>
                     </el-form-item>
-                    <el-form-item>
+                    <el-form-item v-if="!isHfBucket(editChannel.endpoint)">
                         <template #label>
                             {{ $t('sysUpload.pathStyle') }}
                             <el-tooltip :content="$t('sysUpload.pathStyleTip')" placement="top">
@@ -522,17 +498,6 @@
                         </template>
                         <el-switch v-model="editChannel.pathStyle" :disabled="editChannel.fixed"/>
                     </el-form-item>
-                    <el-form-item :label="$t('sysUpload.quotaLimit')">
-                        <el-switch v-model="editChannel.quota.enabled" @change="(val) => onQuotaEnabledChange(val, editChannel)"/>
-                    </el-form-item>
-                    <template v-if="editChannel.quota?.enabled">
-                        <el-form-item :label="$t('sysUpload.quotaLimitGB')">
-                            <el-input-number v-model="editChannel.quota.limitGB" :min="0.1" :step="1" :precision="1"/>
-                        </el-form-item>
-                        <el-form-item :label="$t('sysUpload.quotaThreshold')">
-                            <el-input-number v-model="editChannel.quota.threshold" :min="50" :max="100" :step="5"/>
-                        </el-form-item>
-                    </template>
                 </template>
                 <template v-else-if="currentChannelType === 'discord'">
                     <el-form-item :label="$t('sysUpload.botTokenLabel')" prop="botToken">
@@ -554,23 +519,8 @@
                         <el-switch v-model="editChannel.isNitro"/>
                     </el-form-item>
                 </template>
-                <template v-else-if="currentChannelType === 'huggingface'">
-                    <el-form-item :label="$t('sysUpload.repoName')" prop="repo">
-                        <el-input v-model="editChannel.repo" :disabled="editChannel.fixed"/>
-                    </el-form-item>
-                    <el-form-item :label="$t('sysUpload.accessToken')" prop="token">
-                        <el-input v-model="editChannel.token" :disabled="editChannel.fixed" type="password" show-password/>
-                    </el-form-item>
-                    <el-form-item>
-                        <template #label>
-                            {{ $t('sysUpload.privateRepo') }}
-                            <el-tooltip :content="$t('sysUpload.privateRepoTip')" placement="top">
-                                <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
-                            </el-tooltip>
-                        </template>
-                        <el-switch v-model="editChannel.isPrivate"/>
-                    </el-form-item>
-                </template>
+                <HuggingFaceFields v-else-if="currentChannelType === 'huggingface'" :channel="editChannel"
+                    :new-repo="hfNewRepo" :loading="hf.loading" :failed="hf.failed"/>
                 <template v-else-if="currentChannelType === 'webdav'">
                     <el-form-item :label="$t('sysUpload.webdavBaseUrl')" prop="baseUrl">
                         <el-input v-model="editChannel.baseUrl" :disabled="editChannel.fixed"/>
@@ -602,6 +552,8 @@
                         </template>
                         <el-switch v-model="editChannel.createDirectory"/>
                     </el-form-item>
+                </template>
+                <template v-if="editChannel.quota && supportsQuota(currentChannelType, editChannel)">
                     <el-form-item :label="$t('sysUpload.quotaLimit')">
                         <el-switch v-model="editChannel.quota.enabled" @change="(val) => onQuotaEnabledChange(val, editChannel)"/>
                     </el-form-item>
@@ -617,7 +569,7 @@
             </el-form>
             <template #footer>
                 <el-button @click="showEditDialog = false">{{ $t('sysUpload.cancel') }}</el-button>
-                <el-button type="primary" :loading="savingChannels" @click="confirmEditChannel">{{ $t('sysUpload.saveChanges') }}</el-button>
+                <el-button type="primary" :loading="savingChannels" :disabled="currentChannelType === 'huggingface' && hf.loading" @click="confirmEditChannel">{{ $t('sysUpload.saveChanges') }}</el-button>
             </template>
         </el-dialog>
     </div>
@@ -625,6 +577,11 @@
 
 <script>
 import settingsLoader from '@/mixins/settingsLoader';
+import huggingFaceRepository from './huggingFaceRepository';
+import HuggingFaceFields from './HuggingFaceFields.vue';
+import ChannelQuota from './ChannelQuota.vue';
+import ChannelRefreshButton from './ChannelRefreshButton.vue';
+import { formatStorageSize } from '@/utils/storageSize';
 import { uploadChannels } from './settingsOptions';
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
@@ -634,11 +591,28 @@ import FileExpirySettings from './FileExpirySettings.vue';
 import FileFormatSettings from './FileFormatSettings.vue';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
 
-const quotaTypes = { cfr2: 'CloudflareR2', s3: 'S3', webdav: 'WebDAV' };
+const quotaTypes = { cfr2: 'CloudflareR2', s3: 'S3', huggingface: 'HuggingFace', webdav: 'WebDAV' };
+
+function createChannelForm(type = '', name = '') {
+    return {
+        type, name, enabled: true,
+        botToken: '', chatId: '', proxyUrl: '',
+        endpoint: '', cdnDomain: '', bucketName: '', region: 'auto',
+        accessKeyId: '', secretAccessKey: '', pathStyle: false, userAgent: '',
+        quota: { enabled: false, limitGB: 10, threshold: 95 },
+        channelId: '', isNitro: false,
+        storageType: 'bucket', repo: '', token: '', isPrivate: true,
+        baseUrl: '', username: '', password: '', publicUrl: '',
+        headersText: '', createDirectory: true
+    };
+}
 
 export default {
-mixins: [settingsLoader],
+mixins: [settingsLoader, huggingFaceRepository],
 components: {
+    HuggingFaceFields,
+    ChannelQuota,
+    ChannelRefreshButton,
     ChannelIcon,
     CustomSelect,
     FileExpirySettings,
@@ -674,40 +648,7 @@ data() {
     currentChannel: null,
     editChannel: {},
 
-    // 新增渠道表单
-    newChannel: {
-        type: '',
-        name: '',
-        enabled: true,
-        // Telegram
-        botToken: '',
-        chatId: '',
-        proxyUrl: '',
-        // S3
-        endpoint: '',
-        cdnDomain: '',
-        userAgent: '',
-        bucketName: '',
-        region: 'auto',
-        accessKeyId: '',
-        secretAccessKey: '',
-        pathStyle: false,
-        quota: { enabled: false, limitGB: 10, threshold: 95 },
-        // Discord
-        channelId: '',
-        isNitro: false,
-        // HuggingFace
-        repo: '',
-        token: '',
-        isPrivate: false,
-        // WebDAV
-        baseUrl: '',
-        username: '',
-        password: '',
-        publicUrl: '',
-        headersText: '',
-        createDirectory: true
-    },
+    newChannel: createChannelForm(),
 
     // 容量统计数据
     quotaStats: null,
@@ -750,7 +691,10 @@ computed: {
             region: required('regionRequired'),
             accessKeyId: required('accessKeyIdPlaceholder'),
             secretAccessKey: required('secretAccessKeyPlaceholder'),
-            repo: required('repoRequired'),
+            repo: [
+                ...required('HF_REPO'),
+                { pattern: /^[\w-]+\/\w(?:[\w.-]*\w)?$/, message: this.$t('sysUpload.HF_REPO'), trigger: 'blur' }
+            ],
             token: required('accessTokenPlaceholder'),
             baseUrl: required('webdavBaseUrlRequired'),
             userAgent: [{
@@ -781,6 +725,13 @@ computed: {
     }
 },
 methods: {
+    formatStorageSize,
+    hasQuota(type, channel) {
+        return channel.quota?.enabled && this.supportsQuota(type, channel);
+    },
+    supportsQuota(type, channel) {
+        return type === 'huggingface' ? channel.storageType === 'bucket' : type in quotaTypes;
+    },
     revealSetting({ id }) {
         if (this.channelFilter && id !== this.channelFilter && this.channels.some(channel => channel.value === id)) {
             this.channelFilter = '';
@@ -887,6 +838,7 @@ methods: {
         this.currentChannelType = type;
         this.currentChannelIndex = index;
         this.currentChannel = this.getChannelList(type)[index];
+        if (type === 'huggingface') this.loadHfRepo(this.currentChannel);
         this.showDetailDialog = true;
     },
     // 打开编辑弹窗
@@ -895,13 +847,17 @@ methods: {
         this.currentChannelIndex = index;
         const channel = this.getChannelList(type)[index];
         this.editChannel = JSON.parse(JSON.stringify(channel));
+        if (type === 'huggingface') {
+            this.editChannel.storageType ??= 'dataset';
+            this.loadHfRepo(channel, 'info', this.editChannel);
+        }
         if (type === 's3') this.editChannel.userAgent = channel.userAgent || '';
         if (type === 'webdav') {
             this.editChannel.headersText = this.headersToText(this.editChannel.headers);
             this.editChannel.createDirectory = this.editChannel.createDirectory !== false;
         }
         // 确保 quota 对象存在
-        if (!this.editChannel.quota) {
+        if (!this.editChannel.quota && this.supportsQuota(type, channel)) {
             this.editChannel.quota = { enabled: false, limitGB: 10, threshold: 95 };
         }
         this.showEditDialog = true;
@@ -913,17 +869,7 @@ methods: {
     },
     // 重置添加表单
     resetAddForm() {
-        this.newChannel = {
-            type: '', name: '', enabled: true,
-            botToken: '', chatId: '', proxyUrl: '',
-            endpoint: '', bucketName: '', region: 'auto',
-            accessKeyId: '', secretAccessKey: '', pathStyle: false, userAgent: '',
-            quota: { enabled: false, limitGB: 10, threshold: 95 },
-            channelId: '', isNitro: false,
-            repo: '', token: '', isPrivate: false,
-            baseUrl: '', username: '', password: '', publicUrl: '',
-            headersText: '', createDirectory: true
-        };
+        this.newChannel = createChannelForm();
     },
     // 重置详情弹窗数据
     resetDetailData() {
@@ -938,34 +884,7 @@ methods: {
         this.$refs.addForm.clearValidate();
         // 保留 type 和 name，重置其他字段
         const { type, name } = this.newChannel;
-        this.newChannel = {
-            type,
-            name,
-            enabled: true,
-            botToken: '',
-            chatId: '',
-            proxyUrl: '',
-            endpoint: '',
-            cdnDomain: '',
-            userAgent: '',
-            bucketName: '',
-            region: 'auto',
-            accessKeyId: '',
-            secretAccessKey: '',
-            pathStyle: false,
-            quota: { enabled: false, limitGB: 10, threshold: 95 },
-            channelId: '',
-            isNitro: false,
-            repo: '',
-            token: '',
-            isPrivate: false,
-            baseUrl: '',
-            username: '',
-            password: '',
-            publicUrl: '',
-            headersText: '',
-            createDirectory: true
-        };
+        this.newChannel = createChannelForm(type, name);
     },
     validateChannelName(rule, name, callback) {
         const reservedNames = ['Telegram_env', 'R2_env', 'S3_env', 'Discord_env', 'HuggingFace_env', 'WebDAV_env'];
@@ -1022,10 +941,15 @@ methods: {
                 });
             } else if (type === 'huggingface') {
                 Object.assign(newChannelData, {
+                    storageType: this.newChannel.storageType,
                     repo: this.newChannel.repo,
                     token: this.newChannel.token,
                     isPrivate: this.newChannel.isPrivate
                 });
+                if (this.newChannel.storageType === 'bucket') {
+                    const { accessKeyId, secretAccessKey, quota } = this.newChannel;
+                    Object.assign(newChannelData, { accessKeyId, secretAccessKey, quota: { ...quota } });
+                }
             } else if (type === 'webdav') {
                 Object.assign(newChannelData, {
                     baseUrl: this.newChannel.baseUrl,
@@ -1038,7 +962,8 @@ methods: {
                 });
             }
 
-            if (await this.saveSettings(type, [...settings.channels, newChannelData])) {
+            const hfChange = type === 'huggingface' ? { name, repo: newChannelData.repo, storageType: newChannelData.storageType } : undefined;
+            if (await this.saveSettings(type, [...settings.channels, newChannelData], hfChange)) {
                 this.showAddDialog = false;
             }
         });
@@ -1062,7 +987,12 @@ methods: {
 
             const channels = [...settings.channels];
             channels[currentIndex] = editedChannel;
-            if (await this.saveSettings(this.currentChannelType, channels)) {
+            let hfChange;
+            if (this.currentChannelType === 'huggingface') {
+                hfChange = await this.prepareHfChange(editedChannel);
+                if (!hfChange) return;
+            }
+            if (await this.saveSettings(this.currentChannelType, channels, hfChange)) {
                 this.showEditDialog = false;
             }
         });
@@ -1090,7 +1020,7 @@ methods: {
         target.enabled = enabled;
         if (!await this.saveSettings()) target.enabled = previous;
     },
-    async saveSettings(type, channels) {
+    async saveSettings(type, channels, hfChange) {
         if (!this.channelsLoaded || this.savingChannels) return false;
         const settings = {
             telegram: this.telegramSettings,
@@ -1107,17 +1037,22 @@ methods: {
             const response = await fetchWithAuth('/api/manage/sysConfig/upload', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(settings)
+                body: JSON.stringify({ ...settings, hfChange })
             });
-            requireOk(response);
+            if (hfChange) {
+                const saved = await this.readHfResponse(response);
+                channels = saved.huggingface.channels;
+            } else {
+                requireOk(response);
+            }
             if (type) {
                 this.getSettings(type).channels = channels;
-                if (!this.quotaStats && channels.some(channel => channel.quota?.enabled)) this.loadQuotaStats();
+                if (!this.quotaStats && channels.some(channel => this.hasQuota(type, channel))) this.loadQuotaStats();
             }
             this.$message.success(this.$t('sysOthers.settingsSaved'));
             return true;
         } catch (error) {
-            showRequestError(this.$message, error, this.$t('floatingSave.failed'));
+            showRequestError(this.$message, error, error.hfMessage || this.$t('floatingSave.failed'));
             return false;
         } finally {
             this.savingChannels = false;
@@ -1141,49 +1076,10 @@ methods: {
             this.quotaLoading = false;
         }
     },
-    getChannelUsedGB(channel, type = this.currentChannelType) {
+    getChannelUsedMB(channel, type = this.currentChannelType) {
         const key = `${quotaTypes[type]}:${channel.name}`;
         const stats = this.quotaStats[key] ?? this.quotaStats[channel.name];
-        return (stats?.usedMB || 0) / 1024;
-    },
-    // 获取容量百分比
-    getQuotaPercentage(channel, type) {
-        const usedGB = this.getChannelUsedGB(channel, type);
-        const limitGB = channel.quota?.limitGB || 10;
-        const percentage = (usedGB / limitGB) * 100;
-        return Math.min(100, Math.round(percentage * 10) / 10);
-    },
-    // 获取进度条状态
-    getQuotaStatus(channel, type) {
-        const percentage = this.getQuotaPercentage(channel, type);
-        const threshold = channel.quota?.threshold || 95;
-        if (percentage >= threshold) return 'exception';
-        if (percentage >= 80) return 'warning';
-        return 'success';
-    },
-    // 获取容量文本
-    getQuotaText(channel, type) {
-        const usedGB = this.getChannelUsedGB(channel, type);
-        const limitGB = channel.quota?.limitGB || 10;
-        return `${usedGB.toFixed(2)} / ${limitGB} GB`;
-    },
-    // 判断是否超过阈值
-    isQuotaExceeded(channel) {
-        const percentage = this.getQuotaPercentage(channel);
-        const threshold = channel.quota?.threshold || 95;
-        return percentage >= threshold;
-    },
-    // 获取状态文本
-    getQuotaStatusText(channel) {
-        const percentage = this.getQuotaPercentage(channel);
-        const threshold = channel.quota?.threshold || 95;
-        if (percentage >= threshold) {
-            return `⚠️ 已达到容量阈值 (${threshold}%)，渠道写入已暂停`;
-        }
-        if (percentage >= 80) {
-            return `⚡ 容量使用较高，接近阈值`;
-        }
-        return `✓ 容量正常`;
+        return Number(stats?.usedMB || 0);
     },
     async onQuotaEnabledChange(enabled, channel) {
         if (!enabled || !channel.name || this.quotaStats || this.quotaLoading) return;
@@ -1250,7 +1146,7 @@ mounted() {
         this.webdavSettings = data.webdav || { loadBalance: {}, channels: [] };
         // 渠道和上传规则来自同一次读取，保存时各自获取最新配置。
         this.initialRules = { fileFormat: data.fileFormat || null, fileExpiry: data.fileExpiry || null };
-        if (Object.keys(quotaTypes).some(type => this.getChannelList(type).some(channel => channel.quota?.enabled))) {
+        if (Object.keys(quotaTypes).some(type => this.getChannelList(type).some(channel => this.hasQuota(type, channel)))) {
             this.loadQuotaStats();
         }
     });
@@ -1274,15 +1170,20 @@ mounted() {
     gap: 12px;
 }
 
-.inline-help-icon {
+.hf-tags {
+    display: flex;
+    gap: 6px;
+}
+
+:deep(.inline-help-icon) {
     color: var(--el-text-color-secondary);
-    cursor: pointer;
+    cursor: help;
     font-size: 13px;
     margin-left: 6px;
     transition: color 0.2s;
 }
 
-.inline-help-icon:hover {
+:deep(.inline-help-icon:hover) {
     color: var(--el-color-primary);
 }
 
@@ -1404,21 +1305,6 @@ mounted() {
     box-shadow: var(--glass-shadow);
 }
 
-/* 容量迷你进度条 */
-.quota-mini {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--el-border-color-lighter);
-}
-
-.quota-mini :deep(.el-progress) {
-    margin-bottom: 4px;
-}
-
-.quota-text {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-}
 
 /* 空状态提示 */
 .empty-tip {
@@ -1474,56 +1360,16 @@ mounted() {
     margin-top: 8px;
 }
 
-/* 弹窗内容量状态 */
-.quota-status {
-    width: 100%;
-}
-
-.quota-status :deep(.el-progress) {
-    margin-bottom: 8px;
-}
-
-.quota-info {
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-    padding: 8px 12px;
-    background: var(--el-fill-color);
-    border: 1px solid var(--glass-border);
-    border-radius: 6px;
-}
-
-.quota-info.quota-warning {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
-    font-weight: 500;
-}
-
-/* 当前用量标签样式 */
-.quota-label {
-    display: inline-flex;
+.channel-stats-row {
+    display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.refresh-btn {
-    padding: 0 !important;
-    margin: 0 !important;
-    height: auto !important;
-    min-height: auto !important;
-    vertical-align: middle;
-}
-
-.refresh-btn .fa-spin {
-    animation: fa-spin 1s linear infinite;
-}
-
-@keyframes fa-spin {
-    0% {
-        transform: rotate(0deg);
-    }
-    100% {
-        transform: rotate(360deg);
-    }
+.channel-stats-row .el-link {
+    min-width: 0;
+    color: var(--primary-color-accent);
 }
 
 /* 移动端适配 */
@@ -1582,7 +1428,20 @@ mounted() {
 
 @media (max-width: 768px) {
     :deep(.channel-dialog) {
+        --segment-padding: 4px;
         width: 90vw !important;
+    }
+
+    :deep(.detail-dialog) {
+        padding-inline: 0;
+    }
+
+    :deep(.channel-details .el-descriptions__label) {
+        width: 40%;
+    }
+
+    :deep(.channel-details .el-descriptions__cell) {
+        padding-inline: 8px !important;
     }
 }
 </style>

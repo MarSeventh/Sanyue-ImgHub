@@ -74,32 +74,18 @@
                     variant="breadcrumb"
                     @click="handleSelectPage"
                 />
-                <div
-                    class="breadcrumb-view-toggle"
-                    :class="{ 'is-list': viewMode === 'list' }"
-                    role="group"
-                >
-                    <button
-                        class="breadcrumb-view-button"
-                        :class="{ 'is-active': viewMode === 'card' }"
-                        type="button"
-                        :title="$t('dashboard.cardView')"
-                        :aria-pressed="viewMode === 'card'"
-                        @click="setViewMode('card')"
-                    >
-                        <font-awesome-icon icon="th-large" class="breadcrumb-view-icon"></font-awesome-icon>
-                    </button>
-                    <button
-                        class="breadcrumb-view-button"
-                        :class="{ 'is-active': viewMode === 'list' }"
-                        type="button"
-                        :title="$t('dashboard.listView')"
-                        :aria-pressed="viewMode === 'list'"
-                        @click="setViewMode('list')"
-                    >
-                        <font-awesome-icon icon="list" class="breadcrumb-view-icon"></font-awesome-icon>
-                    </button>
-                </div>
+                <el-segmented :model-value="viewMode" class="breadcrumb-view-toggle"
+                    :aria-label="$t('uploadHistory.switchView')" @change="setViewMode"
+                    :options="[
+                        { value: 'card', label: $t('dashboard.cardView'), icon: 'th-large' },
+                        { value: 'list', label: $t('dashboard.listView'), icon: 'list' }
+                    ]">
+                    <template #default="{ item }">
+                        <span :title="item.label" role="img" :aria-label="item.label">
+                            <font-awesome-icon :icon="item.icon" class="breadcrumb-view-icon"/>
+                        </span>
+                    </template>
+                </el-segmented>
                 <el-dropdown
                     trigger="click"
                     class="breadcrumb-sort-dropdown"
@@ -139,10 +125,12 @@
                     <template #dropdown>
                         <el-dropdown-menu class="sort-dropdown-menu">
                             <div class="sort-order-wrapper">
-                                <el-radio-group v-model="sortOrder" size="small" @change="setSortOrder">
-                                    <el-radio-button label="asc">{{ $t('dashboard.sortAsc') }}</el-radio-button>
-                                    <el-radio-button label="desc">{{ $t('dashboard.sortDesc') }}</el-radio-button>
-                                </el-radio-group>
+                                <el-segmented :model-value="sortOrder" size="small" block
+                                    :aria-label="$t('dashboard.sortOrder')" @change="setSortOrder"
+                                    :options="[
+                                        { value: 'asc', label: $t('dashboard.sortAsc') },
+                                        { value: 'desc', label: $t('dashboard.sortDesc') }
+                                    ]"/>
                             </div>
 
                             <el-divider class="sort-divider" />
@@ -2171,69 +2159,13 @@ beforeUnmount() {
 }
 
 .breadcrumb-view-toggle {
-    position: relative;
-    height: 32px;
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--glass-border);
-    border-radius: 10px;
-    background: var(--glass-bg);
-    box-shadow: none;
-    overflow: hidden;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
+    flex: 0 0 64px;
+    --segment-padding: 0;
 }
 
-.breadcrumb-view-toggle:hover {
-    border-color: var(--glass-border-hover);
-}
-
-.breadcrumb-view-toggle::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 28px;
-    height: 26px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
-    transform: translateX(0);
-    transition: transform var(--highlight-transition);
-    pointer-events: none;
-}
-
-.breadcrumb-view-toggle.is-list::before {
-    transform: translateX(30px);
-}
-
-.breadcrumb-view-button {
-    position: relative;
-    z-index: 1;
-    width: 28px;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
+.breadcrumb-view-toggle span {
+    display: flex;
     justify-content: center;
-    padding: 0;
-    border: none;
-    border-radius: 5px;
-    color: var(--el-text-color-secondary);
-    background: transparent;
-    cursor: pointer;
-    transition: color var(--highlight-transition);
-}
-
-.breadcrumb-view-button:hover {
-    color: var(--primary-color-accent);
-}
-
-.breadcrumb-view-button.is-active {
-    color: var(--primary-color-accent);
-    background: transparent;
-    box-shadow: none;
 }
 
 .breadcrumb-view-icon {
@@ -2301,22 +2233,8 @@ beforeUnmount() {
         margin-bottom: 2px;
     }
     .breadcrumb-view-toggle {
-        height: 28px;
-        padding: 2px;
-        border-radius: 8px;
-    }
-    .breadcrumb-view-toggle::before {
-        width: 24px;
-        height: 22px;
-        border-radius: 6px;
-    }
-    .breadcrumb-view-toggle.is-list::before {
-        transform: translateX(26px);
-    }
-    .breadcrumb-view-button {
-        width: 24px;
-        height: 22px;
-        border-radius: 6px;
+        flex-basis: 56px;
+        --segment-height: 28px;
     }
     .breadcrumb-view-icon {
         width: 12px;
