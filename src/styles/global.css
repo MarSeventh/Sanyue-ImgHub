@@ -1179,13 +1179,14 @@ html.dark .el-switch__label:not(.is-active) {
 }
 
 .el-segmented .el-segmented__item-label {
+    line-height: 1.5;
     font-weight: 500;
     transition: color var(--highlight-transition);
 }
 
 .el-segmented .el-segmented__item-selected {
     border-radius: var(--el-border-radius-small);
-    transition: transform 200ms cubic-bezier(.2, .7, .2, 1);
+    transition: none;
 }
 
 .el-segmented .el-segmented__item-selected.is-focus-visible::before {
@@ -1196,9 +1197,10 @@ html.dark .el-switch__label:not(.is-active) {
     color: var(--el-text-color-primary);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .el-segmented .el-segmented__item-selected {
-        transition: none;
+/* 弹窗和下拉菜单打开时需要重新定位滑块，只在操作选项时启用滑动。 */
+@media (prefers-reduced-motion: no-preference) {
+    .el-segmented:focus-within .el-segmented__item-selected {
+        transition: transform 200ms cubic-bezier(.2, .7, .2, 1);
     }
 }
 
