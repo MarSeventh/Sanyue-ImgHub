@@ -784,7 +784,7 @@
     "hfOutdated": "可见性与渠道设置不一致，点击刷新同步",
     "hfMissing": "不存在或无权访问",
     "hfUsage": "存储用量",
-    "hfMainSize": "当前文件总大小",
+    "hfMainSize": "文件总大小",
     "hfMainSizeTip": "main 分支当前文件按路径累加的总大小。存储用量按实际存储对象统计并包含历史版本，重复内容可能只计一次，两者可能不同",
     "hfMaintenance": "仓库维护",
     "hfCleanup": "清理历史记录",
