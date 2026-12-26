@@ -329,6 +329,7 @@ export default {
       rootDir: '',
       currentPath: '',
       totalCount: 0,
+      fileCount: 0,
       loading: false,
       error: null,
       canRetry: true,
@@ -395,7 +396,7 @@ export default {
       return this.files.filter(f => !f.isFolder);
     },
     totalPages() {
-      return Math.ceil(this.totalCount / this.pageSize);
+      return Math.ceil(this.fileCount / this.pageSize);
     },
     displayCurrentPage() {
       // 基于滚动位置计算当前页码
@@ -491,7 +492,7 @@ export default {
       const pageMatch = input.match(/^#(\d+)$/);
       if (pageMatch) {
         const page = parseInt(pageMatch[1], 10);
-        const maxPage = Math.ceil(this.totalCount / this.pageSize);
+        const maxPage = this.totalPages;
         const targetPage = Math.min(Math.max(1, page), maxPage || 1);
         this.currentStartIndex = (targetPage - 1) * this.pageSize;
         this.searchKeyword = '';
@@ -700,6 +701,14 @@ export default {
       this.observeLoadTrigger();
     },
 
+    // 头部显示目录总数，翻页只计算当前列表可加载的文件。
+    updatePagination(data) {
+      this.totalCount = data.totalCount;
+      this.fileCount = data.fileCount ?? data.totalCount;
+      this.hasMore = data.files.length === this.pageSize &&
+        this.currentStartIndex + this.mediaFiles.length < this.fileCount;
+    },
+
     async loadFiles() {
       this.loading = true;
       this.error = null;
@@ -733,8 +742,7 @@ export default {
         files.forEach(f => this.assignToColumn(f));
         
         this.files = [...dirs, ...files];
-        this.totalCount = res.data.totalCount || this.files.length;
-        this.hasMore = (this.currentStartIndex + this.mediaFiles.length) < this.totalCount;
+        this.updatePagination(res.data);
       } catch (err) {
         if (err.response?.status === 403) {
           const msg = err.response?.data?.error || '';
@@ -776,7 +784,7 @@ export default {
         
         moreFiles.forEach(f => this.assignToColumn(f));
         this.files.push(...moreFiles);
-        this.hasMore = (this.currentStartIndex + this.mediaFiles.length) < this.totalCount;
+        this.updatePagination(res.data);
       } catch (err) {
         console.error('加载更多失败', err);
       } finally {
