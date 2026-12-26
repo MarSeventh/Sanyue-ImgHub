@@ -15,6 +15,60 @@ afterEach(() => {
 });
 
 describe('dashboard folder and batch operations', () => {
+    it('keeps one sync toast and preserves selection until the fresh page arrives', async () => {
+        vi.useFakeTimers();
+        const handle = { close: vi.fn() };
+        const vm = {
+            ...Dashboard.methods,
+            $t: key => key,
+            $message: vi.fn(() => handle),
+            currentPath: 'album/', searchKeywords: 'pic', searchIncludeTags: 'test',
+            tableData: [], currentPage: 2, totalPages: 2,
+        };
+        const first = { files: [{ name: 'pic' }], isIndexedResponse: true, indexSyncing: true };
+        fetchWithAuth.mockResolvedValueOnce(Response.json(first))
+            .mockResolvedValueOnce(Response.json({ indexSyncing: true }))
+            .mockResolvedValueOnce(Response.json({ files: [{ name: 'new' }, { name: 'pic' }], isIndexedResponse: true }));
+        await vm.refreshFileList({ fast: true });
+        expect(vm.loading).toBe(false);
+        vm.tableData[0].selected = true;
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(vm.tableData[0].selected).toBe(true);
+        expect(vm.$message.mock.calls[0][0].message().props.state.label).toBe('dashboard.indexSyncing');
+        expect(handle.close).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(6000);
+        expect(vm.tableData.map(item => [item.name, item.selected])).toEqual([['new', false], ['pic', true]]);
+        expect(vm.currentPage).toBe(2);
+        expect(vm.$message).toHaveBeenCalledOnce();
+        expect(handle.close).toHaveBeenCalledOnce();
+        expect(fetchWithAuth.mock.calls.map(([url]) => new URL(url, 'https://test').searchParams.get('fast')))
+            .toEqual(['true', 'sync', 'sync']);
+        expect(fetchWithAuth.mock.calls.every(([url]) => url.includes('dir=album%2F') && url.includes('includeTags=test'))).toBe(true);
+    });
+
+    it('cancels a pending index refresh on navigation and ignores a late response', async () => {
+        vi.useFakeTimers();
+        const vm = {
+            ...Dashboard.methods, $t: key => key, $message: vi.fn(() => ({ close: vi.fn() })),
+            currentPath: '', tableData: [],
+        };
+        const pending = Promise.withResolvers();
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ files: [], indexSyncing: true, isIndexedResponse: true }))
+            .mockReturnValueOnce(pending.promise)
+            .mockResolvedValueOnce(Response.json({ files: [{ name: 'other/a' }], isIndexedResponse: true }));
+        await vm.refreshFileList({ fast: true });
+        await vi.advanceTimersByTimeAsync(4000);
+        vm.currentPath = 'other/';
+        await vm.refreshFileList();
+        expect(fetchWithAuth.mock.calls[1][1].signal.aborted).toBe(true);
+        expect(fetchWithAuth.mock.calls[2][0]).not.toContain('fast=');
+        pending.resolve(Response.json({ files: [{ name: 'old' }], isIndexedResponse: true }));
+        await vi.advanceTimersByTimeAsync(60000);
+        await vm.fetchFileList();
+        expect(vm.tableData.map(item => item.name)).toEqual(['other/a']);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(3);
+    });
+
     it('continues a nested move and retries only failed files in their intended destination', async () => {
         const toast = { close: vi.fn() };
         const vm = {

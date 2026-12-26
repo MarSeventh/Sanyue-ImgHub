@@ -325,7 +325,7 @@
                     <el-button
                         v-if="currentPage === Math.ceil(filteredTableData.length / pageSize)" 
                         type="primary" 
-                        @click="loadMoreData" 
+                        @click="loadMoreData()"
                         :loading="loading" 
                         class="load-more">
                         {{ $t('dashboard.loadMore') }}
@@ -635,6 +635,7 @@ data() {
         moveItems: [],
         operationController: null,
         refreshController: null,
+        syncController: null,
         pageController: new AbortController(),
         isBatchMove: false, // 是否为批量移动
         fileTouch: null
@@ -1003,7 +1004,7 @@ methods: {
         }
         if (this.hasSearchOrFilter) {
             this.currentPage = 1;
-            return this.refreshFileList();
+            return this.refreshFileList({ fast: true });
         }
     },
     handleSearch() {
@@ -1050,13 +1051,13 @@ methods: {
             this.searchExcludeTags = '';
         }
 
-        this.refreshFileList();
+        this.refreshFileList({ fast: true });
     },
     // 处理筛选变化（来自 FilterDropdown 组件）
     handleFilterChange({ type, filters }) {
         this.filters = filters;
         this.currentPage = 1; // 重置到第一页
-        this.refreshFileList();
+        this.refreshFileList({ fast: true });
     },
     // 清除所有筛选条件
     clearFilters() {
@@ -1068,7 +1069,7 @@ methods: {
             channelName: []
         };
         this.currentPage = 1;
-        this.refreshFileList();
+        this.refreshFileList({ fast: true });
     },
     // 从 API 获取所有渠道名称
     async extractChannelNames() {
@@ -1222,6 +1223,7 @@ methods: {
     async performFileOperation(action, items, dist) {
         if (!items.length || this.pageController.signal.aborted || this.operationInProgress()) return;
         const controller = new AbortController();
+        this.syncController?.abort();
         this.operationController = controller;
         const moving = action === 'move';
         const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
@@ -1251,9 +1253,7 @@ methods: {
         }
         // 操作期间用户可能已选中其他文件。
         items.forEach(item => { item.selected = false; });
-        if (await this.refreshFileList({ preserveSelection: true })) {
-            this.currentPage = Math.max(1, Math.min(this.currentPage, Math.ceil(this.filteredTableData.length / this.pageSize)));
-        }
+        await this.refreshFileList({ preserveSelection: true });
     },
     fileOperationReport(action, result, summary) {
         const { failed, interrupted, missing, indexPending, cleanupPending } = result;
@@ -1344,27 +1344,9 @@ methods: {
             this.$message.error(this.$t('dashboard.copyFailed'));
         }
     },
-    async loadMoreData() {
-        this.loading = true;
-
-        try {
-            // 传递标签参数和筛选参数到后端
-            await fileManager.loadMoreFiles(
-                this.currentPath, 
-                this.searchKeywords,
-                this.searchIncludeTags,
-                this.searchExcludeTags,
-                60,
-                this.filters,
-                this.recursiveSearchResults
-            );
-            // 获取新的文件列表后
-            await this.fetchFileList({ preserveSelection: true });
-        } catch (error) {
-            showRequestError(this.$message, error, this.$t('dashboard.loadMoreFailed'));
-        } finally {
-            this.loading = false;
-        }
+    loadMoreData(count = 60) {
+        if (this.loading) return false;
+        return this.refreshFileList({ preserveSelection: true, appendCount: count });
     },
     updateStats(num, init = false) {
         if (init) {
@@ -1735,37 +1717,9 @@ methods: {
     },
     // 加载数据直到指定页
     async loadMoreDataUntilPage(targetPage) {
-        this.loading = true;
-        try {
-            // 计算目标页需要的文件数量（不包含文件夹）
-            // 目标页最后一个项目的索引 = targetPage * pageSize
-            // 需要的文件数 = 目标索引 - 已有文件夹数量
-            const targetIndex = targetPage * this.pageSize;
-            const currentFolderCount = this.filteredTableData.filter(item => item.isFolder).length;
-            const currentFileCount = this.filteredTableData.filter(item => !item.isFolder).length;
-            
-            // 需要加载的文件数量 = 目标位置需要的文件数 - 当前已加载的文件数
-            const neededFileCount = Math.max(0, targetIndex - currentFolderCount - currentFileCount);
-            
-            if (neededFileCount > 0) {
-                await fileManager.loadMoreFiles(
-                    this.currentPath,
-                    this.searchKeywords,
-                    this.searchIncludeTags,
-                    this.searchExcludeTags,
-                    neededFileCount,
-                    this.filters,
-                    this.recursiveSearchResults
-                );
-                await this.fetchFileList({ preserveSelection: true });
-            }
-
-            this.currentPage = Math.min(targetPage, this.totalPages);
-        } catch (error) {
-            showRequestError(this.$message, error, this.$t('dashboard.loadDataFailed'));
-        } finally {
-            this.loading = false;
-        }
+        const needed = targetPage * this.pageSize - this.filteredTableData.length;
+        if (needed > 0 && !await this.loadMoreData(needed)) return;
+        this.currentPage = Math.min(targetPage, this.totalPages);
     },
     // 判断是否为文件夹
     isFolder(item) {
@@ -1880,7 +1834,7 @@ methods: {
         // 确保路径末尾有 '/'
         this.currentPath = folderPath + (folderPath.endsWith('/') ? '' : '/');
         // 刷新文件列表，到指定currentPath下
-        this.refreshFileList();
+        this.refreshFileList({ fast: true });
     },
     
     // 导航到指定文件夹
@@ -1889,87 +1843,103 @@ methods: {
         // 确保空路径时不添加 '/'
         this.currentPath = path ? (path + (path.endsWith('/') ? '' : '/')) : '';
         // 刷新文件列表，到指定currentPath下
-        this.refreshFileList();
+        this.refreshFileList({ fast: true });
     },
     
-    // 获取文件列表
-    async fetchFileList({ preserveSelection = false } = {}) {
-        this.loading = true;
-        try {
-            // 从本地存储获取数据
-            const data = fileManager.getLocalFileList();
-
-            // 追加分页数据时保留当前选择，用类型和路径区分文件与文件夹。
-            const selectedKeys = new Set(preserveSelection
-                ? this.tableData.filter(item => item.selected)
-                    .map(item => `${item.isFolder ? 'folder' : 'file'}:${item.name}`)
-                : []);
-            
-            // 解析返回的数据
-            const folders = new Set(this.recursiveSearchResults ? [] : data.directories || []);
-            const files = data.files || [];
-
-            // 处理文件夹数据
-            const folderItems = Array.from(folders).map(folder => ({
-                name: folder,
-                isFolder: true,
-                selected: selectedKeys.has(`folder:${folder}`),
-                metadata: { FileName: folder.split('/').pop() }
-            }));
-
-            // 处理文件数据
-            const fileItems = files.map(file => ({
-                name: file.name,
-                isFolder: false,
-                selected: selectedKeys.has(`file:${file.name}`),
-                metadata: file.metadata
-            }));
-
-            // 更新表格数据
-            this.tableData = [...folderItems, ...fileItems];
-
-            // 更新统计信息
-            this.updateStats(data.totalCount, true);
-            
-            // 更新直接文件和文件夹数量
-            this.directFileCount = data.directFileCount || 0;
-            this.directFolderCount = data.directFolderCount || 0;
-
-        } catch (error) {
-            console.error('Error fetching file list:', error);
-            this.$message.error(this.$t('dashboard.fetchFileListFailed'));
-        } finally {
-            this.loading = false;
-        }
+    fileListQuery() {
+        return {
+            dir: this.currentPath,
+            search: this.searchKeywords,
+            includeTags: this.searchIncludeTags,
+            excludeTags: this.searchExcludeTags,
+            filters: this.filters,
+            recursive: this.recursiveSearchResults,
+        };
     },
-    // 刷新文件列表
-    async refreshFileList({ preserveSelection = false } = {}) {
+    // 复用选中项，避免同步或翻页时改变跨页选择的顺序。文件和同名目录分别匹配。
+    fetchFileList({ preserveSelection = false } = {}) {
+        const data = fileManager.getLocalFileList();
+        const selected = new Map();
+        if (preserveSelection) {
+            for (const item of this.tableData) {
+                if (item.selected) selected.set(`${item.isFolder}:${item.name}`, item);
+            }
+        }
+        const row = (name, isFolder, metadata) => {
+            const item = selected.get(`${isFolder}:${name}`);
+            if (!item) return { name, isFolder, metadata, selected: false };
+            item.metadata = metadata;
+            return item;
+        };
+        const folders = this.recursiveSearchResults ? [] : Array.from(new Set(data.directories));
+        this.tableData = [
+            ...folders.map(name => row(name, true, { FileName: name.split('/').pop() })),
+            ...data.files.map(file => row(file.name, false, file.metadata)),
+        ];
+        this.updateStats(data.totalCount, true);
+        this.directFileCount = data.directFileCount || 0;
+        this.directFolderCount = data.directFolderCount || 0;
+        this.currentPage = Math.min(this.currentPage, this.totalPages);
+    },
+    // 同步期间继续展示快照。长时间仍有积压时，最后一次直接查询文件记录。
+    syncFileList(query) {
+        const controller = new AbortController();
+        const { signal } = controller;
+        this.syncController = controller;
+        startTask(this.$message, this.$t('dashboard.indexSyncing'), signal);
+        const delays = [4000, 6000, 10000, 15000, 15000];
+        let timer;
+        const check = async () => {
+            timer = setTimeout(() => {
+                controller.abort();
+                this.$message.error(this.$t('dashboard.refreshFailed'));
+            }, 60_000);
+            try {
+                const page = await fileManager.requestPage({ ...query, signal, fast: delays.length ? 'sync' : false });
+                if (signal.aborted) return;
+                clearTimeout(timer);
+                if (!page) {
+                    timer = setTimeout(check, delays.shift());
+                    return;
+                }
+                fileManager.updateFileListCache(page);
+                this.fetchFileList({ preserveSelection: true });
+            } catch (error) {
+                if (!signal.aborted) showRequestError(this.$message, error, this.$t('dashboard.refreshFailed'));
+            }
+            controller.abort();
+        };
+        signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            this.syncController = null;
+        }, { once: true });
+        timer = setTimeout(check, delays.shift());
+    },
+    // 用户主动刷新和文件操作后的刷新始终读取最新记录。
+    async refreshFileList({ preserveSelection = false, fast = false, appendCount } = {}) {
+        this.syncController?.abort();
         this.refreshController?.abort();
         const controller = new AbortController();
         this.refreshController = controller;
         const timer = setTimeout(() => controller.abort(), 60_000);
-        this.refreshLoading = true;
+        const query = this.fileListQuery();
+        const errorMessage = this.$t(appendCount ? 'dashboard.loadMoreFailed' : 'dashboard.refreshFailed');
+        this.refreshLoading = !appendCount;
         this.loading = true;
         try {
-            // 传递标签参数和筛选参数到后端
-            const success = await fileManager.refreshFileList(
-                this.currentPath, 
-                this.searchKeywords,
-                this.searchIncludeTags,
-                this.searchExcludeTags,
-                this.filters,
-                this.recursiveSearchResults,
-                controller.signal
-            );
+            const success = appendCount
+                ? await fileManager.loadMoreFiles({ ...query, signal: controller.signal, count: appendCount })
+                : await fileManager.refreshFileList({ ...query, signal: controller.signal, fast });
             if (this.refreshController !== controller) return false;
             if (!success) {
-                this.$message.error(this.$t('dashboard.refreshFailed'));
+                this.$message.error(errorMessage);
                 return false;
             }
-            await this.fetchFileList({ preserveSelection });
+            this.fetchFileList({ preserveSelection });
+            if (fileManager.getMutableFileList().indexSyncing) this.syncFileList(query);
             return true;
         } catch (error) {
-            showRequestError(this.$message, error, this.$t('dashboard.refreshFailed'));
+            if (this.refreshController === controller) showRequestError(this.$message, error, errorMessage);
             return false;
         } finally {
             clearTimeout(timer);
@@ -1978,20 +1948,6 @@ methods: {
                 this.refreshLoading = false;
                 this.loading = false;
             }
-        }
-    },
-    // 刷新本地文件列表
-    async refreshLocalFileList() {
-        this.refreshLoading = true;
-        this.loading = true;
-        try {
-            await this.fetchFileList();
-        } catch (error) {
-            console.error('Error refreshing local file list:', error);
-            this.$message.error(this.$t('dashboard.refreshFailed'));
-        } finally {
-            this.refreshLoading = false;
-            this.loading = false;
         }
     },
     // Tag management methods
@@ -2082,7 +2038,7 @@ mounted() {
     // 路由守卫已通过 /api/auth/sessionCheck 验证认证状态
     this.showLogoutButton = this.$store.state.adminLoggedIn;
     // 首次加载时刷新文件列表
-    this.refreshFileList().then(success => {
+    this.refreshFileList({ fast: true }).then(success => {
         if (success) this.extractChannelNames();
     });
 
@@ -2098,6 +2054,7 @@ mounted() {
 },
 beforeUnmount() {
     this.pageController.abort();
+    this.syncController?.abort();
     this.refreshController?.abort();
     this.refreshController = null;
     if (this.operationController) {
