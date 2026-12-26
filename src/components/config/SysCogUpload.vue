@@ -374,12 +374,23 @@
                         </template>
                         <span v-else>{{ hf.loading || hf.failed ? '—' : $t('sysUpload.hfMissing') }}</span>
                     </el-descriptions-item>
-                    <el-descriptions-item :label="$t('sysUpload.hfUsage')">{{ formatStorageSize(hf.info?.usedStorage) }}</el-descriptions-item>
-                    <el-descriptions-item v-if="!isBucket" :label="$t('sysUpload.hfMainSize')">
+                    <el-descriptions-item>
+                        <template #label>
+                            {{ $t('sysUpload.hfUsage') }}
+                            <el-tooltip :content="$t('sysUpload.hfUsageTip')" placement="top">
+                                <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
+                            </el-tooltip>
+                        </template>
+                        {{ formatStorageSize(hf.info?.usedStorage) }}
+                    </el-descriptions-item>
+                    <el-descriptions-item v-if="!isBucket">
+                        <template #label>
+                            {{ $t('sysUpload.hfMainSize') }}
+                            <el-tooltip :content="$t('sysUpload.hfMainSizeTip')" placement="top">
+                                <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
+                            </el-tooltip>
+                        </template>
                         {{ formatStorageSize(hf.info?.mainSize) }}
-                        <el-tooltip :content="$t('sysUpload.hfMainSizeTip')" placement="top">
-                            <font-awesome-icon icon="question-circle" class="inline-help-icon"/>
-                        </el-tooltip>
                     </el-descriptions-item>
                     <el-descriptions-item v-if="!isBucket" :label="$t('sysUpload.hfMaintenance')">
                         <el-button type="danger" plain size="small" :loading="hf.clearing" :disabled="!hf.info || hf.loading || hf.failed" @click="clearHfHistory">
