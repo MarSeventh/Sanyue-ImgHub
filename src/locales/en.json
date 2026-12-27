@@ -1292,7 +1292,7 @@
     "cleanup": "Cleanup",
     "cleanupWorker": "Workers: automatic cleanup runs every 30 minutes by default",
     "cleanupNode": "Node.js / Docker: automatic cleanup runs every 30 minutes by default",
-    "cleanupEdgeOne": "EdgeOne Makers runs automatic cleanup daily",
+    "cleanupEdgeOne": "EdgeOne Makers runs automatic cleanup daily at 02:00 UTC by default",
     "cleanupPages": "Pages: opening file management triggers cleanup while file expiry is enabled",
     "cleanupGrace": "Files are deleted by the next cleanup run at least {minutes} minutes after expiry",
     "pending": "Expired, awaiting cleanup: {count}",
