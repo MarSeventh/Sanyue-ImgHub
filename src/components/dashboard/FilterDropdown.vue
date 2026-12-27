@@ -15,7 +15,7 @@
                             <el-checkbox
                                 v-for="option in accessStatusOptions"
                                 :key="'accessStatus-' + option.value"
-                                :label="option.value">
+                                :value="option.value">
                                 {{ option.label }}
                             </el-checkbox>
                         </el-checkbox-group>
@@ -29,7 +29,7 @@
                             <el-checkbox
                                 v-for="option in listTypeOptions"
                                 :key="'listType-' + option.value"
-                                :label="option.value">
+                                :value="option.value">
                                 {{ option.label }}
                             </el-checkbox>
                         </el-checkbox-group>
@@ -43,7 +43,7 @@
                             <el-checkbox 
                                 v-for="option in labelOptions" 
                                 :key="'label-' + option.value"
-                                :label="option.value">
+                                :value="option.value">
                                 {{ option.label }}
                             </el-checkbox>
                         </el-checkbox-group>
@@ -57,7 +57,7 @@
                             <el-checkbox 
                                 v-for="option in fileTypeOptions" 
                                 :key="'fileType-' + option.value"
-                                :label="option.value">
+                                :value="option.value">
                                 {{ option.label }}
                             </el-checkbox>
                         </el-checkbox-group>
@@ -71,7 +71,7 @@
                             <el-checkbox 
                                 v-for="option in channelOptions" 
                                 :key="'channel-' + option.value"
-                                :label="option.value">
+                                :value="option.value">
                                 {{ option.label }}
                             </el-checkbox>
                         </el-checkbox-group>
@@ -88,7 +88,7 @@
                                 <el-checkbox
                                     v-for="option in group.channels"
                                     :key="'channelName-' + option.type + '-' + option.name"
-                                    :label="option.type + ':' + option.name">
+                                    :value="option.type + ':' + option.name">
                                     {{ option.name }}
                                 </el-checkbox>
                             </template>

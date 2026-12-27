@@ -372,19 +372,19 @@
                 </div>
                 <div class="section-content">
                     <el-radio-group v-model="defaultUrlFormat" class="radio-card-group grid-2x2">
-                        <el-radio label="originUrl" class="radio-card">
+                        <el-radio value="originUrl" class="radio-card">
                             <font-awesome-icon icon="link" class="radio-icon"/>
                             <span>{{ $t('settings.rawLink') }}</span>
                         </el-radio>
-                        <el-radio label="mdUrl" class="radio-card">
+                        <el-radio value="mdUrl" class="radio-card">
                             <font-awesome-icon icon="code" class="radio-icon"/>
                             <span>Markdown</span>
                         </el-radio>
-                        <el-radio label="htmlUrl" class="radio-card">
+                        <el-radio value="htmlUrl" class="radio-card">
                             <font-awesome-icon icon="code-branch" class="radio-icon"/>
                             <span>HTML</span>
                         </el-radio>
-                        <el-radio label="bbUrl" class="radio-card">
+                        <el-radio value="bbUrl" class="radio-card">
                             <font-awesome-icon icon="quote-right" class="radio-icon"/>
                             <span>BBCode</span>
                         </el-radio>
@@ -406,7 +406,7 @@
                     <div v-for="group in linkContentGroups" :key="group.key" class="link-content-setting">
                         <span class="setting-label">{{ group.label }}</span>
                         <el-radio-group v-model="defaultUrlContents[group.key]" class="link-content-options">
-                            <el-radio v-for="content in group.contents" :key="content" :label="content">
+                            <el-radio v-for="content in group.contents" :key="content" :value="content">
                                 {{ $t(linkContentLabels[content]) }}
                             </el-radio>
                         </el-radio-group>

@@ -17,7 +17,7 @@
                             ]"/>
                     </div>
                     <el-radio-group :model-value="uploadChannel" @update:model-value="$emit('update:uploadChannel', $event)" class="radio-card-group compact">
-                        <el-radio v-for="channel in visibleChannelOptions" :key="channel.value" :label="channel.value" class="radio-card">
+                        <el-radio v-for="channel in visibleChannelOptions" :key="channel.value" :value="channel.value" class="radio-card">
                             <ChannelIcon :type="channel.value" class="channel-icon"/>
                             <span>{{ channel.label }}</span>
                         </el-radio>
@@ -65,19 +65,19 @@
             </div>
             <div class="section-content">
                 <el-radio-group :model-value="uploadNameType" @update:model-value="$emit('update:uploadNameType', $event)" class="radio-card-group grid-2x2">
-                    <el-radio label="default" class="radio-card">
+                    <el-radio value="default" class="radio-card">
                         <font-awesome-icon icon="cog" class="radio-icon"/>
                         <span>{{ $t('uploadSettings.namingDefault') }}</span>
                     </el-radio>
-                    <el-radio label="index" class="radio-card">
+                    <el-radio value="index" class="radio-card">
                         <font-awesome-icon icon="hashtag" class="radio-icon"/>
                         <span>{{ $t('uploadSettings.namingIndex') }}</span>
                     </el-radio>
-                    <el-radio label="origin" class="radio-card">
+                    <el-radio value="origin" class="radio-card">
                         <font-awesome-icon icon="file-signature" class="radio-icon"/>
                         <span>{{ $t('uploadSettings.namingOrigin') }}</span>
                     </el-radio>
-                    <el-radio label="short" class="radio-card">
+                    <el-radio value="short" class="radio-card">
                         <font-awesome-icon icon="compress-alt" class="radio-icon"/>
                         <span>{{ $t('uploadSettings.namingShort') }}</span>
                     </el-radio>

@@ -784,8 +784,9 @@ html.dark .ai-settings .el-button--primary.is-link:not(.is-disabled) {
     background: rgba(255, 255, 255, .16);
     color: var(--el-text-color-primary);
 }
-.el-message.el-message-fade-enter-from,
-.el-message.el-message-fade-leave-to { transform: translateY(-6px); }
+/* 保留 Element Plus 的水平居中位移，进出场只改变纵向位置。 */
+.el-message.is-center.el-message-fade-enter-from,
+.el-message.is-center.el-message-fade-leave-to { transform: translate(-50%, -6px); }
 
 @media (max-width: 768px) {
     .el-message:not(.task-toast),

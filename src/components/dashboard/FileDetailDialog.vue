@@ -57,7 +57,7 @@
                         <el-option v-for="content in availableContents" :key="content" :value="content" :label="contentLabel(content)" />
                     </el-select>
                     <el-radio-group v-else v-model="selectedContent" :aria-label="$t('settings.linkContent')">
-                        <el-radio v-for="content in availableContents" :key="content" :label="content">
+                        <el-radio v-for="content in availableContents" :key="content" :value="content">
                             {{ contentLabel(content) }}
                         </el-radio>
                     </el-radio-group>

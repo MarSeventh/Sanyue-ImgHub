@@ -369,10 +369,10 @@
                 </el-form-item>
                 <el-form-item :label="$t('sysSecurity.permissionsLabel')" prop="permissions">
                     <el-checkbox-group v-model="newToken.permissions">
-                        <el-checkbox label="upload">{{ $t('sysSecurity.permUpload') }}</el-checkbox>
-                        <el-checkbox label="delete">{{ $t('sysSecurity.permDelete') }}</el-checkbox>
-                        <el-checkbox label="list">{{ $t('sysSecurity.permList') }}</el-checkbox>
-                        <el-checkbox label="manage">{{ $t('sysSecurity.permManage') }}</el-checkbox>
+                        <el-checkbox value="upload">{{ $t('sysSecurity.permUpload') }}</el-checkbox>
+                        <el-checkbox value="delete">{{ $t('sysSecurity.permDelete') }}</el-checkbox>
+                        <el-checkbox value="list">{{ $t('sysSecurity.permList') }}</el-checkbox>
+                        <el-checkbox value="manage">{{ $t('sysSecurity.permManage') }}</el-checkbox>
                     </el-checkbox-group>
                 </el-form-item>
                 <el-form-item :label="$t('sysSecurity.neverExpire')">
@@ -406,10 +406,10 @@
                 </el-form-item>
                 <el-form-item :label="$t('sysSecurity.permissionsLabel')" prop="permissions">
                     <el-checkbox-group v-model="editingToken.permissions">
-                        <el-checkbox label="upload">{{ $t('sysSecurity.permUpload') }}</el-checkbox>
-                        <el-checkbox label="delete">{{ $t('sysSecurity.permDelete') }}</el-checkbox>
-                        <el-checkbox label="list">{{ $t('sysSecurity.permList') }}</el-checkbox>
-                        <el-checkbox label="manage">{{ $t('sysSecurity.permManage') }}</el-checkbox>
+                        <el-checkbox value="upload">{{ $t('sysSecurity.permUpload') }}</el-checkbox>
+                        <el-checkbox value="delete">{{ $t('sysSecurity.permDelete') }}</el-checkbox>
+                        <el-checkbox value="list">{{ $t('sysSecurity.permList') }}</el-checkbox>
+                        <el-checkbox value="manage">{{ $t('sysSecurity.permManage') }}</el-checkbox>
                     </el-checkbox-group>
                 </el-form-item>
                 <el-form-item :label="$t('sysSecurity.neverExpire')">
