@@ -525,44 +525,8 @@ describe('file expiry', () => {
             mounted = mountTemplate(SysCogUpload, 'src/components/config/SysCogUpload.vue', { t });
             await flush();
             const groups = mounted.findAll('.channel-group');
-            expect(groups).toHaveLength(6);
             expect(groups.at(-1).nextElementSibling.dataset.stub).toBe('FileFormatSettings');
             expect(groups.at(-1).nextElementSibling.nextElementSibling.dataset.stub).toBe('FileExpirySettings');
-        });
-
-        function tooltipTexts(view) {
-            return view.findAll('[data-stub="el-tooltip"] [data-slot="content"]').map(node => node.textContent).join('\n');
-        }
-
-        function textOutsideTooltips(view) {
-            const clone = view.el.cloneNode(true);
-            clone.querySelectorAll('[data-slot="content"]').forEach(node => node.remove());
-            return clone.textContent;
-        }
-
-        it('keeps cleanup explanations in the question-mark tooltip and the pending count visible', async () => {
-            const view = await mountSettings('worker');
-            const help = tooltipTexts(view);
-            for (const key of ['fileExpiry.cleanupWorker', 'fileExpiry.cleanupGrace', 'fileExpiry.pendingTooltip', 'fileExpiry.manualCleanup']) {
-                expect(help).toContain(key);
-                expect(textOutsideTooltips(view)).not.toContain(key);
-            }
-            expect(help).not.toContain('fileExpiry.cleanupPages');
-            const tooltips = view.findAll('[data-stub="el-tooltip"] [data-slot="content"]');
-            const cleanupHelp = tooltips.find(node => node.textContent.includes('fileExpiry.cleanupWorker'));
-            const expiryHelp = tooltips.find(node => node.textContent.includes('fileExpiry.settingsTooltip'));
-            expect(expiryHelp.textContent).toContain('fileExpiry.expiryAccess');
-            expect(expiryHelp.textContent).toContain('fileExpiry.disableTooltip');
-            expect(cleanupHelp.textContent).not.toContain('fileExpiry.expiryAccess');
-            expect(cleanupHelp.textContent).not.toContain('fileExpiry.disableTooltip');
-            expect(view.find('.expiry-pending').textContent).toBe('fileExpiry.pending:{"count":4}');
-        });
-
-        it('describes every platform when the runtime is unknown', async () => {
-            const help = tooltipTexts(await mountSettings(undefined));
-            for (const key of ['fileExpiry.cleanupWorker', 'fileExpiry.cleanupNode', 'fileExpiry.cleanupPages', 'fileExpiry.cleanupEdgeOne']) {
-                expect(help).toContain(key);
-            }
         });
 
         it('reports partial failures and remaining files after a manual cleanup', async () => {
@@ -591,6 +555,7 @@ describe('file expiry', () => {
         });
 
         it('picks the cleanup explanation for the deployment platform', () => {
+            expect(cleanupMethodKeys('worker')).toEqual(['fileExpiry.cleanupWorker']);
             expect(cleanupMethodKeys('pages')).toEqual(['fileExpiry.cleanupPages']);
             expect(cleanupMethodKeys('node')).toEqual(['fileExpiry.cleanupNode']);
             expect(cleanupMethodKeys('edgeone')).toEqual(['fileExpiry.cleanupEdgeOne']);

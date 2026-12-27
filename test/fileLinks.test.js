@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import * as Vue from 'vue';
-import { readFileSync } from 'node:fs';
-import { parse } from 'vue/compiler-sfc';
-import { compile } from '@vue/compiler-dom';
+import { compileRender } from './helpers/renderTemplate';
 import { ElDescriptions, ElDescriptionsItem, ElTag } from 'element-plus';
 import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
 import {
@@ -347,9 +344,7 @@ describe('file detail content changes', () => {
     it.each([true, false])('does not leave the old access badge in the dimensions cell after switching columns (dimensions: %s)', async dimensions => {
         const originalWidth = window.innerWidth;
         window.innerWidth = 1440;
-        const source = readFileSync('src/components/dashboard/FileDetailDialog.vue', 'utf8');
-        const { descriptor } = parse(source);
-        const render = new Function('Vue', compile(descriptor.template.content, { prefixIdentifiers: true }).code)(Vue);
+        const { render } = compileRender('src/components/dashboard/FileDetailDialog.vue');
         try {
             const { vm, props } = mount({ name: 'landscape.jpg', metadata: { FileType: 'image/jpeg', Width: 1200, Height: 700 } }, {}, render, true);
             await nextTick();

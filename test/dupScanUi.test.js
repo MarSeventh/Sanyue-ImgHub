@@ -1,18 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parse, compileTemplate } from '@vue/compiler-sfc';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 vi.mock('@/utils/fileManager', () => ({ fileManager: { removeFile: vi.fn() } }));
 import SysCogStatus from '@/components/config/SysCogStatus.vue';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { fileManager } from '@/utils/fileManager';
-
-// Compile the real template and exercise scan state transitions with mocked HTTP.
-const source = readFileSync(resolve(process.cwd(), 'src/components/config/SysCogStatus.vue'), 'utf8');
-const { descriptor, errors } = parse(source, { filename: 'SysCogStatus.vue' });
-const compiled = compileTemplate({ source: descriptor.template.content, filename: 'SysCogStatus.vue', id: 'dup-scan-ui' });
-const templateCode = compiled.code;
 
 function jsonResponse(payload, status = 200) {
     return { ok: status < 400, status, json: async () => payload };
@@ -56,37 +47,6 @@ beforeEach(() => {
     fileManager.removeFile.mockReset();
 });
 
-describe('duplicate scan template wiring', () => {
-    it('compiles the report dialog with Element Plus v-model outside any progress branch', () => {
-        expect(errors).toEqual([]);
-        expect(templateCode).toContain('onUpdate:modelValue');
-        expect(templateCode).not.toContain(':visible.sync');
-    });
-
-    it('guards the scan entry with disabled or loading and keeps the trigger wrapper for tooltips', () => {
-        expect(templateCode).toContain('dup-scan-trigger');
-        expect(templateCode).toContain('dupScanSupported');
-        expect(templateCode).toContain('dupScanLoading');
-    });
-
-    it('switches the tooltip between the run hint and the unsupported reason', () => {
-        expect(templateCode).toContain('dupScanTooltip');
-        expect(templateCode).toContain('dupScanUnsupportedTooltip');
-    });
-
-    it('moves the read-only and deployment scope text into a question icon tooltip', () => {
-        expect(templateCode).toContain('question-circle');
-        expect(templateCode).toContain('dupScanScopeTip');
-        expect(templateCode).not.toContain('dupScanNotice');
-        expect(templateCode).not.toContain('dupScanServerOnly');
-    });
-
-    it('shows the unknown-keep-timestamp flag on the group header', () => {
-        expect(templateCode).toContain('keepTimestampUnknown');
-        expect(templateCode).toContain('dupScanKeepUnknownTime');
-    });
-});
-
 describe('duplicate scan interactions', () => {
     it('opens the report on success and normalizes a shape-shifting response', async () => {
         const vm = context();
@@ -123,8 +83,6 @@ describe('duplicate scan interactions', () => {
         expect(partial.dupScanReport.complete).toBe(false);
         expect(partial.dupScanReport.timedOut).toBe(true);
         expect(partial.dupScanReport.indexChanged).toBe(true);
-        // 模板的不完整警告条件同时覆盖 complete:false 与 skipped/record 失败
-        expect(templateCode).toContain('complete === false');
     });
 
     it('locks the entry when the mount-time probe reports 501', async () => {

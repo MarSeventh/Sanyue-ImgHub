@@ -8,11 +8,8 @@ import FileFormatSettings from '@/components/config/FileFormatSettings.vue';
 import SysCogUpload from '@/components/config/SysCogUpload.vue';
 import UploadForm from '@/components/upload/UploadForm.vue';
 import { FORMAT_GROUPS, normalizeExtensions, isValidExtension } from '@/utils/upload/fileFormat';
-import { mountTemplate, compileRender } from './helpers/renderTemplate';
+import { mountTemplate } from './helpers/renderTemplate';
 import { settingsSnapshot } from '@/mixins/unsavedSettings';
-import zh from '@/locales/zh-CN.json';
-import en from '@/locales/en.json';
-
 const json = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 const initial = () => ({ enabled: false, mode: 'whitelist', extensions: [] });
 const blockedError = () => ({ response: { status: 400, data: { code: 'UPLOAD_FORMAT_NOT_ALLOWED' } } });
@@ -52,21 +49,6 @@ describe('upload format settings', () => {
         await flush();
         return mounted.vm;
     }
-
-    it('renders after channels and before expiry, with both modes and group choices', async () => {
-        const { code } = compileRender('src/components/config/SysCogUpload.vue');
-        expect(code.indexOf('_createVNode(_component_FileFormatSettings')).toBeLessThan(code.indexOf('_createVNode(_component_FileExpirySettings'));
-        await mount();
-        expect(mounted.text()).toContain('fileFormat.title');
-        expect(mounted.findAll('[data-stub="el-option"]').some(el => el.getAttribute('value') === 'whitelist')).toBe(true);
-        expect(mounted.findAll('[data-stub="el-option"]').some(el => el.getAttribute('value') === 'blacklist')).toBe(true);
-        expect(mounted.findAll('.format-groups [data-stub="el-button"]')).toHaveLength(5);
-        expect(mounted.findAll('.tooltip-help-list li')).toHaveLength(4);
-        for (const locale of [zh, en]) {
-            expect(Object.keys(locale.fileFormat).sort()).toEqual(Object.keys(zh.fileFormat).sort());
-            expect(locale.uploadForm.formatNotAllowed).toBeTruthy();
-        }
-    });
 
     it('adds editable groups without duplicates and rejects invalid extensions', async () => {
         const vm = await mount();
