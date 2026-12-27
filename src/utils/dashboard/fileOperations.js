@@ -54,6 +54,10 @@ export async function runFileOperation(action, items, dist, progress, controller
     const moving = action === 'move';
     const url = moving ? '/api/manage/batch/move' : '/api/manage/delete/batch';
     const result = { completed: 0, missing: 0, failed: [], indexPending: false, cleanupPending: false };
+    if (!moving) {
+        result.deleted = new Set();
+        result.folderChanges = new Map();
+    }
     try {
         const requests = planRequests(items, dist);
         const total = requests.some(request => request.folder)
@@ -64,6 +68,8 @@ export async function runFileOperation(action, items, dist, progress, controller
         for (const request of requests) {
             let offset = 0;
             let cursor = null;
+            const folder = !moving && request.folder ? { count: 0, complete: false } : null;
+            if (folder) result.folderChanges.set(request.folder, folder);
             do {
                 // 服务端根据部署平台决定每次处理量，收到结果后再提交下一批。
                 const fileIds = request.fileIds?.slice(offset, offset + 100);
@@ -85,21 +91,25 @@ export async function runFileOperation(action, items, dist, progress, controller
                 for (const item of body.details) {
                     if (item.success !== true) {
                         result.failed.push(item);
-                    } else if (!moving && item.existed === false) {
-                        result.missing++;
                     } else {
-                        result.completed++;
+                        if (!moving) result.deleted.add(item.fileId);
+                        if (folder) folder.count++;
+                        if (!moving && item.existed === false) result.missing++;
+                        else result.completed++;
                     }
                 }
                 result.indexPending ||= !!body.indexPending;
                 result.cleanupPending ||= !!body.cleanupPending;
                 processed += body.details.length;
                 progress(processed, total);
-                if (body.indexPending) return result;
                 if (body.nextCursor && body.nextCursor === cursor) throw new Error('Folder listing did not advance');
                 cursor = body.nextCursor;
                 offset += body.details.length;
+                if (body.indexPending) break;
             } while (cursor || (request.fileIds && offset < request.fileIds.length));
+            // 最后一页也已确认，且没有失败项，才能移除整个目录。
+            if (folder) folder.complete = !cursor && offset > 0 && folder.count === offset;
+            if (result.indexPending) return result;
         }
     } catch (error) {
         // 请求中断时无法确认当前批次的结果，刷新后由用户决定是否重新操作。

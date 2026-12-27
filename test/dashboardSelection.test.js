@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
+import { fileManager } from '@/utils/fileManager';
 import { runFileOperation } from '@/utils/dashboard/fileOperations';
 import { createApp, nextTick } from 'vue';
 import Dashboard from '@/views/AdminDashBoard.vue';
@@ -9,12 +10,65 @@ let app;
 afterEach(() => {
     vi.useRealTimers();
     fetchWithAuth.mockReset();
+    fileManager.recentDeletes.clear();
     app?.unmount();
     app = null;
     document.body.replaceChildren();
 });
 
 describe('dashboard folder and batch operations', () => {
+    it('removes only confirmed deletions before a stale refresh and accepts a new upload at the same path', async () => {
+        const vm = {
+            ...Dashboard.methods, pageController: new AbortController(),
+            $t: key => key, $message: vi.fn(() => ({ close: vi.fn() })),
+            tableData: [], currentPath: '', currentPage: 1, totalPages: 1, pageSize: 15,
+        };
+        const list = {
+            files: ['ok', 'gone', 'failed'].map(name => ({ name, metadata: { TimeStamp: 1 } })),
+            directories: ['ok'], totalCount: 4, directFileCount: 3, directFolderCount: 1, isIndexedResponse: true,
+        };
+        fetchWithAuth.mockResolvedValueOnce(Response.json(list));
+        await vm.refreshFileList();
+        const files = vm.tableData.slice(1);
+        files.forEach(file => { file.selected = true; });
+        const failed = { fileId: 'failed', success: false, retryable: true };
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            failed: [failed], details: [
+                { fileId: 'ok', success: true }, { fileId: 'gone', success: true, existed: false }, failed,
+            ],
+        }));
+        await vm.performFileOperation('delete', files);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+        expect(vm.tableData.map(item => [item.name, item.selected])).toEqual([['ok', false], ['failed', true]]);
+        expect(vm.Number).toBe(2);
+        expect(vm.directFileCount).toBe(1);
+        expect(JSON.parse(localStorage.getItem(fileManager.FILE_LIST_PATH)).files.map(f => f.name)).toEqual(['failed']);
+        fetchWithAuth.mockResolvedValueOnce(Response.json(list));
+        await vm.refreshFileList();
+        expect(vm.tableData.map(item => item.name)).toEqual(['ok', 'failed']);
+        list.files[0].metadata.TimeStamp = 2;
+        fetchWithAuth.mockResolvedValueOnce(Response.json(list));
+        await vm.loadMoreData();
+        expect(fetchWithAuth.mock.calls.at(-1)[0]).toContain('start=0');
+        expect(vm.tableData.map(item => item.name)).toEqual(['ok', 'ok', 'failed']);
+    });
+
+    it('keeps partially deleted folders and drops only fully confirmed folders', async () => {
+        const failed = { fileId: 'b/2', success: false };
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: true, failed: [], details: [{ fileId: 'a/1', success: true }],
+        })).mockResolvedValueOnce(Response.json({
+            failed: [failed], details: [{ fileId: 'b/1', success: true }, failed],
+        }));
+        const result = await runFileOperation('delete', ['a', 'b'].map(name => ({ name, isFolder: true })), undefined, vi.fn());
+        const page = { files: [], directories: ['a', 'b'], totalCount: 3, directFileCount: 0, indexLastUpdated: 100 };
+        fileManager.updateFileListCache(page);
+        fileManager.applyDeletions(result, {});
+        expect(fileManager.getLocalFileList().directories).toEqual(['b']);
+        expect(fileManager.getLocalFileList().totalCount).toBe(1);
+        expect(result.deleted).toEqual(new Set(['a/1', 'b/1']));
+    });
+
     it('keeps one sync toast and preserves selection until the fresh page arrives', async () => {
         vi.useFakeTimers();
         const handle = { close: vi.fn() };

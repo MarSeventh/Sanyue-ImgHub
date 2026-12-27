@@ -1223,7 +1223,7 @@ methods: {
             task.close();
             return;
         }
-        if (!moving && result.completed + result.missing && items.some(item => item.name === this.detailFile?.name)) {
+        if (result.deleted?.has(this.detailFile?.name)) {
             this.showdetailDialog = false;
         }
         const summary = result.completed ? this.$t(summaryKey, { count: result.completed }) : '';
@@ -1238,6 +1238,18 @@ methods: {
             task.finish('success', summary);
         } else {
             task.finish('warning', this.$t('dashboard.fileError.EMPTY'));
+        }
+        if (result.deleted?.size) {
+            // 只移除后端已确认的项目，未处理和失败的文件保留选中状态。
+            const page = this.currentPage;
+            fileManager.applyDeletions(result, this.fileListQuery());
+            this.fetchFileList({ preserveSelection: true });
+            const loaded = this.tableData.length;
+            const available = this.recursiveSearchResults ? this.Number : this.directFolderCount + this.directFileCount;
+            if (loaded < available && loaded < page * this.pageSize) {
+                if (await this.loadMoreData()) this.currentPage = Math.min(page, this.totalPages);
+            }
+            return;
         }
         // 操作期间用户可能已选中其他文件。
         items.forEach(item => { item.selected = false; });
@@ -1903,7 +1915,7 @@ methods: {
         }, { once: true });
         timer = setTimeout(check, delays.shift());
     },
-    // 用户主动刷新和文件操作后的刷新始终读取最新记录。
+    // 用户主动刷新和移动后的刷新始终请求最新记录。
     async refreshFileList({ preserveSelection = false, fast = false, appendCount } = {}) {
         this.syncController?.abort();
         this.refreshController?.abort();
