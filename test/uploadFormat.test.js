@@ -179,6 +179,49 @@ describe('upload format failures', () => {
         expect(vm.scheduleAutoRetry).toHaveBeenCalledOnce();
     });
 
+    it.each([
+        ['telegram', 5, true, false],
+        ['telegram', 5.1, true, true],
+        ['s3', 6, true, true],
+        ['discord', 6, true, true],
+        ['external', 7, true, false],
+        ['discord', 9, false, false],
+        ['discord', 9.1, false, true],
+        ['huggingface', 20, false, true],
+        ['s3', 20, false, false],
+    ])('routes %s uploads of %s MiB with platform limits=%s', (channel, size, limited, chunked) => {
+        const uploadLimits = limited ? { singleFileSize: 5 * 1024 ** 2 } : undefined;
+        const vm = {
+            fileList: [{ uid: 'a', uploadChannel: channel }], activeUploads: 0, maxConcurrentUploads: 1,
+            $store: { getters: { userConfig: { uploadLimits } } },
+            uploadFileInChunks: vi.fn(), uploadSingleFile: vi.fn(),
+        };
+        UploadForm.methods.uploadFile.call(vm, { file: { uid: 'a', size: size * 1024 ** 2 } });
+        expect(vm.uploadFileInChunks).toHaveBeenCalledTimes(chunked ? 1 : 0);
+        expect(vm.uploadSingleFile).toHaveBeenCalledTimes(chunked ? 0 : 1);
+    });
+
+    it('uses the platform chunk size for initialization and the actual file slices', async () => {
+        const chunkSize = 5 * 1024 ** 2;
+        const file = Object.assign(new File([new Uint8Array(chunkSize + 1)], 'photo.jpg'), { uid: 'a' });
+        const vm = {
+            fileList: [{ uid: 'a', uploadChannel: 's3' }], abortControllers: new Map(),
+            $store: { getters: { userConfig: { uploadLimits: { chunkSize } } } },
+            getFileUploadFolder: () => '', onUploadComplete: vi.fn(), $t: key => key,
+            truncateFilename: name => name, exceptionList: [],
+            cleanupUploadResources: vi.fn().mockResolvedValue(),
+        };
+        axios.mockResolvedValueOnce({ data: { success: true, uploadId: 'test' } })
+            .mockResolvedValue({ data: { success: true } });
+        await UploadForm.methods.uploadFileInChunks.call(vm, {
+            file, onError: vi.fn(), onProgress: vi.fn(), onSuccess: vi.fn(),
+        });
+        expect(axios.mock.calls[3][0].url).toContain('merge=true');
+        const calls = axios.mock.calls.map(([config]) => config.data);
+        expect(calls[0].get('totalChunks')).toBe('2');
+        expect(calls.slice(1, 3).map(form => form.get('file').size)).toEqual([chunkSize, 1]);
+    });
+
     it('preserves the format error from a rejected chunk and does not retry or merge it', async () => {
         vi.spyOn(console, 'log').mockImplementation(() => {});
         vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -542,26 +542,20 @@ methods: {
             return
         }
 
-        // 大文件初始化时由服务端选定 HF 渠道，再按存储类型走 LFS 或 S3 分块。
-        if (uploadChannel === 'huggingface' && file.file.size >= 20 * 1024 * 1024) {
-            this.uploadFileInChunks(file)
+        const limits = this.$store?.getters?.userConfig?.uploadLimits
+        const channelLimit = (uploadChannel === 'discord' ? 9 : 20) * 1024 * 1024
+        const threshold = Math.min(channelLimit, limits?.singleFileSize ?? Infinity)
+        if (uploadChannel === 'webdav' && file.file.size > limits?.singleFileSize) {
+            fileItem.status = 'exception'
+            notifyUpload(fileItem, this.$message, 'error', this.$t('uploadForm.webdavSizeLimit', {
+                name: this.truncateFilename(file.file.name),
+                size: limits.singleFileSize / 1024 / 1024
+            }))
+            this.onUploadComplete()
             return
         }
-
-        // Discord 渠道：限制 10MB，超过 9MB 就用分块上传（留安全余量）
-        if (uploadChannel === 'discord') {
-            const DISCORD_CHUNK_THRESHOLD = 9 * 1024 * 1024 // 9MB
-            if (file.file.size > DISCORD_CHUNK_THRESHOLD) {
-                this.uploadFileInChunks(file)
-            } else {
-                this.uploadSingleFile(file)
-            }
-            return
-        }
-
-        // 其他渠道，检查文件大小，决定是否使用分块上传
-        const CHUNK_THRESHOLD = 20 * 1024 * 1024 // 20MB
-        if (file.file.size > CHUNK_THRESHOLD) {
+        // HF 在 20 MiB 时就要初始化，由服务端决定使用 Dataset 直传还是 S3 分块。
+        if (file.file.size > threshold || (uploadChannel === 'huggingface' && file.file.size >= channelLimit)) {
             this.uploadFileInChunks(file)
         } else {
             this.uploadSingleFile(file)
@@ -682,13 +676,10 @@ methods: {
         const abortController = new AbortController()
         this.abortControllers.set(file.file.uid, abortController)
         
-        // Discord 使用 9MB 分块（留安全余量，Discord 限制 10MB）
-        // Telegram 使用 16MB 分块（TG Bot getFile 下载限制 20MB，留 4MB 安全余量）
-        // 其他渠道使用 16MB 分块
-        const CHUNK_SIZE = uploadChannel === 'discord' 
-            ? 9 * 1024 * 1024  // 9MB for Discord
-            : 16 * 1024 * 1024 // 16MB for Telegram and others (TG getFile limit: 20MB)
-        
+        const defaultChunkSize = (uploadChannel === 'discord' ? 9 : 16) * 1024 * 1024
+        const limits = this.$store?.getters?.userConfig?.uploadLimits
+        const CHUNK_SIZE = Math.min(defaultChunkSize, limits?.chunkSize ?? Infinity)
+
         const fileSize = file.file.size
         const fileType = file.file.type || 'application/octet-stream'
         const totalChunks = Math.ceil(fileSize / CHUNK_SIZE)

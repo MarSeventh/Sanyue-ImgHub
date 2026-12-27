@@ -560,7 +560,7 @@ describe('file expiry', () => {
 
         it('describes every platform when the runtime is unknown', async () => {
             const help = tooltipTexts(await mountSettings(undefined));
-            for (const key of ['fileExpiry.cleanupWorker', 'fileExpiry.cleanupNode', 'fileExpiry.cleanupPages']) {
+            for (const key of ['fileExpiry.cleanupWorker', 'fileExpiry.cleanupNode', 'fileExpiry.cleanupPages', 'fileExpiry.cleanupEdgeOne']) {
                 expect(help).toContain(key);
             }
         });
@@ -593,7 +593,8 @@ describe('file expiry', () => {
         it('picks the cleanup explanation for the deployment platform', () => {
             expect(cleanupMethodKeys('pages')).toEqual(['fileExpiry.cleanupPages']);
             expect(cleanupMethodKeys('node')).toEqual(['fileExpiry.cleanupNode']);
-            expect(cleanupMethodKeys('other')).toHaveLength(3);
+            expect(cleanupMethodKeys('edgeone')).toEqual(['fileExpiry.cleanupEdgeOne']);
+            expect(cleanupMethodKeys('other')).toHaveLength(4);
         });
     });
 

@@ -148,9 +148,9 @@ export function describeCleanupResult(cleanup, t) {
 
 /**
  * 当前部署平台的清理方式说明（对应语言包中的键），平台未知时列出全部
- * @param {string|undefined} serverRuntime - userConfig.serverRuntime：'pages' / 'worker' / 'node'
+ * @param {string|undefined} serverRuntime - userConfig.serverRuntime：'pages' / 'worker' / 'node' / 'edgeone'
  */
 export function cleanupMethodKeys(serverRuntime) {
-    const keys = { worker: 'fileExpiry.cleanupWorker', node: 'fileExpiry.cleanupNode', pages: 'fileExpiry.cleanupPages' }
+    const keys = { worker: 'fileExpiry.cleanupWorker', node: 'fileExpiry.cleanupNode', pages: 'fileExpiry.cleanupPages', edgeone: 'fileExpiry.cleanupEdgeOne' }
     return keys[serverRuntime] ? [keys[serverRuntime]] : Object.values(keys)
 }
