@@ -1300,7 +1300,7 @@
     "cleanup": "到期清理",
     "cleanupWorker": "Workers：默认每 30 分钟自动清理一次",
     "cleanupNode": "Node.js / Docker：默认每 30 分钟自动清理一次",
-    "cleanupEdgeOne": "EdgeOne Pages 每天自动清理一次",
+    "cleanupEdgeOne": "EdgeOne Makers 每天自动清理一次",
     "cleanupPages": "Pages：开启文件有效期时，打开文件管理会触发清理",
     "cleanupGrace": "到期满 {minutes} 分钟后，在下一次清理时删除",
     "pending": "已到期待清理：{count} 个",
