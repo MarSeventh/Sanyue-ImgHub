@@ -9,7 +9,7 @@ class FileManager {
         this.FILE_LIST_PATH = 'data/fileList.json';
         this.fileListCache = null;
         this.storageWarningShown = false;
-        this.recentDeletes = new Map();
+        this.recentChanges = new Map();
     }
 
     // 从本地存储读取文件列表
@@ -105,94 +105,102 @@ class FileManager {
         }
     }
 
-    // 移动文件或文件夹
-    moveFile(oldPath, newPath, isFolder = false, currentPath = '') {
-        try {
-            let fileList = this.getMutableFileList();
-            
-            if (isFolder) {
-                // 更新目录列表
-                const oldFolderIndex = fileList.directories.indexOf(oldPath);
-                if (oldFolderIndex !== -1) {
-                    fileList.directories.splice(oldFolderIndex, 1);
-                }
-
-            } else {
-                // 移动单个文件
-                const fileIndex = fileList.files.findIndex(file => file.name === oldPath);
-                if (fileIndex !== -1) {
-                    // 从旧位置移除
-                    fileList.files.splice(fileIndex, 1);
-                }
-
-            }
-
-            // 如果新路径包含当前目录的直接子目录，则添加直接子目录
-            if (newPath.startsWith(currentPath)) {
-                const pathArray = newPath.substring(currentPath.length).split('/');
-                if (pathArray.length > 1) {
-                    const newFolder = currentPath + pathArray[0];
-                    if (!fileList.directories.includes(newFolder)) {
-                        fileList.directories.push(newFolder);
-                    }
-                }
-            }
-
-            return this.updateFileListCache(fileList).cacheUpdated;
-        } catch (error) {
-            console.error('Error moving file:', error);
-            return false;
-        }
-    }
-
-    // 仅记住当前列表中确认删除的行，不为大目录的每个子文件保留一份记录。
-    applyDeletions({ deleted, folderChanges }, { dir = '', recursive }) {
+    // 只缓存当前列表中确认变更的行。批量操作一个目录时，不逐个保留其子文件。
+    applyChanges({ changes, folderChanges }, query) {
         const page = this.getLocalFileList();
         const until = Date.now() + 120_000;
-        const changes = new Map();
+        const updates = new Map();
         for (const file of page.files) {
-            if (deleted.has(file.name)) {
-                changes.set(file.name, { until, timestamp: file.metadata?.TimeStamp });
-            }
+            if (!changes.has(file.name)) continue;
+            const destination = changes.get(file.name);
+            updates.set(file.name, { until, destination, timestamp: file.metadata?.TimeStamp });
         }
-        // 部分成功的目录只扣除已删除的文件数，目录本身仍然可见。
         for (const [folder, change] of folderChanges) {
-            if (change.count) changes.set(folder + '/', { ...change, until, version: page.indexLastUpdated });
+            if (change.count) updates.set(folder + '/', { ...change, until, version: page.indexLastUpdated });
         }
-        this.excludeDeleted(page, { dir, recursive }, changes);
-        for (const [key, change] of changes) this.recentDeletes.set(key, change);
+        this.reconcilePage(page, query, updates);
+        for (const [key, change] of updates) {
+            if (change.destination) this.recentChanges.delete(change.destination + (key.endsWith('/') ? '/' : ''));
+            this.recentChanges.set(key, change);
+        }
         this.updateFileListCache(page);
     }
 
-    // KV 同步期间可能再次收到旧列表。同名新文件的上传时间不同，目录则只过滤删除前的快照。
-    excludeDeleted(page, { dir, recursive }, changes) {
+    // 本地操作和 KV 同步前返回的旧列表使用相同规则。同名新上传的文件保留。
+    reconcilePage(page, { dir = '', recursive, search = '' }, changes) {
         if (!changes.size) return;
-        const before = page.files.length;
-        let direct = 0;
-        page.files = page.files.filter(file => {
+        const directories = new Set(page.directories);
+        const keyword = search.trim().toLowerCase();
+        let total = page.totalCount;
+        let direct = page.directFileCount;
+        const files = [];
+        const addDestination = (target, count) => {
+            const child = target.slice(0, target.indexOf('/', dir.length));
+            directories.add(child);
+            if (page.directoryCounts) {
+                const previous = Object.hasOwn(page.directoryCounts, child) ? page.directoryCounts[child] : 0;
+                page.directoryCounts[child] = previous + count;
+            }
+        };
+        for (const file of page.files) {
             const entry = changes.get(file.name);
-            if (!entry || entry.timestamp !== file.metadata?.TimeStamp) return true;
-            if (file.name.lastIndexOf('/') + 1 === dir.length) direct++;
-            return false;
-        });
-        const removed = before - page.files.length;
-        let nested = 0;
-        if (!recursive && page.directories) {
-            page.directories = page.directories.filter(folder => {
+            let target;
+            if (entry && entry.timestamp === file.metadata?.TimeStamp) {
+                target = entry.destination;
+            } else if (recursive && file.name.indexOf('/', dir.length) !== -1) {
+                // 从目录视图切换为展开结果时，旧快照里还可能包含已处理目录的子文件。
+                const prefix = file.name.slice(0, file.name.indexOf('/', dir.length) + 1);
+                const folder = changes.get(prefix);
+                if (folder?.complete && page.indexLastUpdated <= folder.version) {
+                    target = folder.destination ? folder.destination + '/' + file.name.slice(prefix.length) : null;
+                }
+            }
+            if (target === undefined) {
+                files.push(file);
+                continue;
+            }
+            if (file.name.lastIndexOf('/') + 1 === dir.length) direct--;
+            if (!target?.startsWith(dir) || (keyword && !target.toLowerCase().includes(keyword)
+                && !file.metadata?.FileName?.toLowerCase().includes(keyword))) {
+                total--;
+                continue;
+            }
+            // 移入当前目录的子目录时，总数不变。展开搜索结果时直接更新路径。
+            const directory = target.slice(0, target.lastIndexOf('/') + 1);
+            if (directory === dir) direct++;
+            else addDestination(target, 1);
+            if (recursive || directory === dir) {
+                files.push({ name: target, metadata: { ...file.metadata, Directory: directory } });
+            }
+        }
+        if (!recursive) {
+            for (const folder of page.directories) {
                 const entry = changes.get(folder + '/');
-                if (!entry || page.indexLastUpdated > entry.version) return true;
-                nested += entry.count;
-                return !entry.complete;
-            });
-            page.directFolderCount = page.directories.length;
+                if (!entry || page.indexLastUpdated > entry.version) continue;
+                // 筛选时目录内只有一部分文件匹配，不能扣除整个目录的操作数。
+                let count = entry.count;
+                if (page.directoryCounts) count = entry.complete ? page.directoryCounts[folder] : 0;
+                if (entry.complete) {
+                    directories.delete(folder);
+                    if (page.directoryCounts) delete page.directoryCounts[folder];
+                }
+                const target = entry.destination;
+                if (target?.startsWith(dir)) {
+                    addDestination(target, count);
+                } else {
+                    total -= count;
+                }
+            }
         }
-        if (removed || nested) {
-            page.totalCount = Math.max(page.files.length, page.totalCount - removed - nested);
-            page.directFileCount = Math.max(0, page.directFileCount - direct);
-            page.returnedCount = page.files.length;
-        }
-        // 原始分页偏移可能仍包含已删文件。下次补页时从头对齐，避免跨页重复或跳过文件。
+        // 旧分页偏移仍可能包含移走或删除的文件，补页时从头对齐。
+        const removed = page.files.length - files.length;
         if (removed) page.removedFromPage = (page.removedFromPage || 0) + removed;
+        page.files = files;
+        page.directories = [...directories];
+        page.directFolderCount = directories.size;
+        page.directFileCount = Math.max(0, direct);
+        page.totalCount = Math.max(files.length, total);
+        page.returnedCount = files.length;
     }
 
     // 从列表中删除文件
@@ -246,15 +254,18 @@ class FileManager {
         for (const key of ['accessStatus', 'listType', 'label', 'fileType', 'channel', 'channelName']) {
             if (filters[key]?.length) params.set(key, filters[key].join(','));
         }
+        if (!recursive && (search.trim() || includeTags || excludeTags || Object.values(filters).some(values => values.length))) {
+            params.set('directoryCounts', 'true');
+        }
         const response = await fetchWithAuth('/api/manage/list?' + params, { method: 'GET', signal });
         const page = await requireOk(response).json();
         if (fast === 'sync' && page.indexSyncing) return null;
         if (!Array.isArray(page.files)) throw new Error('Invalid file list');
         const now = Date.now();
-        for (const [key, entry] of this.recentDeletes) {
-            if (entry.until <= now) this.recentDeletes.delete(key);
+        for (const [key, entry] of this.recentChanges) {
+            if (entry.until <= now) this.recentChanges.delete(key);
         }
-        this.excludeDeleted(page, { dir, recursive }, this.recentDeletes);
+        this.reconcilePage(page, { dir, recursive, search }, this.recentChanges);
         return page;
     }
 

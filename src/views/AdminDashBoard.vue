@@ -1223,7 +1223,7 @@ methods: {
             task.close();
             return;
         }
-        if (result.deleted?.has(this.detailFile?.name)) {
+        if (result.changes.has(this.detailFile?.name)) {
             this.showdetailDialog = false;
         }
         const summary = result.completed ? this.$t(summaryKey, { count: result.completed }) : '';
@@ -1239,10 +1239,10 @@ methods: {
         } else {
             task.finish('warning', this.$t('dashboard.fileError.EMPTY'));
         }
-        if (result.deleted?.size) {
+        if (result.changes.size) {
             // 只移除后端已确认的项目，未处理和失败的文件保留选中状态。
             const page = this.currentPage;
-            fileManager.applyDeletions(result, this.fileListQuery());
+            fileManager.applyChanges(result, this.fileListQuery());
             this.fetchFileList({ preserveSelection: true });
             const loaded = this.tableData.length;
             const available = this.recursiveSearchResults ? this.Number : this.directFolderCount + this.directFileCount;
@@ -1915,7 +1915,7 @@ methods: {
         }, { once: true });
         timer = setTimeout(check, delays.shift());
     },
-    // 用户主动刷新和移动后的刷新始终请求最新记录。
+    // 用户主动刷新时始终请求最新记录。
     async refreshFileList({ preserveSelection = false, fast = false, appendCount } = {}) {
         this.syncController?.abort();
         this.refreshController?.abort();

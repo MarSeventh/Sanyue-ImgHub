@@ -54,10 +54,9 @@ export async function runFileOperation(action, items, dist, progress, controller
     const moving = action === 'move';
     const url = moving ? '/api/manage/batch/move' : '/api/manage/delete/batch';
     const result = { completed: 0, missing: 0, failed: [], indexPending: false, cleanupPending: false };
-    if (!moving) {
-        result.deleted = new Set();
-        result.folderChanges = new Map();
-    }
+    // 以服务端确认的实际路径为准，删除的目标为空。
+    result.changes = new Map();
+    result.folderChanges = new Map();
     try {
         const requests = planRequests(items, dist);
         const total = requests.some(request => request.folder)
@@ -68,7 +67,7 @@ export async function runFileOperation(action, items, dist, progress, controller
         for (const request of requests) {
             let offset = 0;
             let cursor = null;
-            const folder = !moving && request.folder ? { count: 0, complete: false } : null;
+            const folder = request.folder ? { count: 0, complete: false } : null;
             if (folder) result.folderChanges.set(request.folder, folder);
             do {
                 // 服务端根据部署平台决定每次处理量，收到结果后再提交下一批。
@@ -92,8 +91,14 @@ export async function runFileOperation(action, items, dist, progress, controller
                     if (item.success !== true) {
                         result.failed.push(item);
                     } else {
-                        if (!moving) result.deleted.add(item.fileId);
-                        if (folder) folder.count++;
+                        result.changes.set(item.fileId, item.newFileId ?? null);
+                        if (folder) {
+                            folder.count++;
+                            if (item.newFileId && !folder.destination) {
+                                const relative = item.fileId.slice(request.folder.length);
+                                folder.destination = item.newFileId.slice(0, -relative.length);
+                            }
+                        }
                         if (!moving && item.existed === false) result.missing++;
                         else result.completed++;
                     }

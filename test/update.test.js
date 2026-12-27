@@ -13,9 +13,13 @@ describe('file and folder updates', () => {
     });
 
     it('removes moved files from the current view and adds only the destination direct folder', () => {
-        fileManager.updateFileListCache({ files: [{ name: 'a.png' }, { name: 'keep.png' }], directories: [] });
-        expect(fileManager.moveFile('a.png', 'new/nested/a.png')).toBe(true);
-        expect(fileManager.getLocalFileList()).toEqual({ files: [{ name: 'keep.png' }], directories: ['new'] });
+        fileManager.updateFileListCache({
+            files: [{ name: 'a.png' }, { name: 'keep.png' }], directories: [], totalCount: 2, directFileCount: 2,
+        });
+        fileManager.applyChanges({ changes: new Map([['a.png', 'new/nested/a.png']]), folderChanges: new Map() }, {});
+        expect(fileManager.getLocalFileList()).toMatchObject({
+            files: [{ name: 'keep.png' }], directories: ['new'], totalCount: 2, directFileCount: 1, directFolderCount: 1,
+        });
     });
 
     it('keeps new records usable in memory when localStorage is full and warns only once', () => {

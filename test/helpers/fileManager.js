@@ -12,6 +12,7 @@ beforeEach(() => {
     fetchWithAuth.mockReset();
     warning.mockReset();
     fileManager.fileListCache = null;
+    fileManager.recentChanges.clear();
     fileManager.storageWarningShown = false;
 });
 

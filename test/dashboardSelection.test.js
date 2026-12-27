@@ -10,7 +10,9 @@ let app;
 afterEach(() => {
     vi.useRealTimers();
     fetchWithAuth.mockReset();
-    fileManager.recentDeletes.clear();
+    fileManager.recentChanges.clear();
+    fileManager.fileListCache = null;
+    localStorage.clear();
     app?.unmount();
     app = null;
     document.body.replaceChildren();
@@ -63,10 +65,55 @@ describe('dashboard folder and batch operations', () => {
         const result = await runFileOperation('delete', ['a', 'b'].map(name => ({ name, isFolder: true })), undefined, vi.fn());
         const page = { files: [], directories: ['a', 'b'], totalCount: 3, directFileCount: 0, indexLastUpdated: 100 };
         fileManager.updateFileListCache(page);
-        fileManager.applyDeletions(result, {});
+        fileManager.applyChanges(result, {});
         expect(fileManager.getLocalFileList().directories).toEqual(['b']);
         expect(fileManager.getLocalFileList().totalCount).toBe(1);
-        expect(result.deleted).toEqual(new Set(['a/1', 'b/1']));
+        expect([...result.changes.keys()]).toEqual(['a/1', 'b/1']);
+    });
+
+    it('deducts only matching files from a filtered folder view, including a stale reload', async () => {
+        const query = { filters: { fileType: ['image'] } };
+        const page = {
+            files: [{ name: 'one.png' }], directories: ['a', 'b'], directoryCounts: { a: 1, b: 4 },
+            totalCount: 6, directFileCount: 1, indexLastUpdated: 100, isIndexedResponse: true,
+        };
+        fetchWithAuth.mockResolvedValueOnce(Response.json(page));
+        await fileManager.refreshFileList(query);
+        expect(fetchWithAuth.mock.calls[0][0]).toContain('directoryCounts=true');
+        const details = Array.from({ length: 10 }, (_, i) => ({ fileId: 'a/' + i, success: true }));
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ success: true, failed: [], details }));
+        const result = await runFileOperation('delete', [{ name: 'a', isFolder: true }], undefined, vi.fn());
+        fileManager.applyChanges(result, query);
+        expect(fileManager.getLocalFileList()).toMatchObject({ directories: ['b'], totalCount: 5 });
+        fetchWithAuth.mockResolvedValueOnce(Response.json(page));
+        await fileManager.refreshFileList(query);
+        expect(fileManager.getLocalFileList()).toMatchObject({ directories: ['b'], totalCount: 5 });
+    });
+
+    it('moves a selected file immediately and reconciles both folder and expanded views', async () => {
+        const vm = {
+            ...Dashboard.methods, pageController: new AbortController(),
+            $t: key => key, $message: Object.assign(vi.fn(), { success: vi.fn() }),
+            tableData: [], currentPath: '', currentPage: 1, totalPages: 1, pageSize: 15,
+        };
+        const page = {
+            files: [{ name: 'a.png', metadata: { TimeStamp: 1 } }], directories: [],
+            totalCount: 1, directFileCount: 1, directFolderCount: 0, isIndexedResponse: true,
+        };
+        fetchWithAuth.mockResolvedValueOnce(Response.json(page));
+        await vm.refreshFileList();
+        const moved = { fileId: 'a.png', newFileId: 'new/a.png', success: true };
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ success: true, failed: [], details: [moved] }));
+        await vm.performFileOperation('move', vm.tableData, 'new');
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+        expect(vm.tableData.map(item => item.name)).toEqual(['new']);
+        expect(vm.Number).toBe(1);
+        fetchWithAuth.mockResolvedValueOnce(Response.json(page));
+        await vm.refreshFileList();
+        expect(vm.tableData.map(item => item.name)).toEqual(['new']);
+        fetchWithAuth.mockResolvedValueOnce(Response.json(page));
+        const expanded = await fileManager.requestPage({ recursive: true, search: 'a.png' });
+        expect(expanded.files).toEqual([{ name: 'new/a.png', metadata: { TimeStamp: 1, Directory: 'new/' } }]);
     });
 
     it('keeps one sync toast and preserves selection until the fresh page arrives', async () => {
@@ -130,14 +177,15 @@ describe('dashboard folder and batch operations', () => {
             pageController: new AbortController(),
             $t: key => key, $message: Object.assign(vi.fn(() => toast), { success: vi.fn() }),
             refreshFileList: vi.fn(async () => true),
-            filteredTableData: [], currentPage: 1, pageSize: 20,
+            filteredTableData: [], tableData: [], currentPage: 1, totalPages: 1, pageSize: 20,
         };
         const failed = { fileId: 'a/sub/2.png', newFileId: 'to/a/sub/2.png', success: false, retryable: true };
         fetchWithAuth.mockResolvedValueOnce(Response.json({
-            success: false, hasMore: true, nextCursor: 'next', failed: [], details: [{ fileId: 'a/1.png', success: true }],
+            success: false, hasMore: true, nextCursor: 'next', failed: [], details: [{ fileId: 'a/1.png', newFileId: 'to/a/1.png', success: true }],
         })).mockResolvedValueOnce(Response.json({
             success: false, failed: [failed.fileId], details: [failed],
         }));
+        fileManager.updateFileListCache({ files: [], directories: ['a'], directFileCount: 0, totalCount: 2 });
         await vm.performFileOperation('move', [{ name: 'a', isFolder: true }, { name: 'a/1.png' }], 'to');
         expect(fetchWithAuth).toHaveBeenCalledTimes(2);
         expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toMatchObject({ folder: 'a', cursor: 'next' });
@@ -145,7 +193,9 @@ describe('dashboard folder and batch operations', () => {
         const { report } = vm.$message.mock.calls[0][0].message().props.state;
         expect(report.notes).toEqual(['dashboard.moveCount']);
         expect(report.retryLabel).toBe('dashboard.retryFiles');
-        expect(vm.refreshFileList).toHaveBeenCalledTimes(1);
+        expect(vm.refreshFileList).not.toHaveBeenCalled();
+        expect(vm.tableData.map(item => item.name)).toEqual(['a', 'to']);
+        expect(vm.Number).toBe(2);
         fetchWithAuth.mockResolvedValueOnce(Response.json({
             success: true, failed: [], details: [{ ...failed, success: true }],
         }));
