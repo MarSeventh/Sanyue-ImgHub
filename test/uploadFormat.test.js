@@ -123,6 +123,38 @@ describe('upload format settings', () => {
 });
 
 describe('upload format failures', () => {
+    it('uploads a non-LFS Dataset file once through the selected channel without committing a reference', async () => {
+        const success = { data: [{ src: '/file/photo.png' }] };
+        axios.mockResolvedValueOnce({ data: { success: true, storageType: 'dataset', channelName: 'photos' } })
+            .mockResolvedValueOnce({ data: { success: true, needsLfs: false, channelName: 'photos' } })
+            .mockResolvedValueOnce(success);
+        const file = Object.assign(new File(['test'], 'photo.png'), { uid: '1' });
+        const request = { file, onError: vi.fn(), onProgress: vi.fn(), onSuccess: vi.fn() };
+        const vm = {
+            ...UploadForm.methods,
+            fileList: [{ uid: '1', uploadChannel: 'huggingface', serverCompress: false }],
+            abortControllers: new Map(), exceptionList: [], autoRetry: true,
+            getFileUploadFolder: () => 'new photos', uploadNameType: 'origin', expire: '7d',
+            onUploadComplete: vi.fn(),
+        };
+        await vm.uploadFileInChunks(request);
+        expect(axios).toHaveBeenCalledTimes(3);
+        const [, [preflight], [upload]] = axios.mock.calls;
+        const url = new URL(upload.url, 'https://test');
+        expect(url.pathname).toBe('/upload');
+        expect(Object.fromEntries(url.searchParams)).toMatchObject({
+            uploadChannel: 'huggingface', channelName: 'photos', autoRetry: 'false',
+            uploadFolder: 'new photos', uploadNameType: 'origin', expire: '7d',
+        });
+        expect(upload.data.get('sha256')).toBe(preflight.data.sha256);
+        expect(upload.data.get('file').name).toBe(file.name);
+        expect(upload.signal).toBe(preflight.signal);
+        expect(upload.withAuthCode).toBe(true);
+        expect(request.onSuccess).toHaveBeenCalledWith(success, file);
+        expect(vm.onUploadComplete).toHaveBeenCalledOnce();
+        expect(vm.abortControllers.size).toBe(0);
+    });
+
     it('shows the localized reason and skips automatic retries while retaining manual retry', () => {
         const file = { uid: '1', name: 'file.exe' };
         const request = { file };

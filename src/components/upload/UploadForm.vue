@@ -595,58 +595,60 @@ methods: {
             this.uploading = false
         }
     },
-    // 单文件上传
-    async uploadSingleFile(file) {
-        const fileItem = this.fileList.find(item => item.uid === file.file.uid)
-        if (!fileItem) return // 文件已被删除
-        
-        const needServerCompress = fileItem.serverCompress
-        const uploadChannel = fileItem.uploadChannel || this.uploadChannel
-        const autoRetry = this.autoRetry && uploadChannel !== 'external'
+    // 普通上传和 Dataset 回退共用请求，队列和取消状态由调用方管理
+    sendSingleFile(file, { uploadChannel, channelName, serverCompress, uploadFolder, autoRetry, signal, sha256 }) {
         const uploadNameType = uploadChannel === 'external' ? 'default' : this.uploadNameType
-        const targetUploadFolder = this.getFileUploadFolder(file)
-        
-        // 创建 AbortController 用于取消上传
-        const abortController = new AbortController()
-        this.abortControllers.set(file.file.uid, abortController)
-        
         const formData = new FormData()
         formData.append('file', file.file)
         if (uploadChannel === 'external') {
             formData.append('url', file.file.url)
         }
 
-        // HuggingFace 渠道：在前端预计算 SHA256，避免后端 CPU 超时
-        if (uploadChannel === 'huggingface') {
-            try {
-                console.log('Computing SHA256 for HuggingFace upload...')
-                const sha256 = await computeSha256(file.file)
-                formData.append('sha256', sha256)
-                console.log('SHA256 computed:', sha256)
-            } catch (err) {
-                console.error('Failed to compute SHA256:', err)
-                // 继续上传，让后端计算（可能会超时）
-            }
-        }
+        if (sha256) formData.append('sha256', sha256)
 
-        axios({
-            url: '/upload' + 
-                '?serverCompress=' + needServerCompress + 
-                '&uploadChannel=' + uploadChannel + 
-                (this.channelName ? '&channelName=' + encodeURIComponent(this.channelName) : '') +
-                '&uploadNameType=' + uploadNameType + 
-                '&autoRetry=' + autoRetry + 
-                '&uploadFolder=' + encodeURIComponent(targetUploadFolder) +
+        return axios({
+            url: '/upload' +
+                '?serverCompress=' + serverCompress +
+                '&uploadChannel=' + uploadChannel +
+                (channelName ? '&channelName=' + encodeURIComponent(channelName) : '') +
+                '&uploadNameType=' + uploadNameType +
+                '&autoRetry=' + autoRetry +
+                '&uploadFolder=' + encodeURIComponent(uploadFolder) +
                 expireQuery(this.expire),
             method: 'post',
             data: formData,
             withAuthCode: true,
-            signal: abortController.signal, // 添加取消信号
+            signal,
             onUploadProgress: (progressEvent) => {
                 const percentCompleted = Math.round((progressEvent.loaded / progressEvent.total) * 100)
                 file.onProgress({ percent: percentCompleted, file: file.file })
             }
-        }).then(res => {
+        })
+    },
+    async uploadSingleFile(file) {
+        const fileItem = this.fileList.find(item => item.uid === file.file.uid)
+        if (!fileItem) return
+
+        const uploadChannel = fileItem.uploadChannel || this.uploadChannel
+        const abortController = new AbortController()
+        this.abortControllers.set(file.file.uid, abortController)
+        const options = {
+            uploadChannel,
+            channelName: this.channelName,
+            serverCompress: fileItem.serverCompress,
+            uploadFolder: this.getFileUploadFolder(file),
+            autoRetry: this.autoRetry && uploadChannel !== 'external',
+            signal: abortController.signal
+        }
+        if (uploadChannel === 'huggingface') {
+            try {
+                options.sha256 = await computeSha256(file.file)
+            } catch (err) {
+                console.warn('Failed to compute SHA256, using server fallback:', err)
+            }
+        }
+
+        return this.sendSingleFile(file, options).then(res => {
             file.onSuccess(res, file.file)
         }).catch(err => {
             // 如果是取消操作，不加入异常列表
@@ -724,7 +726,7 @@ methods: {
             }
 
             if (initResponse.data.storageType === 'dataset') {
-                await this.uploadToHuggingFaceDirect(file, initResponse.data.channelName, abortController)
+                await this.uploadToHuggingFaceDirect(file, initResponse.data.channelName, abortController, needServerCompress)
                 return
             }
             const uploadId = initResponse.data.uploadId
@@ -1451,7 +1453,7 @@ methods: {
         }, this.retryDelay);
     },
     // Dataset 文件直传 LFS，完成后将文件引用提交到选定的渠道。
-    async uploadToHuggingFaceDirect(file, channelName, abortController) {
+    async uploadToHuggingFaceDirect(file, channelName, abortController, serverCompress) {
         const targetUploadFolder = this.getFileUploadFolder(file);
 
         // 1. 计算 SHA256
@@ -1490,7 +1492,21 @@ methods: {
 
         const uploadInfo = uploadInfoRes.data;
 
-        // 检查文件是否已存在
+        if (abortController.signal.aborted) return;
+        if (uploadInfo.needsLfs === false) {
+            const response = await this.sendSingleFile(file, {
+                uploadChannel: 'huggingface',
+                channelName: uploadInfo.channelName,
+                serverCompress,
+                uploadFolder: targetUploadFolder,
+                autoRetry: false,
+                signal: abortController.signal,
+                sha256
+            });
+            file.onSuccess(response, file.file);
+            return;
+        }
+
         if (uploadInfo.alreadyExists) {
             file.onProgress({ percent: 90, file: file.file });
         } else if (uploadInfo.needsLfs && uploadInfo.uploadAction) {
@@ -1514,6 +1530,8 @@ methods: {
                     throw new Error(`S3 upload failed: ${uploadRes.status} - ${error}`);
                 }
             }
+        } else {
+            throw new Error('Missing Hugging Face upload action');
         }
 
         // 检查是否已取消
