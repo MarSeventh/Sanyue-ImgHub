@@ -18,7 +18,7 @@
         <h1 class="status-hero-title">{{ greetingTitle }}</h1>
         <p class="status-hero-summary" aria-live="polite">
           {{ systemStatusSummary }}
-          <el-button v-if="systemHealthState === 'attention'" link type="primary" :loading="refreshing" @click="fetchIndexInfo">
+          <el-button v-if="statisticsUnavailable" link type="primary" :loading="refreshing" @click="fetchIndexInfo">
             {{ $t('common.retry') }}
           </el-button>
         </p>
@@ -37,18 +37,21 @@
 
     <!-- 顶部概览卡片 -->
     <div class="overview-cards">
-      <div class="overview-card total-files" data-setting="sysStatus.totalFiles" :aria-busy="refreshing" @click="!refreshing && fetchIndexInfo()">
+      <div class="overview-card total-files" data-setting="sysStatus.totalFiles" :aria-busy="refreshing" @click="!refreshing && !statisticsBlocked && fetchIndexInfo()">
         <div class="card-icon">
           <font-awesome-icon v-if="refreshing" icon="spinner" spin />
           <font-awesome-icon v-else icon="database" />
         </div>
         <div class="card-content">
-          <div class="card-title">{{ $t('sysStatus.totalFiles') }}</div>
+          <div class="card-title file-count-heading">
+            {{ $t('sysStatus.totalFiles') }}
+            <DatabaseStatus v-if="indexInfo.database" :model-value="indexInfo.database" @update:model-value="updateDatabaseStatus" />
+          </div>
           <div class="card-value">
             <span v-if="loading" class="settings-skeleton stat-placeholder" aria-hidden="true"></span>
             <template v-else>{{ formattedFileCount }}</template>
           </div>
-          <div class="card-subtitle">{{ $t('sysStatus.clickToRefresh') }}</div>
+          <div class="card-subtitle">{{ statisticsBlocked ? '' : $t('sysStatus.clickToRefresh') }}</div>
         </div>
       </div>
 
@@ -92,7 +95,7 @@
             <font-awesome-icon icon="chart-line" />
             <span>{{ $t('sysStatus.uploadTrend') }}</span>
             <el-button
-              class="trend-calendar-btn" :disabled="refreshing"
+              class="trend-calendar-btn" :disabled="loading || refreshing || trendRefreshing || statisticsBlocked"
               circle
               :aria-label="$t('sysStatus.selectDateRange')"
               @click="openTrendDateDialog"
@@ -284,6 +287,7 @@
             <div class="error-actions">
               <el-button 
                 v-if="processingError.retry"
+                :disabled="!maintenanceReady"
                 type="primary" 
                 size="small"
                 @click="retryOperation"
@@ -307,7 +311,7 @@
               <el-button data-setting="sysStatus.rebuildIndex"
                 type="primary" 
                 :loading="rebuilding"
-                :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
+                :disabled="maintenanceDisabled"
                 @click="rebuildIndex"
                 class="action-btn rebuild-btn"
               >
@@ -320,7 +324,7 @@
               <el-button data-setting="sysStatus.backupData"
                 type="success" 
                 :loading="backing"
-                :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
+                :disabled="maintenanceDisabled"
                 @click="backupData"
                 class="action-btn backup-btn"
               >
@@ -341,7 +345,7 @@
                 <el-button data-setting="sysStatus.restoreData"
                   type="warning" 
                   :loading="restoring"
-                  :disabled="isProcessing || dupScanLoading || dupScanDeletingId !== null"
+                  :disabled="maintenanceDisabled"
                   @click="selectRestoreFile"
                   class="action-btn restore-btn"
                 >
@@ -356,7 +360,7 @@
                 <el-button data-setting="sysStatus.dupScan"
                   type="primary"
                   :loading="dupScanLoading"
-                  :disabled="isProcessing || !dupScanSupported || dupScanDeletingId !== null"
+                  :disabled="maintenanceDisabled || !dupScanSupported"
                   @click="scanDuplicates"
                   class="action-btn dedup-scan-btn"
                 >
@@ -504,7 +508,7 @@
                   type="danger"
                   size="small"
                   :loading="dupScanDeletingId === scope.row.id"
-                  :disabled="dupScanDeletingId !== null || dupScanLoading || isProcessing"
+                  :disabled="maintenanceDisabled"
                   @click="deleteDuplicateFile(group, scope.row)"
                 >{{ $t('dashboard.delete') }}</el-button>
               </template>
@@ -528,6 +532,7 @@ import IndexRebuilder from '@/utils/indexRebuilder'
 import BackupGenerator from '@/utils/backupGenerator'
 import RestoreProcessor from '@/utils/restoreProcessor'
 import DateRangeCalendar from '@/components/DateRangeCalendar.vue'
+import DatabaseStatus from './DatabaseStatus.vue'
 import { isImageFile, isVideoFile } from '@/utils/mimeTypes'
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, PointElement, LineElement, Filler)
@@ -554,12 +559,14 @@ export default {
   components: {
     Doughnut,
     Line,
-    DateRangeCalendar
+    DateRangeCalendar,
+    DatabaseStatus
   },
   data() {
     return {
       loading: true,
       refreshing: false,
+      trendRefreshing: false,
       rebuilding: false,
       dupScanLoading: false,
       dupScanSupported: true,
@@ -570,6 +577,7 @@ export default {
       restoring: false,
       indexInfo: {},
       indexInfoError: false,
+      statisticsBlocked: false,
       currentTime: new Date(),
       clockTimer: null,
       clockVisible: false,
@@ -613,6 +621,12 @@ export default {
     }
   },
   computed: {
+    maintenanceReady() {
+      return !this.loading && !this.statisticsBlocked
+    },
+    maintenanceDisabled() {
+      return !this.maintenanceReady || this.isProcessing || this.dupScanLoading || this.dupScanDeletingId !== null
+    },
     supportsIndexRebuild() {
       return this.indexInfo.databaseType
         ? this.indexInfo.databaseType === 'kv'
@@ -624,18 +638,27 @@ export default {
     formattedFileCount() {
       return this.indexInfo.totalFiles?.toLocaleString(this.currentLocale) ?? '—'
     },
+    statisticsUnavailable() {
+      return !this.statisticsBlocked && (this.indexInfoError || this.indexInfo.partial)
+    },
+    databaseUpgradeFailed() {
+      return this.indexInfo.database?.status === 'failed'
+    },
     emptyChartMessage() {
-      return this.systemHealthState === 'attention' ? this.$t('sysStatus.fetchIndexFailed') : this.$t('sysStatus.noData')
+      if (this.statisticsBlocked) return this.systemHealthLabel
+      return this.statisticsUnavailable ? this.$t('sysStatus.fetchIndexFailed') : this.$t('sysStatus.noData')
     },
     uploadChannelCount() {
       return Object.keys(this.indexInfo.channelStats || {}).length
     },
     systemHealthState() {
-      if (this.indexInfoError || this.indexInfo.partial) return 'attention'
-      if (this.loading) return 'checking'
+      if (this.statisticsUnavailable || this.databaseUpgradeFailed) return 'attention'
+      if (this.loading || this.statisticsBlocked) return 'checking'
       return 'healthy'
     },
     systemHealthLabel() {
+      if (this.databaseUpgradeFailed && !this.statisticsUnavailable) return this.$t('sysStatus.database.failed')
+      if (this.statisticsBlocked) return this.$t('sysStatus.database.' + this.indexInfo.database.status)
       return this.$t(`sysStatus.health${this.systemHealthState.charAt(0).toUpperCase()}${this.systemHealthState.slice(1)}`)
     },
     greetingTitle() {
@@ -648,9 +671,13 @@ export default {
       return this.$t('sysStatus.greetingLateNight')
     },
     systemStatusSummary() {
+      if (this.statisticsBlocked) {
+        return this.$t(this.databaseUpgradeFailed ? 'sysStatus.database.summaryFailed' : 'sysStatus.database.summaryWaiting')
+      }
       if (this.indexInfoError) return this.$t('sysStatus.summaryUnavailable')
       if (this.loading) return this.$t('sysStatus.summaryChecking')
       if (this.indexInfo.partial) return this.$t('sysStatus.summaryPartial', { files: this.formattedFileCount })
+      if (this.databaseUpgradeFailed) return this.$t('sysStatus.database.summaryFailed')
       if (this.indexInfo.totalFiles === 0) return this.$t('sysStatus.summaryEmpty')
       if (this.uploadChannelCount === 0) {
         return this.$t('sysStatus.summaryIndexed', {
@@ -936,9 +963,14 @@ export default {
       return phaseMap[this.processingPhase] || this.processingPhase
     }
   },
+  watch: {
+    // 阻塞升级期间探测接口会返回 503，恢复后再判断当前部署是否支持查重。
+    maintenanceReady(ready) {
+      if (ready) this.checkScanCapability()
+    }
+  },
   mounted() {
     this.fetchIndexInfo()
-    this.checkScanCapability()
     this.prepareClockFont()
     this.clockTimer = window.setInterval(() => {
       this.currentTime = new Date()
@@ -1171,7 +1203,8 @@ export default {
       }
 
       this.trendDatePickerVisible = false
-      this.fetchIndexInfo()
+      // 概览尚不可用时仍需完整刷新，避免只更新图表后误报系统状态正常。
+      return this.fetchIndexInfo({ trendOnly: Boolean(this.indexInfo.uploadTrend) && !this.indexInfoError })
     },
     // 获取趋势查询参数
     getTrendDateRangeParams() {
@@ -1183,12 +1216,22 @@ export default {
         endDate: this.trendDateRange[1]
       }
     },
-    async fetchIndexInfo({ afterDeletion = false } = {}) {
+    updateDatabaseStatus(database) {
+      this.indexInfo.database = database
+      // 阻塞阶段结束后补读一次统计，无需等待后续后台任务。
+      if (this.statisticsBlocked && (database.status === 'ready' || database.mode === 'background')) {
+        this.statisticsBlocked = false
+        return this.fetchIndexInfo()
+      }
+    },
+    async fetchIndexInfo({ afterDeletion = false, trendOnly = false } = {}) {
+      const database = this.indexInfo?.database
       // 切换日期或重建索引时，保留当前图表，取消上一次请求，避免旧数据覆盖新选择。
       const request = new AbortController()
       this.indexRequest?.abort()
       this.indexRequest = request
-      this.refreshing = !this.loading
+      this.refreshing = !this.loading && !trendOnly
+      this.trendRefreshing = trendOnly
       try {
         const { startDate, endDate } = this.getTrendDateRangeParams()
         const params = new URLSearchParams({
@@ -1199,20 +1242,49 @@ export default {
           trendStartDate: startDate,
           trendEndDate: endDate
         })
+        if (trendOnly) params.set('trendOnly', 'true')
         const response = await fetchWithAuth(`/api/manage/list?${params.toString()}`, {
           signal: request.signal
         })
-        
+        // 统计不可用时，接口仍可返回数据库状态，保留迁移详情和重试入口。
+        if (response.status === 503) {
+          const info = await response.json().catch(() => null)
+          if (request.signal.aborted) return
+          if (info?.error === 'DATABASE_UPGRADING' && info.database) {
+            this.statisticsBlocked = true
+            this.indexInfoError = false
+            // 若轮询已拿到更新的状态，按最新结果决定是否立即补读。
+            this.updateDatabaseStatus(database === this.indexInfo.database ? info.database : this.indexInfo.database)
+            return
+          }
+          if (!trendOnly && info?.database && database === this.indexInfo?.database) {
+            this.indexInfo.database = info.database
+          }
+        }
         const data = await requireOk(response).json()
         if (request.signal.aborted) return
+        if (trendOnly) {
+          if (!data?.uploadTrend) throw new Error('Invalid upload trend')
+          this.indexInfo.uploadTrend = data.uploadTrend
+          return
+        }
         if (data?.success === false || !Number.isSafeInteger(data?.totalFiles) || data.totalFiles < 0) {
           throw new Error('Invalid index information')
         }
+        // 刷新统计期间可能已重试迁移或收到新的进度，避免旧结果覆盖最新状态。
+        if (database !== this.indexInfo?.database) data.database = this.indexInfo.database
         this.indexInfo = data
+        this.statisticsBlocked = false
         this.indexInfoError = false
       } catch (error) {
         if (request.signal.aborted) return
-        this.indexInfoError = true
+        if (trendOnly) {
+          const previous = this.indexInfo.uploadTrend.range
+          if (previous) this.trendDateRange = [previous.startDate, previous.endDate]
+        } else {
+          this.statisticsBlocked = false
+          this.indexInfoError = true
+        }
         if (afterDeletion && error.code !== 'AUTH_FAILED') {
           this.$message.warning(this.$t('sysStatus.dupScanStatsRefreshFailed'))
         } else {
@@ -1222,6 +1294,7 @@ export default {
         if (!request.signal.aborted) {
           this.loading = false
           this.refreshing = false
+          this.trendRefreshing = false
         }
       }
     },
@@ -1817,6 +1890,19 @@ export default {
   color: var(--el-text-color-regular);
   margin-bottom: 8px;
   font-weight: 500;
+}
+
+.total-files {
+  position: relative;
+  container-type: inline-size;
+}
+
+.file-count-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
 }
 
 .card-value {

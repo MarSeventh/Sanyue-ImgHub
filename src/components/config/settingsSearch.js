@@ -10,7 +10,9 @@ function group(tab, section, fields) {
 }
 
 group('status', 'sysStatus.systemOverview', [
-    'sysStatus.systemOverview', 'sysStatus.totalFiles', 'sysStatus.indexUpdateTime', 'sysStatus.systemVersion',
+    'sysStatus.systemOverview',
+    { id: 'sysStatus.totalFiles', aliases: '数据库 迁移 升级 database migration KV D1 SQLite Turso' },
+    'sysStatus.indexUpdateTime', 'sysStatus.systemVersion',
     'sysStatus.uploadTrend', 'sysStatus.channelDistribution', 'sysStatus.fileStatusDistribution'
 ]);
 group('status', 'sysStatus.systemMaintenance', [

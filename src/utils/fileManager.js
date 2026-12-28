@@ -131,8 +131,8 @@ class FileManager {
         if (!changes.size) return;
         const directories = new Set(page.directories);
         const keyword = search.trim().toLowerCase();
-        let total = page.totalCount;
-        let direct = page.directFileCount;
+        let total = page.totalCount ?? page.files.length;
+        let direct = page.directFileCount ?? 0;
         const files = [];
         const addDestination = (target, count) => {
             const child = target.slice(0, target.indexOf('/', dir.length));
@@ -173,7 +173,7 @@ class FileManager {
                 files.push({ name: target, metadata: { ...file.metadata, Directory: directory } });
             }
         }
-        if (!recursive) {
+        if (!recursive && page.directories) {
             for (const folder of page.directories) {
                 const entry = changes.get(folder + '/');
                 if (!entry || page.indexLastUpdated > entry.version) continue;
@@ -244,17 +244,22 @@ class FileManager {
     // 首屏、后台同步和翻页使用同一组筛选条件。
     async requestPage({
         dir = '', search = '', includeTags, excludeTags, filters = {}, recursive,
-        start = 0, count = 60, fast, signal
+        start = 0, count = 60, fast, signal, filesOnly, from
     }) {
         const params = new URLSearchParams({ dir, search: search.trim(), start, count });
         if (recursive) params.set('recursive', 'true');
         if (includeTags) params.set('includeTags', includeTags);
         if (excludeTags) params.set('excludeTags', excludeTags);
         if (fast) params.set('fast', fast);
+        if (filesOnly) params.set('filesOnly', 'true');
+        if (from) {
+            params.set('fromId', from.name);
+            params.set('fromTime', from.metadata.TimeStamp);
+        }
         for (const key of ['accessStatus', 'listType', 'label', 'fileType', 'channel', 'channelName']) {
             if (filters[key]?.length) params.set(key, filters[key].join(','));
         }
-        if (!recursive && (search.trim() || includeTags || excludeTags || Object.values(filters).some(values => values.length))) {
+        if (!filesOnly && !recursive && (search.trim() || includeTags || excludeTags || Object.values(filters).some(values => values.length))) {
             params.set('directoryCounts', 'true');
         }
         const response = await fetchWithAuth('/api/manage/list?' + params, { method: 'GET', signal });
@@ -287,15 +292,31 @@ class FileManager {
 
     async loadMoreFiles(query = {}) {
         const fileList = this.getMutableFileList();
-        // 首屏可能是旧快照。此时从头取到目标页，避免把不同版本的列表拼在一起。
         const loaded = fileList.files.length;
-        const replace = fileList.indexSyncing || fileList.removedFromPage;
-        const start = replace ? 0 : loaded;
-        const count = (query.count ?? 60) + (replace ? loaded : 0) + (fileList.removedFromPage || 0);
-        const page = await this.requestPage({ ...query, start, count });
+        const count = query.count ?? 60;
+        // 同步中或删除后需要从头对齐，避免把不同版本的列表拼在一起。
+        const reload = async () => {
+            const page = await this.requestPage({ ...query, start: 0, count: loaded + count + (fileList.removedFromPage || 0) });
+            if (query.signal?.aborted || this.fileListCache !== fileList) return false;
+            return this.updateFileListCache(page).cacheUpdated;
+        };
+        if (fileList.indexSyncing || fileList.removedFromPage) return reload();
+
+        // 保留上一页末行作为校验。支持游标的数据库可直接定位，其余后端仍按偏移分页。
+        const last = fileList.files.at(-1);
+        const from = last?.metadata?.TimeStamp ? last : null;
+        const overlap = from ? 1 : 0;
+        const page = await this.requestPage({
+            ...query, filesOnly: true, from, start: loaded - overlap, count: count + overlap
+        });
         if (query.signal?.aborted || this.fileListCache !== fileList) return false;
-        if (replace) return this.updateFileListCache(page).cacheUpdated;
-        fileList.files.push(...page.files);
+        if (from && (page.files[0]?.name !== from.name || page.files[0].metadata.TimeStamp !== from.metadata.TimeStamp)) {
+            return reload();
+        }
+        const available = query.recursive ? fileList.totalCount : fileList.directFileCount;
+        const incoming = page.files.slice(overlap);
+        if (page.removedFromPage || incoming.length < Math.min(count, available - loaded)) return reload();
+        fileList.files.push(...incoming);
         return this.updateFileListCache(fileList).cacheUpdated;
     }
 }

@@ -63,8 +63,39 @@ describe('file list reads', () => {
         expect(params.get('dir')).toBe('A&B+#%/');
         expect(params.get('start')).toBe('1');
         expect(params.get('count')).toBe('30');
+        expect(params.get('filesOnly')).toBe('true');
         expect(params.get('recursive')).toBe('true');
         expect(fileManager.getLocalFileList()).toEqual({ files: [{ name: 'first.png' }, { name: 'second.png' }], directories: ['album'], totalCount: 2 });
+    });
+
+    it('requests only filtered files after the last row and keeps the first page summary', async () => {
+        const file = name => ({ name, metadata: { TimeStamp: 10 } });
+        const page = {
+            files: [file('a'), file('b')], totalCount: 5, directFileCount: 3,
+            directories: ['sub'], directoryCounts: { sub: 2 }
+        };
+        fileManager.updateFileListCache(page);
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ files: [file('b'), file('c')] }));
+        await fileManager.loadMoreFiles({ count: 1, filters: { fileType: ['image'] } });
+        const params = new URL(fetchWithAuth.mock.calls[0][0], 'https://test').searchParams;
+        expect(Object.fromEntries(params)).toMatchObject({
+            start: '1', count: '2', filesOnly: 'true', fromTime: '10', fromId: 'b', fileType: 'image'
+        });
+        expect(params.has('directoryCounts')).toBe(false);
+        expect(fileManager.getLocalFileList()).toEqual({ ...page, files: [file('a'), file('b'), file('c')] });
+    });
+
+    it('reloads the current range when the next page no longer starts at the cached boundary', async () => {
+        const file = name => ({ name, metadata: { TimeStamp: 10 } });
+        fileManager.updateFileListCache({ files: [file('a')], totalCount: 2, directFileCount: 2, directories: [] });
+        const fresh = { files: [file('b'), file('c')], totalCount: 2, directFileCount: 2, directories: [] };
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ files: fresh.files })).mockResolvedValueOnce(Response.json(fresh));
+        await fileManager.loadMoreFiles({ count: 1 });
+        const params = new URL(fetchWithAuth.mock.calls[1][0], 'https://test').searchParams;
+        expect(params.get('start')).toBe('0');
+        expect(params.get('count')).toBe('2');
+        expect(params.has('filesOnly')).toBe(false);
+        expect(fileManager.getLocalFileList()).toEqual(fresh);
     });
 
     it('replaces a stale first page instead of appending a page from a newer index', async () => {
