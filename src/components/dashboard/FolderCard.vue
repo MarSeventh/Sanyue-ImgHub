@@ -1,5 +1,5 @@
 <template>
-    <el-card class="img-card folder-card">
+    <el-card class="img-card folder-card" shadow="never">
         <el-checkbox v-model="localSelected" @change="$emit('update:selected', localSelected)"></el-checkbox>
         <div class="folder-icon" @click="$emit('enter')">
             <font-awesome-icon icon="folder-open" class="folder-icon-svg"/>
@@ -74,7 +74,6 @@ export default {
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--glass-border);
     border-radius: 8px;
-    box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
 }

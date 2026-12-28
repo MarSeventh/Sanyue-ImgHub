@@ -737,85 +737,6 @@ export default {
     background: var(--bg-color);
 }
 
-/* 定义顺时针和逆时针旋转动画 */
-.rotate {
-    animation: spin 2s ease-in-out; /* 动画时长为2秒，执行一次 */
-}
-
-/* 定义放大缩小动画 */
-.scale {
-    animation: scale 0.5s ease-in-out; /* 动画时长为0.5秒，执行一次 */
-}
-
-/* 关键帧：先顺时针旋转，再逆时针旋转 */
-@keyframes spin {
-    0% {
-        transform: rotate(0deg); /* 初始位置 */
-    }
-    25% {
-        transform: rotate(5deg); /* 顺时针旋转20度 */
-    }
-    50% {
-        transform: rotate(0deg); /* 顺时针旋转回到初始位置 */
-    }
-    75% {
-        transform: rotate(-3deg); /* 逆时针旋转20度 */
-    }
-    100% {
-        transform: rotate(0deg); /* 逆时针旋转回到初始位置 */
-    }
-}
-
-@keyframes streamer {
-    0% {
-        background-position: 200% center;
-    }
-    100% {
-        background-position: -200% center;
-    }
-}
-
-
-/* 关键帧：旋转抖动 */
-@keyframes rotate-shake {
-    0% {
-        transform: rotate(0deg); /* 初始位置 */
-    }
-    50% {
-        transform: rotate(10deg); /* 旋转10度 */
-    }
-    100% {
-        transform: rotate(0deg); /* 回到初始位置 */
-    }
-}
-
-/* 关键帧：左右抖动 */
-@keyframes shake {
-    0% {
-        transform: translateX(0); /* 初始位置 */
-    }
-    50% {
-        transform: translateX(-1px); /* 向右移动3像素 */
-    }
-    100% {
-        transform: translateX(0); /* 回到初始位置 */
-    }
-}
-
-/* 关键帧：放大缩小 */
-@keyframes scale {
-    0% {
-        transform: scale(1); /* 初始大小 */
-    }
-    50% {
-        transform: scale(1.1); /* 放大到1.2倍 */
-    }
-    100% {
-        transform: scale(1); /* 回到初始大小 */
-    }
-}
-
-
 /* 桌面端和移动端显示控制 */
 .desktop-only {
     display: inline-block;
@@ -1033,7 +954,7 @@ export default {
     height: 100%;
     padding: 0 10px;
     box-sizing: border-box;
-    transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease !important;
+    transition: background-color 0.25s ease, border-color 0.25s ease !important;
 }
 .upload-folder :deep(.el-input__wrapper:hover) {
     background-color: color-mix(in srgb, var(--el-fill-color-blank) 85%, transparent);
@@ -1085,7 +1006,7 @@ html.dark .upload-folder :deep(.el-input__wrapper:hover) {
     width: var(--quick-toolbar-button-size);
     height: var(--quick-toolbar-button-size);
     border: none;
-    transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+    transition: background-color 0.22s ease, color 0.22s ease;
     margin-left: 0;
     padding: 0;
     border-radius: 999px;
@@ -1126,7 +1047,6 @@ html.dark .upload-folder :deep(.el-input__wrapper:hover) {
 }
 .quick-toolbar-more.is-active {
     background-color: var(--upload-action-btn-hover-bg);
-    box-shadow: var(--upload-action-btn-shadow);
 }
 .quick-toolbar-more {
     margin-top: 4px;
@@ -1143,17 +1063,11 @@ html.dark .upload-folder :deep(.el-input__wrapper:hover) {
 }
 
 /* 按钮悬停效果 */
-.info-container:hover,
 .quick-toolbar-button:hover {
-    transform: scale(1.05);
     background-color: var(--upload-action-btn-hover-bg);
-    box-shadow: var(--upload-action-btn-hover-shadow);
 }
 .quick-toolbar:hover {
     border-color: var(--glass-border-hover);
-}
-.quick-toolbar-button:hover {
-    transform: none;
 }
 .toggle-dark-button:hover,
 .upload-method-button:hover {
@@ -1200,7 +1114,7 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
     border-radius: 12px;
     border: 1px solid var(--glass-border);
     background-color: var(--dialog-bg-color);
-    box-shadow: var(--dialog-box-shadow);
+    box-shadow: none;
 }
 .dialog-action {
     display: flex;
@@ -1227,12 +1141,11 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
     /* 固定行高使字体加载前后的布局一致。 */
     line-height: 1.75;
     color: var(--upload-title-text-color);
-    text-shadow: var(--upload-title-text-shadow);
     position: relative;
     isolation: isolate;
     padding-bottom: 8px;
     cursor: pointer;
-    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), filter 0.25s ease;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     animation: float 4s ease-in-out infinite;
     /* 持续浮动使用同一合成层，使小于一像素的位移连续呈现。 */
     will-change: transform;
@@ -1242,7 +1155,6 @@ html.dark .upload-folder:hover :deep(.el-input__wrapper) {
 }
 .title:hover {
     transform: scale(1.08);
-    filter: drop-shadow(0 0 20px var(--upload-title-hover-glow));
 }
 
 /* 加载期间保持浮动起点，飞入完成后开始循环。 */
@@ -1261,7 +1173,6 @@ html.entry-loading .title {
     background: var(--upload-title-underline-bg);
     border-radius: 3px;
     transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: var(--upload-title-underline-shadow);
 }
 .title:hover::after {
     width: 80%;
@@ -1286,10 +1197,6 @@ html.entry-loading .title {
     opacity: 0;
 }
 
-.title:hover {
-    text-shadow: none;
-}
-
 .title-crayon-text {
     position: absolute;
     left: 50%;
@@ -1300,11 +1207,7 @@ html.entry-loading .title {
     color: var(--upload-title-crayon-deep, #1D2129);
     opacity: 0;
     -webkit-text-stroke: 0.35px var(--upload-title-crayon-edge);
-    text-shadow:
-        -1.2px 0.4px 0 var(--upload-title-crayon-burr),
-        0.9px -0.7px 0 rgba(255, 255, 255, 0.24),
-        1.5px 0.5px 0 var(--upload-title-crayon-dust),
-        -1.7px -0.6px 0 var(--upload-title-crayon-dust);
+    text-shadow: 0.9px -0.7px 0 rgba(255, 255, 255, 0.24);
     transform: translateX(-50%) rotate(-0.8deg);
     transform-origin: left 68%;
     clip-path: inset(-10px 100% -24px -10px);

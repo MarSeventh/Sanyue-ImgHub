@@ -252,7 +252,6 @@ export default {
   font-size: 2rem;
   font-weight: 700;
   margin-bottom: 1rem;
-  color: var(--text-color, #333);
   color: var(--not-found-title-text-color, #2563EB);
 }
 

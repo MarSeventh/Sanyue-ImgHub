@@ -1181,8 +1181,7 @@ export default {
 }
 
 .header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 100;
   display: flex;
   align-items: center;
@@ -1190,7 +1189,6 @@ export default {
   padding: 16px 24px;
   background: rgba(15, 15, 15, 0.95);
   border-bottom: 1px solid #1a1a1a;
-  position: relative;
 }
 
 .header-left {

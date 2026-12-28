@@ -2444,12 +2444,6 @@ html.dark .el-upload__text :deep(em) {
     box-shadow: var(--glass-shadow);
 }
 
-.modern-action-group:hover {
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-    box-shadow: var(--glass-shadow);
-}
-
 .modern-action-btn {
     display: flex;
     align-items: center;
@@ -2461,9 +2455,8 @@ html.dark .el-upload__text :deep(em) {
     background: var(--upload-action-btn-bg);
     color: var(--upload-action-btn-color);
     cursor: pointer;
-    transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+    transition: background-color 0.22s ease, color 0.22s ease, transform 0.22s ease;
     font-size: 14px;
-    box-shadow: var(--upload-action-btn-shadow);
     position: relative;
     overflow: hidden;
     outline: none !important;
@@ -2486,7 +2479,6 @@ html.dark .el-upload__text :deep(em) {
 
 .modern-action-btn:hover {
     background: var(--upload-action-btn-hover-bg);
-    box-shadow: var(--upload-action-btn-hover-shadow);
 }
 
 .modern-action-btn:hover::before {
@@ -2495,7 +2487,6 @@ html.dark .el-upload__text :deep(em) {
 
 .modern-action-btn:active {
     transform: translateY(0) scale(0.97);
-    box-shadow: var(--upload-action-btn-active-shadow);
 }
 
 .modern-action-btn-copy {
@@ -2523,7 +2514,6 @@ html.dark .el-upload__text :deep(em) {
 
 .modern-action-btn-danger:hover {
     background: var(--upload-action-danger-hover-bg);
-    box-shadow: var(--upload-action-danger-hover-shadow);
 }
 
 /* Dropdown Menu Styles */

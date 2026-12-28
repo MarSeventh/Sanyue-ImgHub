@@ -136,13 +136,7 @@ export default {
     color: var(--login-title-color);
     font-family: 'Pacifico', 'Noto Sans SC', sans-serif;
     cursor: pointer;
-    transition: all 0.3s ease;
     letter-spacing: 2px;
-}
-
-.login-title:hover,
-.login-title:focus {
-    text-shadow: 0 0 10px var(--login-title-glow-color, rgba(52, 152, 219, 0.5));
 }
 
 .login-container {
@@ -150,24 +144,16 @@ export default {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    min-height: auto;
-    height: auto;
     width: 600px;
     border-radius: 12px;
-    box-shadow: var(--login-container-box-shadow);
     background-color: var(--glass-bg) !important;
     backdrop-filter: blur(20px) saturate(1.4);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--glass-border);
-    transition: box-shadow 0.3s ease;
     padding: 40px 0;
     gap: 20px;
     position: relative;
     z-index: 101;
-}
-
-.login-container:hover {
-    box-shadow: var(--login-container-hover-box-shadow);
 }
 
 .input-container {
@@ -176,7 +162,6 @@ export default {
     align-items: flex-start;
     width: 80%;
     margin-bottom: 15px;
-    position: relative;
     gap: 8px;
 }
 
@@ -185,37 +170,8 @@ export default {
     font-weight: 600;
     color: var(--login-title-color);
     text-align: left;
-    transition: all 0.3s ease;
     letter-spacing: 0.5px;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
     padding-left: 2px;
-}
-
-.input-name::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    bottom: -2px;
-    width: 100%;
-    height: 2px;
-    background: var(--login-input-underline-color, #5b9bd3);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.3s ease;
-    border-radius: 1px;
-}
-
-.input-container:focus-within .input-name::after,
-.input-container:hover .input-name::after {
-    transform: scaleX(1);
-}
-
-.input-container:focus-within .input-name,
-.input-container:hover .input-name {
-    color: var(--login-input-label-focus-color, #5b9bd3);
 }
 
 .submit {
@@ -227,7 +183,7 @@ export default {
     letter-spacing: 2px;
     border-radius: 12px;
     background-color: var(--primary-color);
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 0.2s ease, width 0.2s ease, border-radius 0.2s ease;
     border: none;
     overflow: hidden;
     position: relative;
@@ -261,71 +217,53 @@ export default {
     to { transform: rotate(360deg); }
 }
 
-@media (hover: hover) and (pointer: fine) {
-    .submit:not(.is-loading):hover {
-        transform: scale(1.05);
-    }
-}
-
-.submit:disabled {
-    cursor: default;
-    transform: none;
-}
-
 .password-input {
     width: 100%;
     height: 50px;
-    position: relative;
 }
 
 .password-input:deep(.el-input__prefix) {
-    color: var(--login-input-icon-color, #59636E);
     font-size: 1rem;
-    transition: color 0.3s ease;
-}
-
-.password-input:deep(.el-input__wrapper):focus-within .el-input__prefix {
-    color: var(--login-input-label-focus-color, #5b9bd3);
 }
 
 .password-input:deep(.el-input__wrapper) {
+    --el-input-icon-color: var(--login-input-icon-color);
+    --el-input-clear-hover-color: var(--el-input-icon-color);
     border-radius: 12px;
     background-color: var(--password-input-bg-color);
     border: 1px solid var(--glass-border);
     box-shadow: none;
     padding: 12px 16px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
-    overflow: hidden;
+    transition: border-color 0.2s ease;
 }
 
-.password-input:deep(.el-input__wrapper)::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    transition: left 0.5s;
+.password-input:deep(.el-input__icon) {
+    transition: color 0.2s ease;
 }
 
-.password-input:deep(.el-input__wrapper):hover::before {
-    left: 100%;
+@media (hover: hover) and (pointer: fine) {
+    .password-input:deep(.el-input__wrapper:hover) {
+        border-color: var(--glass-border-hover);
+        --el-input-clear-hover-color: var(--login-input-focus-color);
+    }
+
+    .submit:not(.is-loading):hover {
+        background-color: color-mix(in srgb, var(--primary-color) 60%, var(--primary-color-accent));
+    }
 }
 
-.password-input:deep(.el-input__wrapper):hover {
-    box-shadow: none;
-    border-color: var(--login-input-underline-color, #5b9bd3);
+.password-input:deep(.el-input__wrapper.is-focus) {
+    border-color: var(--login-input-focus-color);
+    /* 登录框已有实体边框，避免深色主题再叠加一层聚焦内阴影。 */
+    box-shadow: none !important;
 }
 
-.password-input:deep(.el-input__wrapper):focus-within {
-    border-color: var(--login-input-underline-color, #5b9bd3);
-    box-shadow: none;
+.password-input:deep(.el-input__wrapper.is-focus .el-input__prefix .el-input__icon) {
+    color: var(--login-input-focus-color);
 }
 
 .password-input:deep(.el-input__inner) {
-    color: var(--text-color, var(--login-input-text-color, #333));
+    color: var(--text-color);
     font-size: 1rem;
     font-weight: 500;
     background: transparent;
@@ -333,32 +271,17 @@ export default {
     box-shadow: none;
 }
 
-/* 深色模式下输入文字颜色增强 */
-[data-theme="dark"] .password-input:deep(.el-input__inner),
-.dark .password-input:deep(.el-input__inner) {
-    color: var(--text-color, #ffffff) !important;
-}
-
 .password-input:deep(.el-input__inner)::placeholder {
-    color: var(--placeholder-color, var(--text-color-secondary, rgba(150, 150, 150, 0.8)));
+    color: var(--placeholder-color);
     font-weight: 400;
-    transition: opacity 0.3s ease;
 }
 
-.password-input:deep(.el-input__wrapper):focus-within .el-input__inner::placeholder {
-    opacity: 0.7;
-}
-
-.password-input:deep(.el-input__suffix) {
-    color: var(--icon-color, #666);
-}
-
-.password-input:deep(.el-input__suffix-inner) {
-    transition: color 0.3s ease;
-}
-
-.password-input:deep(.el-input__wrapper):hover .el-input__suffix-inner {
-    color: var(--login-input-label-focus-color, #5b9bd3);
+@media (prefers-reduced-motion: reduce) {
+    .submit,
+    .password-input:deep(.el-input__wrapper),
+    .password-input:deep(.el-input__icon) {
+        transition: none;
+    }
 }
 
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
@@ -423,29 +346,31 @@ export default {
     }
 }
 
-.toggle-dark {
-    position: absolute;
-    top: var(--tools-top);
-    right: calc(30px + env(safe-area-inset-right));
-    border: 1px solid var(--glass-border);
-    transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
-    background-color: var(--glass-bg);
-    box-shadow: none;
-    border-radius: 12px;
-}
-.toggle-dark:hover {
-    transform: scale(1.05);
-    border-color: var(--glass-border-hover);
-}
+.toggle-dark,
 .language-switcher {
     position: absolute;
     top: var(--tools-top);
-    right: calc(80px + env(safe-area-inset-right));
-    transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
     background-color: var(--glass-bg);
-    box-shadow: none;
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--glass-border);
     border-radius: 12px;
+    box-shadow: none;
+    transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+
+.toggle-dark:hover,
+.language-switcher:hover {
+    transform: scale(1.05);
+    border-color: var(--glass-border-hover);
+}
+
+.toggle-dark {
+    right: calc(30px + env(safe-area-inset-right));
+}
+
+.language-switcher {
+    right: calc(80px + env(safe-area-inset-right));
     width: 2.5rem;
     height: 2.5rem;
     display: flex;
@@ -466,15 +391,5 @@ export default {
     .language-switcher {
         right: calc(60px + env(safe-area-inset-right));
     }
-}
-.language-switcher:hover {
-    transform: scale(1.05);
-    border-color: var(--glass-border-hover);
-}
-
-.toggle-dark,
-.language-switcher {
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
 }
 </style>

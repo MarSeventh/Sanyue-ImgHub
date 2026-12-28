@@ -2148,7 +2148,7 @@ beforeUnmount() {
 :deep(.el-dialog) {
     border-radius: 12px;
     background-color: var(--dialog-bg-color);
-    box-shadow: var(--dialog-box-shadow);
+    box-shadow: none;
 }
 
 @media (max-width: 768px) {
@@ -2503,7 +2503,6 @@ beforeUnmount() {
     border-radius: 12px;
     overflow-x: auto;
     overflow-y: visible;
-    box-shadow: var(--admin-dashboard-imgcard-shadow);
     margin-top: 15px;
 }
 
@@ -2534,10 +2533,6 @@ beforeUnmount() {
     .list-header {
         display: none;
     }
-}
-
-.question-icon {
-    margin: 0 3px;
 }
 
 .breadcrumb {

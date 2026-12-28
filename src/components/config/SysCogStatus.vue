@@ -1861,10 +1861,6 @@ export default {
   border: 1px solid var(--glass-border);
 }
 
-.chart-card:hover {
-  box-shadow: var(--glass-shadow);
-}
-
 .chart-card,
 .chart-content,
 .pie-chart-container,
@@ -1988,57 +1984,6 @@ html.dark .trend-calendar-btn:hover {
 
 .trend-empty-state {
   height: 320px;
-}
-
-.empty-state .fa-icon {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
-
-.stats-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.stats-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stats-label {
-  min-width: 80px;
-  font-size: 13px;
-  color: #666;
-  font-weight: 500;
-}
-
-.stats-bar {
-  flex: 1;
-  height: 8px;
-  background: #f0f0f0;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.stats-fill {
-  height: 100%;
-  background: var(--primary-color);
-  border-radius: 4px;
-  transition: width 0.6s ease;
-}
-
-.type-fill {
-  background: #16A34A;
-}
-
-.stats-value {
-  min-width: 50px;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--admin-container-color);
 }
 
 /* 饼状图样式 */
@@ -2197,10 +2142,6 @@ html.dark .legend-item:hover {
   border: 1px solid var(--glass-border);
 }
 
-.action-card:hover {
-  box-shadow: var(--glass-shadow);
-}
-
 .overview-card,
 .chart-card,
 .action-card {
@@ -2328,11 +2269,6 @@ html.dark .legend-item:hover {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.4;
-}
-
-.action-btn .fa-icon {
-  margin-right: 8px;
-  font-size: 14px;
 }
 
 /* 索引重建和重复扫描共用蓝色维护按钮样式。 */
@@ -2515,14 +2451,6 @@ html.dark .legend-item:hover {
   z-index: 2;
 }
 
-.file-card-header .fa-icon {
-  color: #60A5FA;
-}
-
-.file-card-header.warning .fa-icon {
-  color: #F59E0B;
-}
-
 /* 底部文件信息 - 浮层在底部 */
 .info-card-footer {
   position: absolute;
@@ -2684,17 +2612,6 @@ html.dark .legend-item:hover {
 
 }
 
-/* 加载动画 */
-.stats-fill {
-  animation: fillAnimation 1s ease-out;
-}
-
-@keyframes fillAnimation {
-  from {
-    width: 0;
-  }
-}
-
 /* 进度显示样式 */
 .progress-container {
   width: 100%;
@@ -2753,12 +2670,6 @@ html.dark .legend-item:hover {
   color: #666;
 }
 
-.progress-count .fa-icon,
-.progress-time .fa-icon {
-  color: var(--primary-color-accent);
-  font-size: 12px;
-}
-
 .progress-message {
   font-size: 13px;
   color: #888;
@@ -2781,10 +2692,6 @@ html.dark .legend-item:hover {
   background: rgba(239, 68, 68, 0.2);
   border-color: rgba(239, 68, 68, 0.5);
   box-shadow: none;
-}
-
-.cancel-btn .fa-icon {
-  margin-right: 8px;
 }
 
 /* 错误显示样式 */
@@ -2862,10 +2769,6 @@ html.dark .legend-item:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: var(--glass-border-hover);
   box-shadow: none;
-}
-
-.error-actions .fa-icon {
-  margin-right: 8px;
 }
 
 /* 暗色模式适配 */

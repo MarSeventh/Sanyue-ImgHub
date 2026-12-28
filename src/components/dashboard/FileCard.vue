@@ -1,5 +1,5 @@
 <template>
-    <el-card class="img-card">
+    <el-card class="img-card" shadow="never">
         <el-checkbox v-model="localSelected" @change="$emit('update:selected', localSelected)"></el-checkbox>
         <div class="file-short-info">
             <div v-if="item.metadata?.ListType === 'White'" class="success-tag">{{ channelTag }}</div>
@@ -240,7 +240,6 @@ export default {
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--glass-border);
     border-radius: 8px;
-    box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
 }

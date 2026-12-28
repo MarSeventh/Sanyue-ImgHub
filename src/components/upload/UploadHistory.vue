@@ -359,7 +359,6 @@ export default {
 
 .header-right .el-button {
     background-color: var(--toolbar-button-bg-color);
-    box-shadow: var(--toolbar-button-shadow);
     border: none;
     color: var(--theme-toggle-color);
     transition: all 0.3s ease;
@@ -367,7 +366,6 @@ export default {
 
 .header-right .el-button:hover {
     transform: scale(1.05);
-    box-shadow: var(--toolbar-button-shadow-hover);
 }
 
 .header-right .el-button.el-button--danger {
@@ -392,13 +390,7 @@ export default {
     background: var(--toolbar-button-bg-color);
     border-radius: 12px;
     overflow: hidden;
-    box-shadow: var(--toolbar-button-shadow);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
     border: 1px solid var(--glass-border);
-}
-
-.grid-item:hover {
-    box-shadow: var(--toolbar-button-shadow-hover);
 }
 
 .grid-preview {
@@ -479,14 +471,12 @@ export default {
     padding: 12px 15px;
     background: var(--toolbar-button-bg-color);
     border-radius: 12px;
-    box-shadow: var(--toolbar-button-shadow);
     border: 1px solid var(--glass-border);
     transition: all 0.3s ease;
 }
 
 .list-item:hover {
     transform: translateX(5px);
-    box-shadow: var(--toolbar-button-shadow-hover);
 }
 
 .list-preview {
@@ -574,12 +564,10 @@ export default {
 
 .action-btn-view {
     background-color: var(--toolbar-button-bg-color);
-    box-shadow: var(--toolbar-button-shadow);
     border: none;
     color: var(--theme-toggle-color);
 }
 .action-btn-view:hover {
-    box-shadow: var(--toolbar-button-shadow-hover);
     color: var(--el-color-primary);
 }
 

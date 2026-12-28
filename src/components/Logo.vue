@@ -151,7 +151,7 @@ export default {
 /* 悬停动画 */
 .logo--hover-enabled:hover {
   transform: scale(1.1) rotate(5deg);
-  filter: brightness(var(--logo-hover-brightness)) drop-shadow(0 0 10px var(--logo-glow-color));
+  filter: brightness(var(--logo-hover-brightness));
 }
 
 /* 响应式设计 */
@@ -180,7 +180,7 @@ export default {
 
 /* 主题适配 */
 .logo {
-  filter: var(--logo-filter, brightness(var(--logo-brightness)) drop-shadow(0 0 0 var(--logo-glow-color)));
+  filter: var(--logo-filter, brightness(var(--logo-brightness)));
   opacity: var(--logo-opacity, 1);
 }
 
@@ -188,6 +188,6 @@ export default {
 html.dark .logo {
   --logo-brightness: 0.9;
   --logo-hover-brightness: 1;
-  filter: var(--logo-dark-filter, brightness(var(--logo-brightness)) drop-shadow(0 0 0 var(--logo-glow-color)));
+  filter: var(--logo-dark-filter, brightness(var(--logo-brightness)));
 }
 </style>

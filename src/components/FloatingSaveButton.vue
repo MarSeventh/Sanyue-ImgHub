@@ -80,16 +80,11 @@ export default {
     color: var(--floating-btn-color);
     border-radius: 50px;
     cursor: pointer;
-    box-shadow: var(--floating-btn-shadow);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 100;
     font-weight: 500;
     font-size: 13px;
     user-select: none;
-}
-
-.floating-save-btn:hover {
-    box-shadow: var(--floating-btn-shadow-hover);
 }
 
 .unsaved-dot {
@@ -107,7 +102,6 @@ export default {
 
 .floating-save-btn:active {
     transform: translateY(-1px);
-    box-shadow: var(--floating-btn-shadow);
 }
 
 .floating-save-btn.is-loading {

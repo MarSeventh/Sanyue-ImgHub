@@ -241,7 +241,6 @@ export default {
   font-size: 2rem;
   font-weight: 700;
   margin-bottom: 1rem;
-  color: var(--text-color, #333);
   color: var(--not-found-title-text-color, #2563EB);
 }
 
@@ -251,15 +250,6 @@ export default {
   margin-bottom: 1rem;
   opacity: 0.9;
   color: var(--text-color, #333);
-}
-
-.status-description-en {
-  font-size: 0.95rem;
-  line-height: 1.5;
-  margin-bottom: 2rem;
-  opacity: 0.7;
-  color: var(--text-color-secondary, #666);
-  font-style: italic;
 }
 
 /* 操作按钮 */
@@ -482,10 +472,6 @@ export default {
     font-size: 1rem;
   }
   
-  .status-description-en {
-    font-size: 0.9rem;
-  }
-  
   .status-actions {
     flex-direction: column;
     align-items: center;
@@ -523,10 +509,6 @@ export default {
     font-size: 0.95rem;
   }
   
-  .status-description-en {
-    font-size: 0.85rem;
-  }
-  
   .shield-icon {
     font-size: 2.5rem;
   }
@@ -545,10 +527,6 @@ export default {
   
   .status-description {
     color: var(--text-color, #e4e7ed);
-  }
-  
-  .status-description-en {
-    color: var(--text-color-secondary, #A1A1AA);
   }
   
   .help-text {

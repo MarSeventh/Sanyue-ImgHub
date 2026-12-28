@@ -187,7 +187,7 @@ export default {
     border-radius: 12px;
     border: 1px solid var(--glass-border);
     background-color: var(--popper-bg-color);
-    box-shadow: var(--popper-shadow);
+    box-shadow: none;
     padding: 6px 0;
     overflow: hidden;
 }

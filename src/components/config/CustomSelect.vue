@@ -161,7 +161,7 @@ html.dark .custom-select-trigger:hover {
     background: var(--popper-bg-color);
     border: 1px solid var(--glass-border);
     border-radius: 8px;
-    box-shadow: var(--popper-shadow);
+    box-shadow: none;
     z-index: 2000;
     max-height: 280px;
     overflow-x: hidden;

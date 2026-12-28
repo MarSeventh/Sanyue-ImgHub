@@ -1334,17 +1334,6 @@ mounted() {
     font-size: 32px;
 }
 
-/* 渠道警告提示 */
-.channel-warning {
-    margin: 0 20px 16px;
-    padding: 10px 14px;
-    font-size: 13px;
-    color: var(--el-color-warning);
-    background: var(--el-color-warning-light-9);
-    border-radius: 6px;
-    border-left: 3px solid var(--el-color-warning);
-}
-
 /* 下拉选项图标样式 */
 .channel-type-option {
     display: inline-flex;

@@ -91,7 +91,6 @@ export default {
     background: var(--admin-dashboard-imgcard-bg-color);
     border: 1px solid var(--glass-border);
     border-radius: 8px;
-    box-shadow: var(--admin-dashboard-imgcard-shadow);
     overflow: hidden;
     position: relative;
 }

@@ -110,8 +110,6 @@ body {
     /* 项目级主操作强调色 */
     --popper-bg-color: #FFFFFF;
     /* Element Plus 下拉浮层背景 */
-    --popper-shadow: none;
-    /* Element Plus 下拉浮层阴影 */
     --image-preview-filter: none;
     /* 图片预览滤镜 */
     --text-bg-color: #F2F3F5;
@@ -148,44 +146,20 @@ body {
     /* 上传页主标题颜色 */
     --upload-title-text-color: #4E5969;
     /* 上传页标题后缀颜色 */
-    --upload-title-text-shadow: none;
-    /* 上传页标题后缀阴影（none 表示关闭） */
-    --upload-title-hover-glow: transparent;
-    /* 上传页标题 hover 光晕（transparent 表示关闭） */
     --upload-title-underline-bg: #2563EB;
     /* 上传页标题 hover 下划线 */
-    --upload-title-underline-shadow: none;
-    /* 上传页标题 hover 下划线阴影（none 表示关闭） */
     --upload-title-crayon-deep: #1D2129;
     /* 上传页标题蜡笔深色 */
     --upload-title-crayon-edge: #C9CDD4;
     /* 上传页标题蜡笔边缘 */
-    --upload-title-crayon-burr: transparent;
-    /* 上传页标题纹理毛刺（transparent 表示关闭） */
-    --upload-title-crayon-dust: transparent;
-    /* 上传页标题纹理粉尘（transparent 表示关闭） */
 
     /* 上传页操作按钮组与任务列表工具按钮 */
-    --modern-action-group-bg: #F7F8FA;
-    /* 操作按钮组背景 */
-    --modern-action-group-border: #E5E6EB;
-    /* 操作按钮组边框 */
-    --logo-glow-color: transparent;
-    /* Logo hover 光晕（transparent 表示关闭） */
-    --modern-action-group-hover-bg: #F2F3F5;
-    /* 操作按钮组悬浮背景 */
     --upload-action-btn-bg: transparent;
     /* 上传列表顶部工具按钮背景 */
     --upload-action-btn-color: #4E5969;
     /* 上传列表顶部工具按钮默认颜色 */
-    --upload-action-btn-shadow: none;
-    /* 上传列表顶部工具按钮阴影 */
     --upload-action-btn-hover-bg: #F2F3F5;
     /* 上传列表顶部工具按钮悬浮背景 */
-    --upload-action-btn-hover-shadow: none;
-    /* 上传列表顶部工具按钮悬浮阴影 */
-    --upload-action-btn-active-shadow: none;
-    /* 上传列表顶部工具按钮按下阴影 */
     --upload-action-copy-color: var(--primary-color);
     /* 上传列表复制按钮颜色 */
     --upload-action-retry-color: #16A34A;
@@ -196,8 +170,6 @@ body {
     /* 上传列表清空按钮背景 */
     --upload-action-danger-hover-bg: #FEF2F2;
     /* 上传列表清空按钮悬浮背景 */
-    --upload-action-danger-hover-shadow: none;
-    /* 上传列表清空按钮悬浮阴影 */
     --file-name-bg: #F7F8FA;
     /* 文件名背景 */
     --file-name-border: #E5E6EB;
@@ -215,10 +187,6 @@ body {
     /* 上传页与异常提示页工具按钮 */
     --toolbar-button-bg-color: #FFFFFF;
     /* 工具按钮背景 */
-    --toolbar-button-shadow: none;
-    /* 工具按钮阴影 */
-    --toolbar-button-shadow-hover: none;
-    /* 工具按钮 hover 阴影 */
     --toolbar-button-color: #4E5969;
     /* 工具按钮文字颜色 */
 
@@ -233,16 +201,8 @@ body {
     /* 密码输入框背景 */
     --login-title-color: #1D2129;
     /* 登录标题颜色 */
-    --login-container-box-shadow: none;
-    /* 登录容器阴影 */
-    --login-container-hover-box-shadow: none;
-    /* 登录容器悬浮阴影 */
-    --login-title-glow-color: transparent;
-    /* 登录标题光晕（transparent 表示关闭） */
-    --login-input-underline-color: var(--primary-color);
-    /* 登录输入框下划线颜色 */
-    --login-input-label-focus-color: var(--primary-color);
-    /* 登录输入框标签聚焦颜色 */
+    --login-input-focus-color: var(--primary-color);
+    /* 登录输入框聚焦时的边框和图标颜色 */
 
     /* 弹窗与设置表单 */
     --dialog-bg-color: #FFFFFF;
@@ -251,8 +211,6 @@ body {
     /* Element Plus 弹窗和确认框表面背景 */
     --dialog-backdrop-blur: 12px;
     /* Element Plus 弹窗和确认框背景模糊 */
-    --dialog-box-shadow: none;
-    /* 弹窗阴影 */
     --dialog-section-bg-color: #F2F3F5;
     /* 弹窗表单区块背景 */
     --dialog-control-bg-color: #F7F8FA;
@@ -269,8 +227,6 @@ body {
     /* 管理端顶部页面切换器 */
     --tabs-dropdown-popper-bg-color: #FFFFFF;
     /* 页面切换器展开菜单背景 */
-    --tabs-dropdown-popper-shadow: none;
-    /* 页面切换器展开菜单阴影 */
     --tabs-switcher-hover-bg: color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
     --tabs-switcher-border-color: #E5E6EB;
     --tabs-switcher-accent-color: var(--primary-color);
@@ -285,26 +241,8 @@ body {
     /* 管理端默认文字颜色 */
     --admin-dashborad-stats-bg-color: #FFFFFF;
     /* 系统状态统计卡片背景 */
-    --admin-dashboard-btn-color: #4E5969;
-    /* 文件管理分页按钮文字颜色 */
-    --admin-dashboard-btn-bg-color: #FFFFFF;
-    /* 文件管理分页按钮背景 */
-    --admin-dashboard-btn-shadow: none;
-    /* 文件管理分页按钮阴影 */
-    --admin-dashboard-btn-hover-shadow: none;
-    /* 文件管理分页按钮 hover 阴影 */
     --admin-dashboard-imgcard-bg-color: #FFFFFF;
     /* 文件管理文件卡片背景 */
-    --admin-dashboard-imgcard-shadow: none;
-    /* 文件管理文件卡片阴影 */
-    --admin-dashboard-tag-suggestion-bg-color: #FFFFFF;
-    /* 文件管理标签建议浮层背景 */
-    --admin-dashboard-tag-suggestion-border-color: #E5E6EB;
-    /* 文件管理标签建议浮层边框 */
-    --admin-dashboard-tag-suggestion-box-shadow: none;
-    /* 文件管理标签建议浮层阴影 */
-    --admin-dashboard-tag-suggestion-item-hover-bg-color: #F7F8FA;
-    /* 文件管理标签建议项 hover 背景 */
 
     /* 文件管理骨架屏 */
     --skeleton-bg-color: #E5E6EB;
@@ -316,9 +254,7 @@ body {
     --admin-batch-toolbar-border: var(--glass-border);
     --admin-batch-toolbar-shadow: var(--glass-shadow);
     --admin-batch-action-bg: transparent;
-    --admin-batch-action-shadow: none;
     --admin-batch-action-hover-bg: color-mix(in srgb, var(--primary-color) 10%, transparent);
-    --admin-batch-action-hover-shadow: none;
     --admin-batch-action-color: var(--el-text-color-regular);
     --admin-batch-delete-color: var(--el-color-danger);
     --admin-batch-clear-color: var(--el-text-color-secondary);
@@ -338,8 +274,6 @@ body {
 
     /* 悬浮保存按钮 */
     --floating-btn-color: #FFFFFF;
-    --floating-btn-shadow: none;
-    --floating-btn-shadow-hover: none;
     --floating-btn-right: 32px;
     --floating-btn-bottom: 32px;
 
@@ -391,7 +325,6 @@ body {
     --text-color: #1D2129;
     --text-color-secondary: #59636E;
     --login-input-icon-color: #86909C;
-    --icon-color: #59636E;
     --placeholder-color: #86909C;
 }
 
@@ -406,8 +339,6 @@ body {
     /* 项目级主操作强调色 */
     --popper-bg-color: #161618;
     /* Element Plus 下拉浮层背景 */
-    --popper-shadow: none;
-    /* Element Plus 下拉浮层阴影 */
     --image-preview-filter: brightness(0.7);
     /* 深色主题下压暗文件预览图 */
     --text-bg-color: #1F1F22;
@@ -445,54 +376,26 @@ body {
     /* 上传页主标题颜色 */
     --upload-title-text-color: #A1A1AA;
     /* 上传页标题后缀颜色 */
-    --upload-title-text-shadow: none;
-    /* 上传页标题后缀阴影（none 表示关闭） */
-    --upload-title-hover-glow: transparent;
-    /* 上传页标题 hover 光晕（transparent 表示关闭） */
     --upload-title-underline-bg: #60A5FA;
     /* 上传页标题 hover 下划线 */
-    --upload-title-underline-shadow: none;
-    /* 上传页标题 hover 下划线阴影（none 表示关闭） */
     --upload-title-crayon-deep: #FAFAFA;
     /* 上传页标题蜡笔深色 */
     --upload-title-crayon-edge: #3A3A3F;
     /* 上传页标题蜡笔边缘 */
-    --upload-title-crayon-burr: transparent;
-    /* 上传页标题纹理毛刺（transparent 表示关闭） */
-    --upload-title-crayon-dust: transparent;
-    /* 上传页标题纹理粉尘（transparent 表示关闭） */
 
     /* 上传页与异常提示页工具按钮 */
     --toolbar-button-bg-color: #161618;
     /* 工具按钮背景 */
-    --toolbar-button-shadow: none;
-    /* 工具按钮阴影 */
-    --toolbar-button-shadow-hover: none;
-    /* 工具按钮 hover 阴影 */
     --toolbar-button-color: #A1A1AA;
     /* 工具按钮文字颜色 */
 
     /* 上传页操作按钮组与任务列表工具按钮 */
-    --modern-action-group-bg: #131316;
-    /* 操作按钮组背景 */
-    --modern-action-group-border: #2A2A2E;
-    /* 操作按钮组边框 */
-    --logo-glow-color: transparent;
-    /* Logo hover 光晕（transparent 表示关闭） */
-    --modern-action-group-hover-bg: #1F1F22;
-    /* 操作按钮组悬浮背景 */
     --upload-action-btn-bg: transparent;
     /* 上传列表顶部工具按钮背景 */
     --upload-action-btn-color: #A1A1AA;
     /* 上传列表顶部工具按钮默认颜色 */
-    --upload-action-btn-shadow: none;
-    /* 上传列表顶部工具按钮阴影 */
     --upload-action-btn-hover-bg: #1F1F22;
     /* 上传列表顶部工具按钮悬浮背景 */
-    --upload-action-btn-hover-shadow: none;
-    /* 上传列表顶部工具按钮悬浮阴影 */
-    --upload-action-btn-active-shadow: none;
-    /* 上传列表顶部工具按钮按下阴影 */
     --upload-action-copy-color: var(--primary-color-accent);
     /* 上传列表复制按钮颜色 */
     --upload-action-retry-color: #4ADE80;
@@ -503,8 +406,6 @@ body {
     /* 上传列表清空按钮背景 */
     --upload-action-danger-hover-bg: rgba(248, 113, 113, 0.12);
     /* 上传列表清空按钮悬浮背景 */
-    --upload-action-danger-hover-shadow: none;
-    /* 上传列表清空按钮悬浮阴影 */
     --file-name-bg: #1F1F22;
     /* 文件名背景 */
     --file-name-border: #2A2A2E;
@@ -531,16 +432,8 @@ body {
     /* 密码输入框背景 */
     --login-title-color: #FAFAFA;
     /* 登录标题颜色 */
-    --login-container-box-shadow: none;
-    /* 登录容器阴影 */
-    --login-container-hover-box-shadow: none;
-    /* 登录容器悬浮阴影 */
-    --login-title-glow-color: transparent;
-    /* 登录标题光晕（transparent 表示关闭） */
-    --login-input-underline-color: var(--primary-color-accent);
-    /* 登录输入框下划线颜色 */
-    --login-input-label-focus-color: var(--primary-color-accent);
-    /* 登录输入框标签聚焦颜色 */
+    --login-input-focus-color: var(--primary-color-accent);
+    /* 登录输入框聚焦时的边框和图标颜色 */
 
     /* 弹窗与设置表单 */
     --dialog-bg-color: #161618;
@@ -549,8 +442,6 @@ body {
     /* Element Plus 弹窗和确认框表面背景 */
     --dialog-backdrop-blur: 20px;
     /* Element Plus 弹窗和确认框背景模糊 */
-    --dialog-box-shadow: none;
-    /* 弹窗阴影 */
     --dialog-section-bg-color: #1F1F22;
     /* 弹窗表单区块背景 */
     --dialog-control-bg-color: #161618;
@@ -567,8 +458,6 @@ body {
     /* 管理端顶部页面切换器 */
     --tabs-dropdown-popper-bg-color: #161618;
     /* 页面切换器展开菜单背景 */
-    --tabs-dropdown-popper-shadow: none;
-    /* 页面切换器展开菜单阴影 */
     --tabs-switcher-hover-bg: color-mix(in srgb, var(--el-text-color-primary) 14%, transparent);
     --tabs-switcher-border-color: #2A2A2E;
     --tabs-switcher-accent-color: var(--primary-color-accent);
@@ -583,26 +472,8 @@ body {
     /* 管理端默认文字颜色 */
     --admin-dashborad-stats-bg-color: #161618;
     /* 系统状态统计卡片背景 */
-    --admin-dashboard-btn-color: #A1A1AA;
-    /* 文件管理分页按钮文字颜色 */
-    --admin-dashboard-btn-bg-color: #161618;
-    /* 文件管理分页按钮背景 */
-    --admin-dashboard-btn-shadow: none;
-    /* 文件管理分页按钮阴影 */
-    --admin-dashboard-btn-hover-shadow: none;
-    /* 文件管理分页按钮 hover 阴影 */
     --admin-dashboard-imgcard-bg-color: #161618;
     /* 文件管理文件卡片背景 */
-    --admin-dashboard-imgcard-shadow: none;
-    /* 文件管理文件卡片阴影 */
-    --admin-dashboard-tag-suggestion-bg-color: #161618;
-    /* 文件管理标签建议浮层背景 */
-    --admin-dashboard-tag-suggestion-border-color: #2A2A2E;
-    /* 文件管理标签建议浮层边框 */
-    --admin-dashboard-tag-suggestion-box-shadow: none;
-    /* 文件管理标签建议浮层阴影 */
-    --admin-dashboard-tag-suggestion-item-hover-bg-color: #1F1F22;
-    /* 文件管理标签建议项 hover 背景 */
 
     /* 文件管理骨架屏 */
     --skeleton-bg-color: #1F1F22;
@@ -624,9 +495,7 @@ body {
     --admin-batch-toolbar-border: var(--glass-border);
     --admin-batch-toolbar-shadow: var(--glass-shadow);
     --admin-batch-action-bg: transparent;
-    --admin-batch-action-shadow: none;
     --admin-batch-action-hover-bg: color-mix(in srgb, var(--primary-color) 18%, transparent);
-    --admin-batch-action-hover-shadow: none;
     --admin-batch-action-color: var(--el-text-color-regular);
     --admin-batch-delete-color: var(--el-color-danger);
     --admin-batch-clear-color: var(--el-text-color-secondary);
@@ -637,8 +506,6 @@ body {
 
     /* 悬浮保存按钮 */
     --floating-btn-color: #FFFFFF;
-    --floating-btn-shadow: none;
-    --floating-btn-shadow-hover: none;
 
     /* 半透明玻璃表面：卡片、弹窗、顶栏与工具控件共用 */
     --glass-bg: rgba(30, 30, 30, 0.5);
@@ -652,7 +519,6 @@ body {
     --text-color: #FAFAFA;
     --text-color-secondary: #A1A1AA;
     --login-input-icon-color: #71717A;
-    --icon-color: #A1A1AA;
     --placeholder-color: #6B6B73;
 }
 
@@ -1221,7 +1087,7 @@ html.dark .el-switch__label:not(.is-active) {
     border-radius: 8px;
     border: 1px solid var(--glass-border);
     background-color: var(--popper-bg-color);
-    box-shadow: var(--popper-shadow);
+    box-shadow: none;
 }
 
 .el-popover.el-popper {

@@ -1270,6 +1270,6 @@ mounted() {
     border-radius: 12px;
     background-color: var(--dialog-bg-color);
     border: 1px solid var(--glass-border);
-    box-shadow: var(--dialog-box-shadow);
+    box-shadow: none;
 }
 </style>

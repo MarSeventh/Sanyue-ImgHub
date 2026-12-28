@@ -539,7 +539,6 @@ html.dark .upload-list-item-url :deep(.el-input-group__prepend) {
     border-radius: 10px;
     background: var(--upload-action-btn-bg);
     color: var(--upload-action-btn-color);
-    box-shadow: var(--upload-action-btn-shadow);
     cursor: pointer;
     transition: background-color 0.22s ease, color 0.22s ease, transform 0.22s ease;
     font-size: 16px;

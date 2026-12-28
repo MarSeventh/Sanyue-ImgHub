@@ -146,7 +146,6 @@ export default {
   border-radius: 12px;
   color: var(--admin-batch-clear-color);
   background: var(--admin-batch-action-bg);
-  box-shadow: var(--admin-batch-action-shadow);
   transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -154,7 +153,6 @@ export default {
   border-color: var(--glass-border-hover);
   color: var(--primary-color-accent);
   background: var(--admin-batch-action-hover-bg);
-  box-shadow: var(--admin-batch-action-hover-shadow);
 }
 
 .batch-floating-btn.copy,
