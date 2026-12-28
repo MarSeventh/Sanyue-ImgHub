@@ -517,25 +517,20 @@ methods: {
     },
     uploadFile(file) {
         // 如果fileList中不存在该文件，说明已被删除，直接返回
-        if (!this.fileList.find(item => item.uid === file.file.uid)) {
-            return
-        }
+        const fileItem = this.fileList.find(item => item.uid === file.file.uid)
+        if (!fileItem) return
         
         // 并发控制：如果当前上传数已达上限，加入队列等待
         if (this.activeUploads >= this.maxConcurrentUploads) {
             this.uploadQueue.push(file)
-            const waitingItem = this.fileList.find(item => item.uid === file.file.uid)
-            if (waitingItem) waitingItem.status = 'waiting'
+            fileItem.status = 'waiting'
             return
         }
         
         // 开始上传，增加计数
         this.activeUploads++
-        const uploadingItem = this.fileList.find(item => item.uid === file.file.uid)
-        if (uploadingItem) uploadingItem.status = 'uploading'
-
-        const fileItem = this.fileList.find(item => item.uid === file.file.uid)
-        const uploadChannel = fileItem?.uploadChannel || this.uploadChannel
+        fileItem.status = 'uploading'
+        const uploadChannel = fileItem.uploadChannel || this.uploadChannel
 
         // 如果上传渠道为外链，直接使用外链上传
         if (uploadChannel === 'external') {
@@ -544,17 +539,21 @@ methods: {
         }
 
         const limits = this.$store?.getters?.userConfig?.uploadLimits
-        const channelLimit = (uploadChannel === 'discord' ? 9 : 20) * 1024 * 1024
-        const threshold = Math.min(channelLimit, limits?.singleFileSize ?? Infinity)
-        if (uploadChannel === 'webdav' && file.file.size > limits?.singleFileSize) {
+        const exceedsSiteLimit = file.file.size > limits?.maxFileSize
+        const exceedsWebdavLimit = uploadChannel === 'webdav' && file.file.size > limits?.singleFileSize
+        if (exceedsSiteLimit || exceedsWebdavLimit) {
             fileItem.status = 'exception'
-            notifyUpload(fileItem, this.$message, 'error', this.$t('uploadForm.webdavSizeLimit', {
+            fileItem.skipAutoRetry = true
+            const key = exceedsSiteLimit ? 'uploadForm.siteSizeLimit' : 'uploadForm.webdavSizeLimit'
+            notifyUpload(fileItem, this.$message, 'error', this.$t(key, {
                 name: this.truncateFilename(file.file.name),
-                size: limits.singleFileSize / 1024 / 1024
+                size: exceedsSiteLimit ? limits.maxFileSize / 1_000_000 : limits.singleFileSize / 1024 / 1024
             }))
             this.onUploadComplete()
             return
         }
+        const channelLimit = (uploadChannel === 'discord' ? 9 : 20) * 1024 * 1024
+        const threshold = Math.min(channelLimit, limits?.singleFileSize ?? Infinity)
         // HF 在 20 MiB 时就要初始化，由服务端决定使用 Dataset 直传还是 S3 分块。
         if (file.file.size > threshold || (uploadChannel === 'huggingface' && file.file.size >= channelLimit)) {
             this.uploadFileInChunks(file)
@@ -994,6 +993,8 @@ methods: {
             message = this.$t(saved ? 'uploadForm.labelError' : 'uploadForm.databaseError', { name, reason })
         } else if (data?.code === 'FILE_CHANGED') {
             message = this.$t('uploadForm.fileChanged', { name })
+        } else if (err.response?.status === 413) {
+            message = this.$t('uploadForm.fileTooLarge', { name })
         } else if (err.response?.status === 429) {
             message = requestErrorMessage(err)
         } else {
@@ -1002,7 +1003,7 @@ methods: {
         notifyUpload(fileItem, this.$message, 'error', message)
         fileItem.status = 'exception'
         // 同批其他文件也可能触发重试定时器，队列执行时仍需检查此标记。
-        fileItem.skipAutoRetry = formatBlocked || data?.retryable === false || err.response?.status === 429
+        fileItem.skipAutoRetry = formatBlocked || data?.retryable === false || [413, 429].includes(err.response?.status)
         if (this.autoReUpload && !fileItem.skipAutoRetry) {
             this.scheduleAutoRetry();
         }
@@ -1375,7 +1376,9 @@ methods: {
                         .catch(error => {
                             this.$message({
                                 type: 'warning',
-                                message: this.$t('uploadForm.urlRequestFailed')
+                                message: this.$t(error.response?.status === 413
+                                    ? 'uploadForm.urlFileTooLarge'
+                                    : 'uploadForm.urlRequestFailed')
                             });
                         });
                     }

@@ -200,6 +200,24 @@ describe('upload format failures', () => {
         expect(vm.uploadSingleFile).toHaveBeenCalledTimes(chunked ? 0 : 1);
     });
 
+    it.each(['telegram', 'discord', 's3', 'huggingface', 'webdav'])('checks the site file limit before splitting %s uploads', channel => {
+        const file = { uid: '1', name: 'sample.bin', size: 6_000_000 };
+        const item = { uid: file.uid, uploadChannel: channel };
+        const vm = {
+            fileList: [item], activeUploads: 0, maxConcurrentUploads: 2,
+            $store: { getters: { userConfig: { uploadLimits: { maxFileSize: 6_000_000, chunked: false } } } },
+            $t: i18n.global.t.bind(i18n.global), truncateFilename: name => name, $message: { error: vi.fn() },
+            uploadFileInChunks: vi.fn(), uploadSingleFile: vi.fn(), onUploadComplete: vi.fn(),
+        };
+        UploadForm.methods.uploadFile.call(vm, { file });
+        UploadForm.methods.uploadFile.call(vm, { file: { ...file, size: file.size + 1 } });
+        expect(vm.uploadSingleFile).toHaveBeenCalledOnce();
+        expect(vm.uploadFileInChunks).not.toHaveBeenCalled();
+        expect(vm.onUploadComplete).toHaveBeenCalledOnce();
+        expect(item).toMatchObject({ status: 'exception', skipAutoRetry: true });
+        expect(vm.$message.error).toHaveBeenCalledWith(expect.stringContaining('6 MB'));
+    });
+
     it('uses the platform chunk size for initialization and the actual file slices', async () => {
         const chunkSize = 5 * 1024 ** 2;
         const file = Object.assign(new File([new Uint8Array(chunkSize + 1)], 'photo.jpg'), { uid: 'a' });
