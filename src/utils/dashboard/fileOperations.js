@@ -1,8 +1,14 @@
 import fetchWithAuth from '@/utils/fetchWithAuth';
-import { requireOk } from '@/utils/requestError';
+import { databaseErrorMessage, requireOk } from '@/utils/requestError';
 import i18n from '@/locales';
 
-export function fileOperationError(code) {
+export function fileOperationError(code, channel) {
+    const message = databaseErrorMessage(code);
+    if (message) return message;
+    if (code === 'STORAGE_RATE_LIMIT' && channel) {
+        const name = { HuggingFace: 'Hugging Face', CloudflareR2: 'Cloudflare R2' }[channel] || channel;
+        return i18n.global.t('dashboard.fileError.CHANNEL_RATE_LIMIT', { channel: name });
+    }
     const key = 'dashboard.fileError.' + code;
     return i18n.global.t(i18n.global.te(key) ? key : 'dashboard.fileError.FAILED');
 }
@@ -50,6 +56,10 @@ async function submitPage(url, payload, controller) {
             body: JSON.stringify(payload),
             signal: controller.signal,
         });
+        if (response.status === 503 && response.headers.get('content-type')?.includes('application/json')) {
+            const { code } = await response.json();
+            if (databaseErrorMessage(code)) throw Object.assign(new Error(code), { code });
+        }
         return await requireOk(response).json();
     } finally {
         clearTimeout(timer);

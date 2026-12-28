@@ -194,6 +194,7 @@ import { startTask } from '@/utils/toast'
 import * as imageConversion from 'image-conversion'
 import { mapGetters } from 'vuex'
 import { buildFileUrls, updateFileListUrls, getUrlByFormat } from '@/utils/upload/urlBuilder'
+import { databaseErrorMessage, requestErrorMessage } from '@/utils/requestError'
 import { isUploadFormatError } from '@/utils/upload/fileFormat'
 import { computeSha256 } from '@/utils/upload/sha256'
 import { expireQuery } from '@/utils/fileExpiry'
@@ -983,13 +984,26 @@ methods: {
         const fileItem = this.fileList.find(item => item.uid === file.uid)
         if (!fileItem) return // 文件已被删除
         
+        const name = this.truncateFilename(file.name)
+        const data = err.response?.data
+        const reason = databaseErrorMessage(data?.code)
         const formatBlocked = isUploadFormatError(err)
-        notifyUpload(fileItem, this.$message, 'error', this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name: this.truncateFilename(file.name) }))
+        let message
+        if (reason) {
+            const saved = data.operation === 'DATABASE_LABEL' && data.code !== 'DATABASE_LABEL'
+            message = this.$t(saved ? 'uploadForm.labelError' : 'uploadForm.databaseError', { name, reason })
+        } else if (data?.code === 'FILE_CHANGED') {
+            message = this.$t('uploadForm.fileChanged', { name })
+        } else if (err.response?.status === 429) {
+            message = requestErrorMessage(err)
+        } else {
+            message = this.$t(formatBlocked ? 'uploadForm.formatNotAllowed' : 'uploadForm.uploadFailed', { name })
+        }
+        notifyUpload(fileItem, this.$message, 'error', message)
         fileItem.status = 'exception'
-        fileItem.formatBlocked = formatBlocked
-        
-        // 如果开启了自动重试，安排自动重试
-        if (this.autoReUpload && !formatBlocked) {
+        // 同批其他文件也可能触发重试定时器，队列执行时仍需检查此标记。
+        fileItem.skipAutoRetry = formatBlocked || data?.retryable === false || err.response?.status === 429
+        if (this.autoReUpload && !fileItem.skipAutoRetry) {
             this.scheduleAutoRetry();
         }
         // 注意：并发控制的 onUploadComplete 已在各上传方法的 finally 中调用
@@ -1403,8 +1417,8 @@ methods: {
             // 手动重试开启一轮新的尝试，不受上一轮自动重试次数限制
             if (isManualRetry) {
                 fileItem.retryCount = 0
-                fileItem.formatBlocked = false
-            } else if (fileItem.formatBlocked) {
+                fileItem.skipAutoRetry = false
+            } else if (fileItem.skipAutoRetry) {
                 this.exceptionList.push(file)
                 return
             }

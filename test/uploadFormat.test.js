@@ -7,6 +7,7 @@ import axios from '@/utils/axios';
 import FileFormatSettings from '@/components/config/FileFormatSettings.vue';
 import SysCogUpload from '@/components/config/SysCogUpload.vue';
 import UploadForm from '@/components/upload/UploadForm.vue';
+import i18n from '@/locales';
 import { FORMAT_GROUPS, normalizeExtensions, isValidExtension } from '@/utils/upload/fileFormat';
 import { mountTemplate } from './helpers/renderTemplate';
 import { settingsSnapshot } from '@/mixins/unsavedSettings';
@@ -137,6 +138,22 @@ describe('upload format failures', () => {
         expect(vm.abortControllers.size).toBe(0);
     });
 
+    it('reports a saved record with failed moderation and skips automatic reuploads from another timer', () => {
+        const file = { uid: '1', name: 'photo.png' };
+        const vm = {
+            fileList: [{ ...file }], exceptionList: [], autoReUpload: true, maxRetryCount: 3,
+            $t: i18n.global.t.bind(i18n.global), truncateFilename: name => name, $message: { error: vi.fn() },
+            scheduleAutoRetry: vi.fn(), uploadFile: vi.fn(),
+        };
+        const data = { code: 'D1_WRITE_LIMIT', operation: 'DATABASE_LABEL', retryable: false };
+        UploadForm.methods.handleError.call(vm, { response: { status: 500, data } }, file);
+        expect(vm.$message.error).toHaveBeenCalledWith(expect.stringMatching(/photo.png.*已保存.*审核.*D1/));
+        expect(vm.scheduleAutoRetry).not.toHaveBeenCalled();
+        UploadForm.methods.retryFailedFiles.call(vm, [{ file }]);
+        expect(vm.uploadFile).not.toHaveBeenCalled();
+        expect(vm.exceptionList).toHaveLength(1);
+    });
+
     it('shows the localized reason and skips automatic retries while retaining manual retry', () => {
         const file = { uid: '1', name: 'file.exe' };
         const request = { file };
@@ -155,7 +172,7 @@ describe('upload format failures', () => {
         expect(vm.exceptionList).toEqual([request]);
         UploadForm.methods.retryFailedFiles.call(vm, [request], true);
         expect(vm.uploadFile).toHaveBeenCalledOnce();
-        expect(vm.fileList[0].formatBlocked).toBe(false);
+        expect(vm.fileList[0].skipAutoRetry).toBe(false);
         UploadForm.methods.handleError.call(vm, new Error('offline'), file);
         expect(vm.$message.error).toHaveBeenLastCalledWith('uploadForm.uploadFailed');
         expect(vm.scheduleAutoRetry).toHaveBeenCalledOnce();

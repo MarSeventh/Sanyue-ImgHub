@@ -1285,7 +1285,7 @@ methods: {
             notes,
             items: failed.map(item => ({
                 name: item.fileId,
-                reason: fileOperationError(item.code || item.error),
+                reason: fileOperationError(item.code || item.error, item.channel),
                 canForce: action === 'delete' && !!item.sourceIdentity,
             })),
             force: names => {

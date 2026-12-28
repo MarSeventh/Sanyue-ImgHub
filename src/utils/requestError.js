@@ -24,9 +24,19 @@ export function requireOk(response, { allowBusinessErrors = false } = {}) {
     return response;
 }
 
+export function databaseErrorMessage(code) {
+    if (/^(DATABASE_|D1_)/.test(code) && i18n.global.te('request.' + code)) return i18n.global.t('request.' + code);
+}
+
 export function requestErrorMessage(error, fallback) {
+    const databaseMessage = databaseErrorMessage(error?.code);
+    if (databaseMessage) return databaseMessage;
     if (error?.response) {
         const code = requestErrorCode(error.response);
+        const headers = error.response.headers;
+        if (code === 'RATE_LIMITED' && headers?.get?.('cf-ray') && headers.get('content-type')?.includes('text/html')) {
+            return i18n.global.t('request.CLOUDFLARE_RATE_LIMIT');
+        }
         if (code) return i18n.global.t('request.' + code, { status: error.response.status });
     } else if (error?.isAxiosError || error instanceof TypeError) {
         return i18n.global.t('request.network');

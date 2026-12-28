@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/utils/fetchWithAuth', () => ({ default: vi.fn() }));
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { fileManager } from '@/utils/fileManager';
-import { runFileOperation } from '@/utils/dashboard/fileOperations';
+import { fileOperationError, runFileOperation } from '@/utils/dashboard/fileOperations';
+import { requestErrorMessage } from '@/utils/requestError';
 import { createApp, nextTick } from 'vue';
 import Dashboard from '@/views/AdminDashBoard.vue';
 
@@ -19,6 +20,17 @@ afterEach(() => {
 });
 
 describe('dashboard folder and batch operations', () => {
+    it('distinguishes storage throttling, database quotas and site rate limits', async () => {
+        expect(fileOperationError('STORAGE_RATE_LIMIT', 'HuggingFace')).toContain('Hugging Face');
+        expect(fileOperationError('DATABASE_RATE_LIMIT')).toContain('数据库');
+        expect(fileOperationError('D1_WRITE_LIMIT')).toContain('D1');
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ code: 'D1_READ_LIMIT' }, { status: 503 }));
+        const result = await runFileOperation('delete', [{ name: 'folder', isFolder: true }], null, vi.fn());
+        expect(requestErrorMessage(result.interrupted)).toContain('D1');
+        const response = new Response('', { status: 429, headers: { 'cf-ray': 'test', 'Content-Type': 'text/html' } });
+        expect(requestErrorMessage({ response })).toContain('Cloudflare');
+    });
+
     it('removes only confirmed deletions before a stale refresh and accepts a new upload at the same path', async () => {
         const vm = {
             ...Dashboard.methods, pageController: new AbortController(),
