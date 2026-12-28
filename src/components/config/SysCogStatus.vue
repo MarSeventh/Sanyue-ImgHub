@@ -520,6 +520,7 @@
 import { requireOk, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth'
 import { fileManager } from '@/utils/fileManager'
+import { fileOperationError } from '@/utils/dashboard/fileOperations'
 import packageInfo from '../../../package.json'
 import { Doughnut, Line } from 'vue-chartjs'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, PointElement, LineElement, Filler } from 'chart.js'
@@ -944,6 +945,7 @@ export default {
     }, 1000)
   },
   beforeUnmount() {
+    this.dupScanReport = null
     this.indexRequest?.abort()
     if (this.processingPhase !== 'finalizing') this.currentRebuilder?.abort()
     this.cancelClockFontWait?.()
@@ -1018,15 +1020,34 @@ export default {
           }
         )
         // 使用 JSON 传递原始 ID，避免路径中的逗号、百分号等字符被路由重新解释。
-        const response = await fetchWithAuth('/api/manage/delete/batch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileIds: [file.id] })
-        })
-        const body = await requireOk(response).json()
+        const submit = async payload => {
+          const response = await fetchWithAuth('/api/manage/delete/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          })
+          return requireOk(response).json()
+        }
+        if (this.dupScanReport !== report) return
+        let body = await submit({ fileIds: [file.id] })
+        const failed = body.details?.find(item => item.fileId === file.id && !item.success)
+        if (failed?.sourceIdentity && this.dupScanReport === report) {
+          await this.$confirm(
+            [file.id, fileOperationError(failed.code), this.$t('dashboard.forceDeleteWarning')].join('\n'),
+            this.$t('dashboard.forceDelete'),
+            {
+              confirmButtonText: this.$t('dashboard.removeRecords', { count: 1 }),
+              cancelButtonText: this.$t('common.cancel'),
+              type: 'warning'
+            }
+          )
+          if (this.dupScanReport !== report) return
+          body = await submit({ force: true, records: [{ fileId: file.id, sourceIdentity: failed.sourceIdentity }] })
+        }
         if (body.success !== true || !Array.isArray(body.deleted)
           || !body.deleted.includes(file.id) || !Array.isArray(body.failed) || body.failed.length) {
-          throw new Error(body.error || body.failed?.[0]?.error || this.$t('dashboard.deleteFailed'))
+          const failure = body.details?.find(item => !item.success)
+          throw new Error(failure?.code ? fileOperationError(failure.code) : body.error || this.$t('dashboard.deleteFailed'))
         }
 
         const remaining = [group.keep, ...group.duplicates].filter(item => item.id !== file.id)
@@ -1040,8 +1061,9 @@ export default {
         }
         report.redundantCopies = report.duplicateGroups.reduce((count, item) => count + item.duplicates.length, 0)
         fileManager.removeFile(file.id)
-        this.$message.success(this.$t(body.missing?.includes(file.id)
-          ? 'sysStatus.dupScanFileMissing' : 'dashboard.deleteSuccess'))
+        const message = body.missing?.includes(file.id) ? 'sysStatus.dupScanFileMissing'
+          : failed?.sourceIdentity ? 'dashboard.recordsRemoved' : 'dashboard.deleteSuccess'
+        this.$message.success(this.$t(message, { count: 1 }))
         await this.fetchIndexInfo({ afterDeletion: true })
       } catch (error) {
         if (error !== 'cancel' && error !== 'close') {

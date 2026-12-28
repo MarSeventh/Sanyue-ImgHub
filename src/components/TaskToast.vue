@@ -21,21 +21,43 @@
                 {{ determinate ? `${state.count} / ${state.total}` : $t('dashboard.filesProcessed', { count: state.count }) }}
             </span>
             <template v-if="state.report">
-                <button :aria-expanded="expanded" @click="expanded = !expanded">{{ state.report.viewLabel }}</button>
+                <button :aria-expanded="expanded" @click="toggleReport">{{ state.report.viewLabel }}</button>
                 <button class="dismiss" :aria-label="state.report.closeLabel" @click="$emit('close')">
                     <el-icon><Close /></el-icon>
                 </button>
             </template>
         </div>
         <section v-if="expanded" class="toast-surface report">
-            <div class="details" tabindex="0">
+            <template v-if="confirming">
+                <p class="warning">{{ $t('dashboard.forceDeleteWarning') }}</p>
+                <label v-if="eligible.length > 1" class="choice">
+                    <input type="checkbox" :checked="selected.length === eligible.length"
+                        :indeterminate="selected.length > 0 && selected.length < eligible.length"
+                        @change="selected = $event.target.checked ? eligible : []" />
+                    {{ $t('dashboard.selectAllRecords') }}
+                </label>
+                <div class="details">
+                    <label v-for="name in eligible" :key="name" class="choice">
+                        <input v-if="eligible.length > 1" v-model="selected" type="checkbox" :value="name" />
+                        {{ name }}
+                    </label>
+                </div>
+                <footer>
+                    <button class="dismiss" @click="confirming = false">{{ $t('common.cancel') }}</button>
+                    <button class="retry confirm" :disabled="!selected.length" @click="forceDelete">
+                        {{ $t('dashboard.removeRecords', { count: selected.length }) }}
+                    </button>
+                </footer>
+            </template>
+            <div v-else class="details" tabindex="0">
                 <p v-for="note in state.report.notes" :key="note">{{ note }}</p>
                 <div v-for="item in state.report.items" :key="item.name" class="failure">
                     <span>{{ item.name }}</span>
                     <span>{{ item.reason }}</span>
                 </div>
             </div>
-            <footer>
+            <footer v-if="!confirming">
+                <button v-if="eligible.length" class="force" @click="confirmDelete">{{ $t('dashboard.forceDelete') }}</button>
                 <button class="dismiss" @click="$emit('close')">{{ state.report.closeLabel }}</button>
                 <button v-if="state.report.retryLabel" class="retry" @click="retry">{{ state.report.retryLabel }}</button>
             </footer>
@@ -51,7 +73,25 @@ const props = defineProps({ state: { type: Object, required: true } });
 const emit = defineEmits(['close']);
 const icons = { success: CircleCheckFilled, error: CircleCloseFilled, warning: WarningFilled, info: InfoFilled };
 const expanded = ref(false);
+const confirming = ref(false);
+const selected = ref([]);
+const eligible = computed(() => props.state.report?.items.filter(item => item.canForce).map(item => item.name) ?? []);
 const determinate = computed(() => props.state.count > 0 && props.state.total > 0);
+
+function toggleReport() {
+    confirming.value = false;
+    expanded.value = !expanded.value;
+}
+
+function confirmDelete() {
+    selected.value = eligible.value.length === 1 ? eligible.value : [];
+    confirming.value = true;
+}
+
+function forceDelete() {
+    if (props.state.report.force(selected.value)) emit('close');
+    confirming.value = false;
+}
 
 function retry() {
     if (props.state.report.retry()) emit('close');
@@ -116,11 +156,14 @@ button:hover { opacity: .78; }
 }
 .task .report {
     width: min(344px, 100vw - 32px);
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
     flex-direction: column;
     align-items: stretch;
     padding: 12px 14px;
 }
 .details {
+    min-height: 44px;
     max-height: min(38vh, 320px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -139,10 +182,22 @@ p + .failure { margin-top: 9px; }
 .failure span:last-child { flex: none; max-width: 54%; text-align: right; }
 footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
     gap: 12px;
 }
+.force { color: var(--toast-red); margin-right: auto; }
+.warning { color: var(--el-text-color-primary); line-height: 1.55; }
+.choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    line-height: 1.4;
+}
+.choice input { flex: none; margin: 0; accent-color: var(--toast-blue); }
+.choice + .choice { border-top: 1px solid var(--el-border-color-lighter); }
 .retry {
     background: #0969d5;
     color: white;
@@ -150,4 +205,6 @@ footer {
     border-radius: var(--el-border-radius-base);
     margin: 0;
 }
+.confirm { background: #c32c36; }
+.confirm:disabled { opacity: .45; cursor: default; }
 </style>

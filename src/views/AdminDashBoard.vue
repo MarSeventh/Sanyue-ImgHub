@@ -531,7 +531,7 @@ import FilterDropdown from '@/components/dashboard/FilterDropdown.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { copyText } from '@/utils/copyText';
 import { fileManager } from '@/utils/fileManager';
-import { runFileOperation } from '@/utils/dashboard/fileOperations';
+import { fileOperationError, runFileOperation } from '@/utils/dashboard/fileOperations';
 import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import { validateFolderPath } from '@/utils/pathValidator';
@@ -1214,8 +1214,9 @@ methods: {
         this.syncController?.abort();
         this.operationController = controller;
         const moving = action === 'move';
-        const summaryKey = moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
-        const label = this.$t(moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles');
+        const recordsOnly = action === 'deleteRecords';
+        const summaryKey = recordsOnly ? 'dashboard.recordsRemoved' : moving ? 'dashboard.moveCount' : 'dashboard.deleteCount';
+        const label = this.$t(recordsOnly ? 'dashboard.removingRecords' : moving ? 'dashboard.movingFiles' : 'dashboard.deletingFiles');
         const task = startTask(this.$message, label, this.pageController.signal);
         const result = await runFileOperation(action, items, dist, task.progress, controller);
         this.operationController = null;
@@ -1228,7 +1229,7 @@ methods: {
         }
         const summary = result.completed ? this.$t(summaryKey, { count: result.completed }) : '';
         if (result.failed.length || result.interrupted || result.indexPending || result.cleanupPending) {
-            const report = this.fileOperationReport(action, result, summary);
+            const report = this.fileOperationReport(recordsOnly ? 'delete' : action, result, summary, task);
             const type = result.completed || result.cleanupPending ? 'warning' : 'error';
             task.finish(type, report.title, report);
         } else if (result.missing) {
@@ -1255,7 +1256,7 @@ methods: {
         items.forEach(item => { item.selected = false; });
         await this.refreshFileList({ preserveSelection: true });
     },
-    fileOperationReport(action, result, summary) {
+    fileOperationReport(action, result, summary, task) {
         const { failed, interrupted, missing, indexPending, cleanupPending } = result;
         const notes = [];
         if (summary) notes.push(summary);
@@ -1282,7 +1283,25 @@ methods: {
         return {
             title,
             notes,
-            items: failed.map(item => ({ name: item.fileId, reason: this.fileOperationError(item.code || item.error) })),
+            items: failed.map(item => ({
+                name: item.fileId,
+                reason: fileOperationError(item.code || item.error),
+                canForce: action === 'delete' && !!item.sourceIdentity,
+            })),
+            force: names => {
+                if (this.pageController.signal.aborted || this.operationInProgress()) return false;
+                const selected = new Set(names);
+                const records = failed.filter(item => item.sourceIdentity && selected.has(item.fileId))
+                    .map(({ fileId, sourceIdentity }) => ({ fileId, sourceIdentity }));
+                if (!records.length) return false;
+                this.performFileOperation('deleteRecords', records);
+                // 保留未勾选项的失败原因和重试入口，避免重试已提交清理的文件。
+                const remaining = failed.filter(item => !selected.has(item.fileId));
+                if (!remaining.length) return true;
+                const report = this.fileOperationReport(action, { ...result, failed: remaining }, summary, task);
+                task.finish('warning', report.title, report);
+                return false;
+            },
             viewLabel: this.$t('dashboard.viewReport'),
             closeLabel: this.$t('common.close'),
             retryLabel: retry.length ? this.$t('dashboard.retryFiles', { count: retry.length }) : '',
@@ -1291,11 +1310,6 @@ methods: {
                 return this.performFileOperation(action, retry);
             },
         };
-    },
-    fileOperationError(code) {
-        const reasons = ['CONFLICT', 'SAME_PATH', 'MISSING', 'UNSUPPORTED', 'INVALID_FILE', 'EMPTY',
-            'STORAGE', 'FILE_CHANGED', 'VERIFY_MOVE', 'BATCH_LIMIT', 'TOO_MANY_PARTS'];
-        return this.$t('dashboard.fileError.' + (reasons.includes(code) ? code : 'FAILED'));
     },
     handleFolderCopy(folderName) {
         return this.handleBatchCopy([{ name: folderName, isFolder: true }]);

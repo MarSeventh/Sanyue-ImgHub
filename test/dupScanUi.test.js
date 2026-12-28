@@ -187,6 +187,23 @@ describe('duplicate report file deletion', () => {
         expect(vm.dupScanDeletingId).toBe(null);
     });
 
+    it.each([true, false])('only removes the duplicate record after separate confirmation (%s)', async confirm => {
+        const { vm, group, file } = reportContext();
+        const record = { fileId: file.id, sourceIdentity: 'a'.repeat(64) };
+        fetchWithAuth.mockResolvedValueOnce(jsonResponse({
+            success: false, details: [{ ...record, success: false, code: 'STORAGE_ACCESS' }],
+        })).mockResolvedValueOnce(deletedResponse(file.id));
+        if (!confirm) vm.$confirm.mockResolvedValueOnce('confirm').mockRejectedValueOnce('cancel');
+        await vm.deleteDuplicateFile(group, file);
+        expect(vm.$confirm).toHaveBeenCalledTimes(2);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(confirm ? 2 : 1);
+        expect(fileManager.removeFile).toHaveBeenCalledTimes(confirm ? 1 : 0);
+        if (confirm) {
+            expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toEqual({ force: true, records: [record] });
+            expect(vm.$message.success).toHaveBeenCalledWith('dashboard.recordsRemoved');
+        }
+    });
+
     it.each(['cancel', 'close'])('leaves files untouched when confirmation is %s', async reason => {
         const { vm, group, file } = reportContext();
         const before = structuredClone(vm.dupScanReport);

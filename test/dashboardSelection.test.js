@@ -204,6 +204,32 @@ describe('dashboard folder and batch operations', () => {
         expect(vm.$message.success).toHaveBeenCalledOnce();
     });
 
+    it('only sends selected failed record identities and never replays a folder delete', async () => {
+        const failed = [
+            { fileId: 'a/1', code: 'STORAGE_UNCONFIRMED', sourceIdentity: 'first', retryable: true },
+            { fileId: 'a/2', code: 'STORAGE_CONFIG', sourceIdentity: 'second', retryable: true },
+            { fileId: 'a/3', code: 'FILE_CHANGED' },
+        ];
+        const task = { finish: vi.fn() };
+        const vm = {
+            ...Dashboard.methods, pageController: new AbortController(), $t: key => key,
+            performFileOperation: vi.fn(),
+        };
+        const report = vm.fileOperationReport('delete', { failed }, '', task);
+        expect(report.items.map(item => item.canForce)).toEqual([true, true, false]);
+        expect(report.force(['a/2'])).toBe(false);
+        expect(task.finish.mock.calls[0][2].items.map(item => item.name)).toEqual(['a/1', 'a/3']);
+        const [action, items] = vm.performFileOperation.mock.calls[0];
+        fetchWithAuth.mockResolvedValueOnce(Response.json({
+            success: true, failed: [], details: [{ fileId: 'a/2', success: true, existed: true }],
+        }));
+        const result = await runFileOperation(action, items, undefined, vi.fn());
+        expect(result.completed).toBe(1);
+        const [url, request] = fetchWithAuth.mock.calls[0];
+        expect(url).toBe('/api/manage/delete/batch');
+        expect(JSON.parse(request.body)).toEqual({ force: true, records: [{ fileId: 'a/2', sourceIdentity: 'second' }] });
+    });
+
     it('keeps a pending report separate from a new task and clears both on navigation', async () => {
         vi.useFakeTimers();
         const handles = [];
