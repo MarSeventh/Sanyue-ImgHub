@@ -37,13 +37,14 @@
 
     <!-- 顶部概览卡片 -->
     <div class="overview-cards">
-      <div class="overview-card total-files" data-setting="sysStatus.totalFiles" :aria-busy="refreshing" @click="!refreshing && !statisticsBlocked && fetchIndexInfo()">
+      <div class="overview-card total-files" :class="{ 'is-clickable': canRefreshStats }"
+        data-setting="sysStatus.totalFiles" :aria-busy="refreshing" @click="canRefreshStats && fetchIndexInfo()">
         <div class="card-icon">
           <font-awesome-icon v-if="refreshing" icon="spinner" spin />
           <font-awesome-icon v-else icon="database" />
         </div>
         <div class="card-content">
-          <div class="card-title file-count-heading">
+          <div class="card-title">
             {{ $t('sysStatus.totalFiles') }}
             <DatabaseStatus v-if="indexInfo.database" :model-value="indexInfo.database" @update:model-value="updateDatabaseStatus" />
           </div>
@@ -74,7 +75,7 @@
         </div>
       </div>
 
-      <div class="overview-card system-version" data-setting="sysStatus.systemVersion" @click="openReleases">
+      <div class="overview-card system-version is-clickable" data-setting="sysStatus.systemVersion" @click="openReleases">
         <div class="card-icon">
           <font-awesome-icon icon="code-branch" />
         </div>
@@ -621,6 +622,9 @@ export default {
     }
   },
   computed: {
+    canRefreshStats() {
+      return !this.refreshing && !this.statisticsBlocked
+    },
     maintenanceReady() {
       return !this.loading && !this.statisticsBlocked
     },
@@ -1845,26 +1849,21 @@ export default {
   align-items: center;
   box-shadow: var(--glass-shadow);
   border: 1px solid var(--glass-border);
+}
+
+.overview-card.is-clickable {
   cursor: pointer;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-  will-change: transform;
 }
 
-.overview-card:hover,
-.overview-card:focus-within {
-  transform: translateY(-5px);
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--el-text-color-primary) 16%, transparent);
-  border-color: color-mix(in srgb, var(--primary-color) 35%, var(--glass-border));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .overview-card {
-    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+@media (hover: hover) and (pointer: fine) {
+  .overview-card.is-clickable:hover {
+    border-color: var(--glass-border-hover);
   }
+}
 
-  .overview-card:hover,
-  .overview-card:focus-within {
-    transform: none;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .overview-card.is-clickable {
+    transition: border-color 0.2s ease;
   }
 }
 
@@ -1897,12 +1896,11 @@ export default {
   container-type: inline-size;
 }
 
-.file-count-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
+/* 窄卡片单独成行时，为右上角较长的数据库名称留出空间。 */
+@container (max-width: 260px) {
+  .total-files .card-content {
+    padding-block: 16px;
+  }
 }
 
 .card-value {

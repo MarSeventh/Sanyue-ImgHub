@@ -3,7 +3,7 @@
     <template #reference>
       <button type="button" class="database-tag" :class="'is-' + modelValue.status"
         :aria-label="[$t('sysStatus.database.title'), modelValue.type, statusLabel].join(' · ')" @click.stop>
-        {{ modelValue.type }}<span v-if="modelValue.status !== 'ready'"> · {{ statusLabel }}</span>
+        {{ modelValue.type }}
       </button>
     </template>
 
@@ -133,7 +133,12 @@ export default {
 
 <style scoped>
 .database-tag {
-  position: relative;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--el-text-color-regular);
   background: color-mix(in srgb, currentColor 8%, transparent);
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -146,42 +151,19 @@ export default {
   transition: background-color 0.2s;
 }
 
-/* 预留触摸区域。卡片较窄时状态文字收进浮层，保留颜色指示。 */
+/* 扩大触摸区域，具体状态在浮层和无障碍标签中展示。 */
 .database-tag::after {
   content: '';
   position: absolute;
   inset: -8px -4px;
 }
 
-.database-tag.is-ready {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-@container (max-width: 310px) or (min-width: 445px) {
-  .database-tag {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-  }
-}
-
-@container (max-width: 310px) {
-  .database-tag span {
-    display: none;
-  }
-
-  .database-tag:not(.is-ready)::before {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 4px;
-    vertical-align: 2px;
-    background: currentColor;
-    border-radius: 50%;
-  }
+.database-tag:not(.is-ready)::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
 }
 
 .database-tag:hover,
