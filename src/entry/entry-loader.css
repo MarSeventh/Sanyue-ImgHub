@@ -36,6 +36,10 @@ html.entry-loading #app {
 #entry-loader {
   position: fixed;
   inset: 0;
+  /* 入口先于全局样式加载。与 .viewport-page 一样按动态视口布局，旧浏览器由 inset 撑满。 */
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   z-index: 2147483000;
   display: grid;
   place-items: center;
