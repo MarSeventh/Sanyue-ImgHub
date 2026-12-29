@@ -21,7 +21,7 @@
       </dl>
       <template v-if="modelValue.status !== 'ready'">
         <div class="database-task">
-          {{ $t(modelValue.task === 'fileQueries' ? 'sysStatus.database.fileQueries' : 'sysStatus.database.upgrade') }}
+          {{ taskLabel }}
         </div>
         <div v-if="modelValue.processed > 0">
           {{ $t('sysStatus.database.processed', { count: modelValue.processed.toLocaleString($i18n.locale) }) }}
@@ -57,6 +57,11 @@ export default {
     },
     statusLabel() {
       return this.$t('sysStatus.database.' + this.modelValue.status)
+    },
+    taskLabel() {
+      const { task } = this.modelValue
+      const key = ['fileQueries', 'fileStatus', 'uploadIPs'].includes(task) ? task : 'upgrade'
+      return this.$t('sysStatus.database.' + key)
     },
     canRetry() {
       return ['retrying', 'failed'].includes(this.modelValue.status)

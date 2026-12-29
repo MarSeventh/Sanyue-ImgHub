@@ -644,6 +644,8 @@
       "summaryFailed": "数据库升级失败，可点击“文件总数”中的数据库标签重试。",
       "summaryWaiting": "数据库升级期间暂停读取统计，完成后将自动刷新。",
       "fileQueries": "补齐文件元数据",
+      "fileStatus": "汇总文件状态",
+      "uploadIPs": "更新上传 IP 统计",
       "upgrade": "数据库升级",
       "processed": "已处理 {count} 条记录",
       "quota": "数据库额度不足，请在额度恢复后重试。",

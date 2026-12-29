@@ -639,6 +639,8 @@
       "summaryFailed": "Database upgrade failed. Select the database label on the Total Files card to view details and retry.",
       "summaryWaiting": "Statistics will refresh automatically when the database upgrade finishes.",
       "fileQueries": "File metadata backfill",
+      "fileStatus": "Summarizing file status",
+      "uploadIPs": "Updating upload IP statistics",
       "upgrade": "Database upgrade",
       "processed": "Records processed: {count}",
       "quota": "Database quota exceeded. Retry when the quota resets.",

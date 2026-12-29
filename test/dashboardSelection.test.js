@@ -4,8 +4,9 @@ import fetchWithAuth from '@/utils/fetchWithAuth';
 import { fileManager } from '@/utils/fileManager';
 import { fileOperationError, runFileOperation } from '@/utils/dashboard/fileOperations';
 import { requestErrorMessage } from '@/utils/requestError';
-import { createApp, nextTick } from 'vue';
+import { createApp, nextTick, reactive } from 'vue';
 import Dashboard from '@/views/AdminDashBoard.vue';
+import CustomerConfig from '@/views/CustomerConfig.vue';
 
 let app;
 afterEach(() => {
@@ -17,6 +18,51 @@ afterEach(() => {
     app?.unmount();
     app = null;
     document.body.replaceChildren();
+});
+
+describe('IP upload history', () => {
+    it('only requests one page on expansion and keeps the latest sort when requests finish out of order', async () => {
+        const vm = reactive({
+            ...CustomerConfig.data(), ...CustomerConfig.methods,
+            $t: key => key, $message: { error: vi.fn() },
+        });
+        const ip = '2001:db8::1';
+        fetchWithAuth.mockResolvedValueOnce(Response.json([{ ip, count: 10000 }]))
+            .mockResolvedValueOnce(new Response(ip));
+        await vm.loadMoreData();
+        await vm.loadMoreData();
+        expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+        const [row] = vm.dealedData;
+        expect(row.enable).toBe(false);
+
+        fetchWithAuth.mockResolvedValueOnce(Response.json({ data: [{ id: 'latest' }], total: 10000 }));
+        await vm.handleExpandChange(row, [row]);
+        expect(row.fileRequest).toBeNull();
+        await vm.handleExpandChange(row, []);
+        await vm.handleExpandChange(row, [row]);
+        expect(fetchWithAuth).toHaveBeenCalledTimes(3);
+        expect(fetchWithAuth.mock.calls[2][0]).toContain('files?ip=2001%3Adb8%3A%3A1&start=0&count=20&order=desc');
+
+        const previous = Promise.withResolvers();
+        fetchWithAuth.mockReturnValueOnce(previous.promise)
+            .mockResolvedValueOnce(Response.json({ data: [{ id: 'oldest' }], total: 10001 }));
+        const pending = vm.loadFiles(row, 2);
+        await vm.loadFiles(row, 1, 'ascending');
+        expect(fetchWithAuth.mock.calls[3][0]).toContain('start=20&count=20&order=desc');
+        expect(fetchWithAuth.mock.calls[3][1].signal.aborted).toBe(true);
+        expect(fetchWithAuth.mock.calls[4][0]).toContain('start=0&count=20&order=asc');
+        previous.resolve(Response.json({ data: [{ id: 'stale' }], total: 10000 }));
+        await pending;
+        expect(row.count).toBe(10001);
+        expect(row.files).toEqual({ data: [{ id: 'oldest' }], page: 1, order: 'ascending' });
+
+        fetchWithAuth.mockResolvedValueOnce(new Response('', { status: 503 }));
+        await vm.loadFiles(row, 1, 'descending');
+        expect(vm.$message.error).toHaveBeenCalledTimes(1);
+        expect(row.fileOrder).toBe('ascending');
+        expect(row.files.data[0].id).toBe('oldest');
+        expect(row.fileRequest).toBeNull();
+    });
 });
 
 describe('dashboard folder and batch operations', () => {
