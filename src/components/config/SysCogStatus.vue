@@ -80,7 +80,10 @@
           <font-awesome-icon icon="code-branch" />
         </div>
         <div class="card-content">
-          <div class="card-title">{{ $t('sysStatus.systemVersion') }}</div>
+          <div class="card-title">
+            {{ $t('sysStatus.systemVersion') }}
+            <span v-if="platformName" class="platform-tag">{{ platformName }}</span>
+          </div>
           <div class="card-value">v{{ version }}</div>
           <div class="card-subtitle">{{ $t('sysStatus.clickToViewChangelog') }}</div>
         </div>
@@ -539,6 +542,7 @@ import { isImageFile, isVideoFile } from '@/utils/mimeTypes'
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, PointElement, LineElement, Filler)
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const PLATFORM_NAMES = { pages: 'Pages', worker: 'Workers', edgeone: 'EdgeOne', node: 'Node.js' }
 
 function padDatePart(value) {
   return String(value).padStart(2, '0')
@@ -622,6 +626,9 @@ export default {
     }
   },
   computed: {
+    platformName() {
+      return PLATFORM_NAMES[this.$store.getters.userConfig?.serverRuntime]
+    },
     canRefreshStats() {
       return !this.refreshing && !this.statisticsBlocked
     },
@@ -1891,14 +1898,31 @@ export default {
   font-weight: 500;
 }
 
-.total-files {
+.total-files,
+.system-version {
   position: relative;
   container-type: inline-size;
 }
 
-/* 窄卡片单独成行时，为右上角较长的数据库名称留出空间。 */
-@container (max-width: 260px) {
-  .total-files .card-content {
+.platform-tag,
+:deep(.database-tag) {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--el-text-color-regular);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* 窄卡片为右上角标识留出空间，避免与较长的英文标题重叠。 */
+@container (max-width: 320px) {
+  .total-files .card-content,
+  .system-version .card-content {
     padding-block: 16px;
   }
 }

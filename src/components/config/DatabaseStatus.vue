@@ -133,20 +133,9 @@ export default {
 
 <style scoped>
 .database-tag {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--el-text-color-regular);
-  background: color-mix(in srgb, currentColor 8%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  border-radius: 6px;
-  padding: 3px 8px;
-  font: inherit;
-  font-size: 12px;
-  line-height: 16px;
   cursor: pointer;
   transition: background-color 0.2s;
 }
