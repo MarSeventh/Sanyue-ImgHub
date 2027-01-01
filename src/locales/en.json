@@ -45,6 +45,9 @@
     "loadFailed": "Could not load settings."
   },
   "login": {
+    "method": "Sign-in method",
+    "account": "Account",
+    "sharedCode": "Shared code",
     "title": "Login to {owner} ImgHub",
     "customTitle": "Login to {owner}",
     "adminTitle": "Admin Login",
@@ -895,6 +898,22 @@
     "quotaCalculateError": "Calculation failed: "
   },
   "sysSecurity": {
+    "uploadAccounts": "Upload accounts",
+    "accountHistoryHint": "Upload history is stored in this browser and shared by accounts using the same browser profile.",
+    "accountAdminRequired": "Set an admin password to enable or keep upload accounts.",
+    "accountsOnly": "Uploading requires an active account. Upload accounts have no admin privileges.",
+    "sharedCodeActive": "The shared code still works. Clear the upload password above to require individual accounts.",
+    "codeOnly": "Account sign-in is off. The shared code is required to upload.",
+    "publicUploads": "Account sign-in is off and no upload password is set. Anyone can upload.",
+    "noUploadAccounts": "No active accounts or shared code. Only admins can sign in to upload.",
+    "enableAccount": "Enable upload account {name}",
+    "addAccount": "Add upload account",
+    "resetPassword": "Reset password",
+    "accountNameRule": "2–32 Chinese characters, letters, digits, hyphens or underscores",
+    "accountPasswordRule": "Use 8–128 characters for the password.",
+    "duplicateAccount": "This username is already in use. Usernames are case-insensitive.",
+    "saveAccountsHint": "After confirming, save the security settings to apply changes.",
+    "deleteAccountConfirm": "Delete the upload account {name}? This takes effect when you save the settings.",
     "authManagement": "Authentication Management",
     "userAuth": "User Authentication",
     "adminAuth": "Admin Authentication",

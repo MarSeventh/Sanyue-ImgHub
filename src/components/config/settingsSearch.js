@@ -38,6 +38,7 @@ group('upload', 'fileExpiry.title', [
 
 group('security', 'sysSecurity.authManagement', [
     'sysSecurity.authManagement', 'sysSecurity.userAuth', { id: 'sysSecurity.uploadPassword', aliases: '上传码' },
+    { id: 'sysSecurity.uploadAccounts', parent: 'sysSecurity.userAuth', aliases: '多用户 multi-user' },
     'sysSecurity.adminAuth', { id: 'sysSecurity.adminUsername', aliases: '管理员 账号 admin' },
     { id: 'sysSecurity.adminPassword', aliases: '管理密码 管理员密码 admin password' },
     { id: 'sysSecurity.apiTokenManagement', aliases: '令牌 权限' }

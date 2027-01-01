@@ -5,6 +5,7 @@
         <Logo class="landing-logo" position="static" />
         <div class="login-container landing-main" data-entry="up">
             <h1 class="login-title" tabindex="0">{{ title }}</h1>
+            <slot name="methods" />
             
             <!-- 动态渲染输入字段 -->
             <div v-for="field in fields" :key="field.key" class="input-container">
@@ -91,6 +92,14 @@ export default {
     computed: {
         computedSubmitText() {
             return this.submitText || this.$t('login.submit');
+        }
+    },
+    watch: {
+        // 切换登录方式时清空凭据，切换语言时保留当前输入。
+        fields(fields, previous) {
+            if (fields.length !== previous.length || fields.some((field, i) => field.key !== previous[i].key)) {
+                this.initFormData();
+            }
         }
     },
     components: {

@@ -29,6 +29,13 @@
                 </el-form-item>
             </el-form>
             
+            <UploadAccounts v-if="uploadAccountsSupported"
+                v-model:enabled="authSettings.user.accountsEnabled"
+                v-model:accounts="authSettings.user.accounts"
+                :disabled="saving"
+                :has-admin-password="hasAdminPassword"
+                :has-auth-code="!clearUserPassword && !!(authSettings.user._hasPassword || authSettings.user.authCode?.trim())" />
+
             <div data-setting="sysSecurity.adminAuth" class="second-title auth-title">
                 <h4>{{ $t('sysSecurity.adminAuth') }}</h4>
                 <el-checkbox v-if="authSettings.admin._hasPassword" v-model="clearAdminPassword"
@@ -469,13 +476,15 @@ import settingsLoader from '@/mixins/settingsLoader';
 import { requireOk, requestErrorMessage, showRequestError } from '@/utils/requestError';
 import fetchWithAuth from '@/utils/fetchWithAuth';
 import FloatingSaveButton from '@/components/FloatingSaveButton.vue';
+import UploadAccounts from './UploadAccounts.vue';
 import { computeExpiresAt, getTokenStatus } from '@/utils/tokenExpiration';
 import unsavedSettings from '@/mixins/unsavedSettings';
 
 export default {
 mixins: [settingsLoader, unsavedSettings],
 components: {
-    FloatingSaveButton
+    FloatingSaveButton,
+    UploadAccounts
 },
 data() {
     return {
@@ -545,13 +554,26 @@ data() {
     };
 },
 computed: {
+    uploadAccountsSupported() {
+        const user = this.authSettings.user;
+        return typeof user.accountsEnabled === 'boolean' && Array.isArray(user.accounts) &&
+            user.accounts.every(row => typeof row?.username === 'string' && typeof row.enabled === 'boolean');
+    },
+    hasAdminPassword() {
+        const admin = this.authSettings.admin;
+        return !this.clearAdminPassword && (admin.adminPassword ? !!admin.adminPassword.trim() : !!admin._hasPassword);
+    },
     ipQueryEnabled() {
         return this.uploadSettings.recordUploadIp && this.uploadSettings.ipQuery.enabled;
     },
     editableSettings() {
         return {
             auth: {
-                user: { authCode: this.authSettings.user.authCode },
+                user: {
+                    authCode: this.authSettings.user.authCode,
+                    accountsEnabled: this.authSettings.user.accountsEnabled,
+                    accounts: this.authSettings.user.accounts
+                },
                 admin: { adminUsername: this.authSettings.admin.adminUsername, adminPassword: this.authSettings.admin.adminPassword }
             },
             upload: this.uploadSettings,
@@ -951,6 +973,11 @@ methods: {
     
     saveSettings() {
         if (this.saving) return;
+        const user = this.authSettings.user;
+        if (this.uploadAccountsSupported && (user.accountsEnabled || user.accounts.length) && !this.hasAdminPassword) {
+            this.$message.error(this.$t('sysSecurity.accountAdminRequired'));
+            return;
+        }
         this.saving = true;
         // 所有表单的Promise数组
         let validationPromises = [];
@@ -1009,6 +1036,11 @@ methods: {
             // 不保存确认密码相关字段
             delete settings.auth.user.confirmNewUserPassword;
             delete settings.auth.admin.confirmNewAdminPassword;
+            // 旧版服务端不会处理独立账号密码，不能向其发送账号字段。
+            if (!this.uploadAccountsSupported) {
+                delete settings.auth.user.accounts;
+                delete settings.auth.user.accountsEnabled;
+            }
 
             // 标记清除密码
             if (this.clearUserPassword) {
@@ -1030,6 +1062,9 @@ methods: {
                 requireOk(res);
                 return res.json();
             }).then((data) => {
+                if (this.uploadAccountsSupported) {
+                    this.authSettings.user.accounts = this.authSettings.user.accounts.map(({ username, enabled }) => ({ username, enabled }));
+                }
                 // 管理端密码变更后，当前会话已被清除，需要重新登录
                 if (data.adminPasswordChanged) {
                     this.markSettingsSaved();
