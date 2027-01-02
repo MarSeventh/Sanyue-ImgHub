@@ -45,6 +45,9 @@
     "loadFailed": "加载设置失败"
   },
   "login": {
+    "method": "登录方式",
+    "account": "账号登录",
+    "sharedCode": "共享上传码",
     "title": "登录到 {owner} 图床",
     "customTitle": "登录到 {owner}",
     "adminTitle": "管理端登录",
@@ -901,6 +904,22 @@
     "quotaCalculateError": "统计失败: "
   },
   "sysSecurity": {
+    "uploadAccounts": "上传账号",
+    "accountHistoryHint": "上传记录仍保存在当前浏览器中，同一浏览器的不同账号可见。",
+    "accountAdminRequired": "启用或保留上传账号需要先设置管理员密码。",
+    "accountsOnly": "需使用已启用的账号登录上传。上传账号没有管理权限。",
+    "sharedCodeActive": "仍可用共享上传码登录。如需只允许账号登录，请清除上方的上传密码。",
+    "codeOnly": "已关闭账号登录，上传时只接受共享上传码。",
+    "publicUploads": "关闭账号登录且未设置上传密码，任何人都能上传。",
+    "noUploadAccounts": "未设置共享上传码，也没有已启用的账号。仅管理员可以登录上传。",
+    "enableAccount": "启用上传账号「{name}」",
+    "addAccount": "添加上传账号",
+    "resetPassword": "重设密码",
+    "accountNameRule": "2–32 位汉字、英文字母、数字、短横线或下划线",
+    "accountPasswordRule": "密码长度为 8–128 个字符",
+    "duplicateAccount": "用户名已存在，英文字母不区分大小写",
+    "saveAccountsHint": "确认后，请保存安全设置使修改生效。",
+    "deleteAccountConfirm": "确定删除上传账号「{name}」吗？保存设置后生效。",
     "authManagement": "认证管理",
     "userAuth": "用户端认证",
     "adminAuth": "管理端认证",
