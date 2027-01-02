@@ -50,6 +50,7 @@ describe('file list reads', () => {
         expect(params.get('fileType')).toBe('image,video');
         expect(params.get('channelName')).toBe('S3:one');
         expect(params.get('recursive')).toBe('true');
+        expect(params.get('includeDirectories')).toBe('false');
         expect(options.method).toBe('GET');
         expect(fileManager.getLocalFileList()).toEqual(result);
         expect(warning).not.toHaveBeenCalled();
@@ -65,6 +66,7 @@ describe('file list reads', () => {
         expect(params.get('count')).toBe('30');
         expect(params.get('filesOnly')).toBe('true');
         expect(params.get('recursive')).toBe('true');
+        expect(params.has('includeDirectories')).toBe(false);
         expect(fileManager.getLocalFileList()).toEqual({ files: [{ name: 'first.png' }, { name: 'second.png' }], directories: ['album'], totalCount: 2 });
     });
 

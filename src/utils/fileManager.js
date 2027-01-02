@@ -248,6 +248,7 @@ class FileManager {
     }) {
         const params = new URLSearchParams({ dir, search: search.trim(), start, count });
         if (recursive) params.set('recursive', 'true');
+        if (recursive && !filesOnly) params.set('includeDirectories', 'false');
         if (includeTags) params.set('includeTags', includeTags);
         if (excludeTags) params.set('excludeTags', excludeTags);
         if (fast) params.set('fast', fast);
